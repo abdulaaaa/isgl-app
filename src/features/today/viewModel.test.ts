@@ -216,7 +216,7 @@ describe('upcomingJumuah', () => {
     expect(upcomingJumuah({ status: 'unpublished', day: null }, '2027-01-01').status).toBe(
       'unpublished',
     );
-    expect(upcomingJumuah({ status: 'error', day: null }, '2027-01-01').status).toBe('unpublished');
+    expect(upcomingJumuah({ status: 'error', day: null }, '2027-01-01').status).toBe('error');
     expect(upcomingJumuah({ status: 'loading', day: null }, '2027-01-01').status).toBe('loading');
   });
 });
@@ -260,5 +260,25 @@ describe('staleness', () => {
     expect(staleness({ lastSyncedAt: null, isFromCache: true, isOffline: false }, now)).toBe(
       'Showing saved times',
     );
+  });
+});
+
+describe('upcomingJumuah states', () => {
+  it('distinguishes a failed load from an unpublished day', () => {
+    expect(upcomingJumuah({ status: 'error', day: null }, '2026-12-25').status).toBe('error');
+    expect(upcomingJumuah({ status: 'unpublished', day: null }, '2026-12-25').status).toBe(
+      'unpublished',
+    );
+  });
+  it('reports "none" when the day is published but lists no congregations', () => {
+    const noJumuah = { ...dec25, jumuah: [] };
+    expect(upcomingJumuah({ status: 'ready', day: noJumuah }, '2026-12-25').status).toBe('none');
+  });
+  it('lists congregations when present', () => {
+    const info = upcomingJumuah({ status: 'ready', day: dec25 }, '2026-12-25');
+    expect(info.status === 'ready' && info.congregations.map((c) => c.time)).toEqual([
+      '12:45 PM',
+      '1:30 PM',
+    ]);
   });
 });
