@@ -23,6 +23,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npx jest --ci --forceExit
+      - name: Time-zone independence (device far from the masjid)
+        run: TZ=Pacific/Kiritimati npx jest --ci --forceExit src/domain src/notifications src/features
 
   functions:
     name: Cloud Functions (typecheck, unit tests, build)
@@ -36,7 +38,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: functions/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - name: Install root deps (shared/ schema imports zod from the root)
+        run: npm ci
+        working-directory: .
       - run: npm ci
       - run: npm run typecheck
       - run: npx jest --ci --selectProjects unit
