@@ -9,14 +9,14 @@ import {
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
+jest.setTimeout(30_000);
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-isgl',
     firestore: {
+      // Host and port come from FIRESTORE_EMULATOR_HOST, set by `firebase emulators:exec`.
       rules: readFileSync(join(__dirname, '../../firestore.rules'), 'utf8'),
-      host: '127.0.0.1',
-      port: 8080,
     },
   });
   await env.withSecurityRulesDisabled(async (ctx) => {
@@ -25,7 +25,7 @@ beforeAll(async () => {
     await setDoc(doc(ctx.firestore(), 'other/x'), { ok: true });
   });
 });
-afterAll(async () => env.cleanup());
+afterAll(async () => env?.cleanup());
 
 describe('firestore rules', () => {
   it('allows public reads of schedules and meta', async () => {

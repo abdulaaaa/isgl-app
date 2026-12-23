@@ -8,7 +8,7 @@
   ],
   "firestore": { "rules": "firestore.rules" },
   "emulators": {
-    "firestore": { "port": 8080 },
+    "firestore": { "port": 8085 },
     "functions": { "port": 5001 },
     "singleProjectMode": true
   }
