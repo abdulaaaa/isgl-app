@@ -24,3 +24,7 @@ Prayer reminders are scheduled locally on the device. There are no push servers 
 ## Backend secrets
 
 The Masjidal API key is stored only in Google Secret Manager and used by ISGL's Cloud Function. It is never included in the app or this repository.
+
+## Contact
+
+Questions about the app or this policy: [admin@masjidisgl.org](mailto:admin@masjidisgl.org), (765) 233-2878.

@@ -1,5 +1,6 @@
 {
   "name": "isgl-functions",
+  "license": "MIT",
   "private": true,
   "description": "Scheduled Masjidal -> Firestore sync for the ISGL app. Holds the Masjidal server key; the app never sees it.",
   "main": "lib/index.js",

@@ -72,4 +72,12 @@ npx eas-cli@latest build --profile preview --platform all
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Privacy: [docs/privacy.md](docs/privacy.md).
+This is an open-source project, and students are especially welcome to learn from it and build on it. See [CONTRIBUTING.md](CONTRIBUTING.md). Privacy: [docs/privacy.md](docs/privacy.md).
+
+## Contact
+
+ISGL: [admin@masjidisgl.org](mailto:admin@masjidisgl.org) · (765) 233-2878 · [WhatsApp group](https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs) · [Facebook group](https://www.facebook.com/groups/isglmasjid) · [Instagram](https://www.instagram.com/isgllafayette/)
+
+## License
+
+[MIT](LICENSE) © 2026 Islamic Society of Greater Lafayette and contributors.
