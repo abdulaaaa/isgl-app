@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { useMemo, type ReactNode } from 'react';
 
+import { demoScheduleEnabled, demoScheduleSource } from './demoSource';
 import { getDb } from './firebase';
 import { createAppPersister, PERSIST_BUSTER, PERSIST_MAX_AGE, shouldPersistQuery } from './persist';
 import { createQueryClient } from './queryClient';
@@ -18,6 +19,7 @@ function failingSource(error: unknown): ScheduleSource {
 }
 
 function defaultSource(): ScheduleSource {
+  if (demoScheduleEnabled()) return demoScheduleSource();
   try {
     return firestoreScheduleSource(getDb());
   } catch (e) {
