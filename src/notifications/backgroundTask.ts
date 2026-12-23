@@ -7,6 +7,7 @@ import type { ResolvedDay } from '../domain/types';
 import type { SettingsData } from '../state/settings';
 import { planNotifications, type ExtrasByDate } from './planner';
 import { applyPlan, defaultNotificationsApi, type NotificationsApi } from './scheduler';
+import { coldStartDeps } from './coldStart';
 
 export const TOPUP_TASK_NAME = 'isgl-notification-topup';
 /** expo-background-task `minimumInterval` is in minutes. */
@@ -29,10 +30,12 @@ export async function runTopUp(
 
 let deps: TopUpDeps | null = null;
 
+// Defined at module scope so the OS can run it in a fresh runtime. This module must be
+// imported from the app entry (root layout) so the definition exists at cold start.
 TaskManager.defineTask(TOPUP_TASK_NAME, async () => {
-  if (!deps) return BackgroundTask.BackgroundTaskResult.Failed;
   try {
-    await runTopUp(deps, new Date());
+    // In a cold background runtime `deps` is unset: read straight from storage.
+    await runTopUp(deps ?? coldStartDeps(), new Date());
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
