@@ -19,6 +19,7 @@ import { addMonths, localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
 import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
+import { needsFreshnessNotice } from '../today/viewModel';
 import { MonthRowView, type Columns } from './MonthRowView';
 import {
   buildMonthRows,
@@ -88,7 +89,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   let banner: string | null = null;
   if (state.status === 'error' && state.cached) {
     banner = `Couldn\u2019t refresh \u2014 showing ${syncedText(state.cached.fetchedAt)}`;
-  } else if (state.status === 'ready' && (state.isOffline || state.isFromCache)) {
+  } else if (state.status === 'ready' && needsFreshnessNotice(state, now)) {
     banner = `${state.isOffline ? 'Offline' : 'Showing saved times'} \u2014 ${syncedText(state.lastSyncedAt)}`;
   }
 

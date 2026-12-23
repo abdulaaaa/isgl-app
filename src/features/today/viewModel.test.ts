@@ -231,10 +231,12 @@ describe('staleness', () => {
       ),
     ).toBeNull();
   });
-  it('shows relative time when from cache or offline', () => {
+  it('is quiet for recent saved times (reopening the app is not news)', () => {
     expect(
       staleness({ lastSyncedAt: '2026-12-23T13:30:00Z', isFromCache: true, isOffline: false }, now),
-    ).toBe('Showing saved times \u00b7 updated 3 hours ago');
+    ).toBeNull();
+  });
+  it('shows relative time when offline or older than 36 hours', () => {
     expect(
       staleness({ lastSyncedAt: '2026-12-23T16:10:00Z', isFromCache: false, isOffline: true }, now),
     ).toBe('Showing saved times \u00b7 updated 20 minutes ago');
