@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { QueryProvider } from '../data/QueryProvider';
 import { useSkyState } from '../hooks/useSkyState';
+import { useNotificationSync } from '../notifications/useNotificationSync';
 import { useSettings } from '../state/settings';
 import { fontMap, ThemeProvider, useTheme } from '../ui/theme';
 
@@ -40,6 +41,7 @@ function Shell() {
   const [fontsLoaded, fontError] = useFonts(fontMap);
   const appearance = useSettings((s) => s.appearance);
   const sky = useSkyState();
+  useNotificationSync();
   // expo-splash-screen is not installed, so render nothing until the fonts are ready.
   if (!fontsLoaded && !fontError) return null;
   return (
