@@ -1,4 +1,11 @@
-import { arcPoint, moonPosition, moonTerminator, seededStars, sunPosition } from './geometry';
+import {
+  arcPoint,
+  moonPosition,
+  moonTerminator,
+  seededStars,
+  stepClock,
+  sunPosition,
+} from './geometry';
 
 describe('sunPosition', () => {
   const w = 400;
@@ -97,5 +104,33 @@ describe('arcPoint', () => {
       expect(p.y).toBeGreaterThanOrEqual(0);
       expect(p.y).toBeLessThanOrEqual(100);
     }
+  });
+});
+
+describe('stepClock', () => {
+  const loop = 120_000;
+  it('does not write for frame deltas under the minimum', () => {
+    const s0 = { elapsed: 0, sinceWrite: 0 };
+    const a = stepClock(s0, 16, 50, loop);
+    expect(a.write).toBe(false);
+    expect(a.sinceWrite).toBe(16);
+    const b = stepClock(a, 16, 50, loop);
+    expect(b.write).toBe(false);
+    const c = stepClock(b, 20, 50, loop);
+    expect(c.write).toBe(true);
+    expect(c.sinceWrite).toBe(0);
+    expect(c.elapsed).toBe(52);
+    expect(c.value).toBeCloseTo(52 / loop);
+  });
+  it('keeps elapsed time while throttled and wraps at the loop length', () => {
+    const r = stepClock({ elapsed: loop - 10, sinceWrite: 49 }, 20, 50, loop);
+    expect(r.write).toBe(true);
+    expect(r.value).toBeGreaterThanOrEqual(0);
+    expect(r.value).toBeLessThan(1);
+    expect(r.elapsed).toBeLessThan(loop);
+  });
+  it('ignores a huge delta after a pause', () => {
+    const r = stepClock({ elapsed: 0, sinceWrite: 0 }, 60_000, 50, loop);
+    expect(r.elapsed).toBeLessThanOrEqual(1000);
   });
 });

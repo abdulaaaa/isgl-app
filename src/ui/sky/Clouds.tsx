@@ -1,12 +1,14 @@
 import { Blur, Group, Oval } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
+import { useBlendedColor, useBlendedNumber, type ColorPair, type ColorValue } from './blend';
+
 type Props = {
   width: number;
   height: number;
-  /** 0 (hidden) to 1. */
-  level: number;
-  color: string;
+  fade: SharedValue<number>;
+  level: { from: number; to: number };
+  color: ColorPair;
   clock: SharedValue<number>;
 };
 
@@ -16,7 +18,13 @@ const CLOUDS = [
   { x: 0.8, y: 0.4, w: 0.38, h: 0.09, o: 0.35 },
 ] as const;
 
-function Cloud({ c, width, height, color, clock }: { c: (typeof CLOUDS)[number] } & Props) {
+function Cloud({
+  c,
+  width,
+  height,
+  color,
+  clock,
+}: { c: (typeof CLOUDS)[number]; color: ColorValue } & Omit<Props, 'color'>) {
   // One full pass of the clock moves the cloud one canvas-width plus its own width,
   // wrapping seamlessly.
   const span = width * (1 + c.w);
@@ -33,11 +41,22 @@ function Cloud({ c, width, height, color, clock }: { c: (typeof CLOUDS)[number] 
 }
 
 export function Clouds(props: Props) {
-  if (props.level <= 0) return null;
+  const opacity = useBlendedNumber(props.fade, props.level.from, props.level.to);
+  const color = useBlendedColor(props.fade, props.color.from, props.color.to);
+  if (props.level.from <= 0 && props.level.to <= 0) return null;
   return (
-    <Group opacity={props.level}>
+    <Group opacity={opacity}>
       {CLOUDS.map((c, i) => (
-        <Cloud key={i} c={c} {...props} />
+        <Cloud
+          key={i}
+          c={c}
+          width={props.width}
+          height={props.height}
+          fade={props.fade}
+          level={props.level}
+          color={color}
+          clock={props.clock}
+        />
       ))}
     </Group>
   );

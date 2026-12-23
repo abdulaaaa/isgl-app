@@ -1,12 +1,16 @@
 import { Group, Path, Rect, LinearGradient, vec } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
+import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
+
+import { useBlendedColor, type ColorPair } from './blend';
 
 type Props = {
   width: number;
   height: number;
-  background: string;
-  silhouette: string;
-  line: string;
+  fade: SharedValue<number>;
+  background: ColorPair;
+  silhouette: ColorPair;
+  line: ColorPair;
 };
 
 /** Low gentle hills across the bottom. */
@@ -55,7 +59,12 @@ export function girihPath(w: number, y: number, size: number): string {
   return segs.join(' ');
 }
 
-export function Horizon({ width, height, background, silhouette, line }: Props) {
+export function Horizon({ width, height, fade, background, silhouette, line }: Props) {
+  const bg = useBlendedColor(fade, background.from, background.to);
+  const bgClear = useBlendedColor(fade, background.from, background.to, '00');
+  const sil = useBlendedColor(fade, silhouette.from, silhouette.to);
+  const lineColor = useBlendedColor(fade, line.from, line.to);
+  const gradient = useDerivedValue(() => [bgClear.value, bg.value]);
   const hills = useMemo(() => hillsPath(width, height), [width, height]);
   const girih = useMemo(() => girihPath(width, height * 0.8 + 10, 10), [width, height]);
   const masjid = useMemo(() => masjidPath(width * 0.06, height * 0.8, 1.1), [width, height]);
@@ -63,16 +72,12 @@ export function Horizon({ width, height, background, silhouette, line }: Props) 
     <Group>
       {/* fade the sky into the content below */}
       <Rect x={0} y={height * 0.55} width={width} height={height * 0.45}>
-        <LinearGradient
-          start={vec(0, height * 0.55)}
-          end={vec(0, height)}
-          colors={[`${background}00`, background]}
-        />
+        <LinearGradient start={vec(0, height * 0.55)} end={vec(0, height)} colors={gradient} />
       </Rect>
-      <Path path={girih} style="stroke" strokeWidth={0.75} color={line} opacity={0.06} />
-      <Path path={masjid} color={silhouette} opacity={0.16} />
-      <Path path={hills} color={background} />
-      <Path path={hills} style="stroke" strokeWidth={1} color={silhouette} opacity={0.1} />
+      <Path path={girih} style="stroke" strokeWidth={0.75} color={lineColor} opacity={0.06} />
+      <Path path={masjid} color={sil} opacity={0.16} />
+      <Path path={hills} color={bg} />
+      <Path path={hills} style="stroke" strokeWidth={1} color={sil} opacity={0.1} />
     </Group>
   );
 }
