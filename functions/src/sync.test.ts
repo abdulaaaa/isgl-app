@@ -1,6 +1,6 @@
 import { computeRange, MemoryStore, syncSchedules } from './sync';
 import { fetchTimings, MasjidalError, type RawTimingsResponse } from './masjidal';
-import { loadFixture } from './normalize.test';
+import { fixtureForRange, loadFixture } from '../test/fixtures';
 
 const log = { info: jest.fn(), warn: jest.fn() };
 const NOW = new Date('2026-12-23T15:00:00Z');
@@ -22,18 +22,26 @@ describe('computeRange', () => {
 
 function setup() {
   const store = new MemoryStore();
-  const fetchFn = jest.fn(async () => loadFixture());
+  const fetchFn = jest.fn(async (range: { start: string; end: string }) => fixtureForRange(range));
   const run = (now: Date, f: (...a: never[]) => Promise<RawTimingsResponse> = fetchFn as never) =>
     syncSchedules({ now, fetchTimings: f as never, store, log });
   return { store, fetchFn, run };
 }
 
 describe('syncSchedules', () => {
-  it('first run writes month and meta, one fetch', async () => {
+  it('later runs fetch only today to month end and keep earlier days', async () => {
+    const { store, fetchFn, run } = setup();
+    await run(NOW);
+    await run(new Date('2026-12-24T15:00:00Z'));
+    expect(fetchFn).toHaveBeenLastCalledWith({ start: '2026-12-24', end: '2026-12-31' });
+    expect(store.months.get('2026-12')!.days).toHaveLength(31);
+  });
+
+  it('first run backfills the whole current month in one fetch', async () => {
     const { store, fetchFn, run } = setup();
     await run(NOW);
     expect(fetchFn).toHaveBeenCalledTimes(1);
-    expect(fetchFn).toHaveBeenCalledWith({ start: '2026-12-23', end: '2026-12-31' });
+    expect(fetchFn).toHaveBeenCalledWith({ start: '2026-12-01', end: '2026-12-31' });
     expect(store.months.get('2026-12')!.days).toHaveLength(31);
     expect(store.meta!.months['2026-12']!.hash).toBe(store.months.get('2026-12')!.hash);
     expect(store.commits).toBe(1);
