@@ -38,6 +38,16 @@ describe('palette WCAG AA contrast', () => {
     it('ink >= 4.5 on skyBottom', () => {
       expect(contrastRatio(p.ink, p.skyBottom)).toBeGreaterThanOrEqual(4.5);
     });
+    it('danger >= 4.5 on background and surface', () => {
+      expect(contrastRatio(p.danger, p.background)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(p.danger, p.surface)).toBeGreaterThanOrEqual(4.5);
+    });
+    it.each(['ink', 'inkMuted'] as const)('%s >= 4.5 on surfaceMuted (pills, chips)', (k) => {
+      expect(contrastRatio(p[k], p.surfaceMuted)).toBeGreaterThanOrEqual(4.5);
+    });
+    it('ink >= 4.5 on skyTop (large header title)', () => {
+      expect(contrastRatio(p.ink, p.skyTop)).toBeGreaterThanOrEqual(4.5);
+    });
     it('scheme matches luminance of background', () => {
       const lum = (c: string) => relativeLuminance(c);
       expect(lum(p.background) > 0.5).toBe(p.scheme === 'light');
