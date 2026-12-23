@@ -75,6 +75,8 @@ function periodOf(
 ): { kind: PeriodKind; label: string } | null {
   if (ev.kind === 'sunrise') return { kind: 'sunrise', label: 'Sunrise' };
   if (ev.kind === 'duha') return { kind: 'duha', label: 'Duha' };
+  // A congregation starts the Jumu'ah period (in winter ISGL's 1st Jumu'ah precedes Dhuhr athan).
+  if (ev.kind === 'jumuah') return { kind: 'jumuah', label: "Jumu'ah" };
   if (ev.kind !== 'athan' || !ev.prayer) return null;
   if (ev.prayer === 'dhuhr' && jumuahDates.has(ev.localDate)) {
     return { kind: 'jumuah', label: "Jumu'ah" };
@@ -94,7 +96,9 @@ export function getCountdownState(now: Date, timeline: PrayerEvent[]): Countdown
       continue;
     }
     const p = periodOf(ev, jumuahDates);
-    if (p && (!period || ev.at.getTime() >= period.startedAt.getTime())) {
+    // Later congregations / Dhuhr athan on the same Friday continue the period, not restart it.
+    const continuesJumuah = p?.kind === 'jumuah' && period?.kind === 'jumuah';
+    if (p && !continuesJumuah && (!period || ev.at.getTime() >= period.startedAt.getTime())) {
       period = { ...p, startedAt: ev.at };
     }
   }
