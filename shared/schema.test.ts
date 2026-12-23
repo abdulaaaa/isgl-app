@@ -56,6 +56,13 @@ describe('schema', () => {
     expect(MonthScheduleDocSchema.safeParse(month([])).success).toBe(true);
   });
 
+  it('rejects a timezone that is not a valid IANA zone', () => {
+    for (const tz of ['Mars/Olympus_Mons', 'EST5EDTX', 'not a zone']) {
+      expect(MonthScheduleDocSchema.safeParse(month([], { timezone: tz })).success).toBe(false);
+    }
+    expect(MonthScheduleDocSchema.safeParse(month([], { timezone: 'UTC' })).success).toBe(true);
+  });
+
   it('accepts a month built from the fixture dates', () => {
     expect(fixture.data.timings.length).toBe(31);
     const days = Array.from({ length: 31 }, (_, i) =>
