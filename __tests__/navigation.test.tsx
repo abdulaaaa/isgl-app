@@ -7,6 +7,16 @@ import Month from '../src/app/(tabs)/month';
 import Calendar from '../src/app/(tabs)/calendar';
 import Settings from '../src/app/(tabs)/settings';
 
+/* eslint-disable @typescript-eslint/no-require-imports */
+// expo-router's testing library installs its own Reanimated stub, so stub the Skia views instead.
+jest.mock('../src/ui/sky/Sky', () => ({ Sky: () => null }));
+jest.mock('../src/ui/sky/DayArc', () => ({ DayArc: () => null }));
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);
+/* eslint-enable @typescript-eslint/no-require-imports */
+jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
+
 const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': TabsLayout,
