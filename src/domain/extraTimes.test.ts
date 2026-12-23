@@ -88,13 +88,13 @@ describe('computeExtraTimes', () => {
   const docs = fixtureDocs();
   const resolved = docs.map((d) => resolveDay(d, timeZone));
 
-  it('sunriseCalculated is within 2 minutes of the masjid sunrise for all of Dec 2026', () => {
+  it('sunriseCalculated is within 1 minute of the published (whole-minute) masjid sunrise for all of Dec 2026', () => {
     let max = 0;
     resolved.forEach((day, i) => {
       const r = run(day, resolved[i + 1] ?? null);
       const dev = Math.abs(r.sunriseCalculated.getTime() - day.athan.sunrise!.getTime()) / MIN;
       max = Math.max(max, dev);
-      expect(dev).toBeLessThanOrEqual(2);
+      expect(dev).toBeLessThanOrEqual(1);
     });
     console.log(`max sunrise deviation Dec 2026: ${max.toFixed(2)} min`);
   });
