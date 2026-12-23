@@ -200,6 +200,11 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           {subtitle ? (
             <Text style={[type.callout, { color: palette.accent }]}>{subtitle}</Text>
           ) : null}
+          {mode === 'hijri' ? (
+            <Text style={[type.caption, { color: palette.inkMuted }]}>
+              Month start calculated (Umm al-Qura); ISGL may announce it differently
+            </Text>
+          ) : null}
         </Pressable>
         {!isCurrent ? (
           <Pressable
