@@ -1,0 +1,59 @@
+# Architecture
+
+## Data flow
+
+1. **`functions/src/index.ts` (`syncMasjidal`)** runs daily at 02:00 masjid time. It makes **one** Masjidal request (`GET /timings`) with the key from Secret Manager (`MASJIDAL_SERVER_KEY`). The range covers today to the end of the month, or to the end of next month in the last 7 days. When the current month isn't stored yet, the range starts on the 1st.
+2. **`normalize.ts`** converts the response into `shared/schema.ts` documents:
+   - times as `HH:mm` wall-clock strings
+   - "N/A" becomes `null`
+   - Jumu'ah congregations only on Fridays
+   - Hijri dates kept as the masjid gives them
+3. **`sync.ts`** merges the result into `schedules/{YYYY-MM}` and `meta/sync` in a single atomic batch, with a content hash so unchanged months aren't rewritten. `retryCount` is 0, so a failure never turns into repeated API calls.
+4. **The app** reads those documents. `firestore.rules` makes them public-read; clients can't write.
+
+Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
+
+## App layers (`src/`)
+
+| Layer            | What it holds                                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Settings; plus `day/[date]` and `jumuah`).                                       |
+| `features/`      | Screens and their pure view-models (`today`, `month`, `calendar`, `day`, `jumuah`, `settings`).                                         |
+| `domain/`        | Pure logic with no React: time-zone resolution (`time.ts`), countdown/timeline, calculated extra times, Hijri and occasions, sky state. |
+| `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`.                                  |
+| `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.               |
+| `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                         |
+| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), and the Skia sky and day arc.                                 |
+
+## Time handling
+
+- Times are stored as local wall-clock `HH:mm` and resolved per day into instants in `America/Indiana/Indianapolis`.
+- In a DST spring-forward gap the time shifts forward. In a fall-back overlap it takes the earlier instant.
+- Countdowns are computed from instants each second, never by decrementing a timer, so they stay correct after sleep or backgrounding.
+
+## Calculated values
+
+- **Duha** is sunrise + offset (default 20 min, 10 to 30 in Settings).
+- **Islamic midnight** and **the last third** use Maghrib to Fajr by default; Sunset to Sunrise is an option.
+- **Hijri** uses Umm al-Qura with an adjustment of −2 to +2 days. The masjid's own Hijri date always wins.
+
+All of these are labelled "calculated" in the UI.
+
+## Offline and staleness
+
+The query cache is persisted, and gc is set to Infinity for schedules. If data comes from the cache, the device is offline, or the last sync is over 36 h old, screens show "Showing saved times · updated …". A month that isn't published shows a message, never invented times.
+
+## Notifications
+
+The planner builds up to 60 reminders ahead, plus a "keep reminders coming" notice after the last one. Replanning happens:
+
+- on launch
+- on foreground
+- when settings or schedule data change
+- from a background task about every 12 h
+
+If no schedule data is available, existing reminders are kept rather than replaced. Permission is requested only from the Settings toggle.
+
+## Web preview
+
+`index.web.ts` loads Skia's CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) before starting the router. `src/data/demoSource.ts` is a dev-only source fed by the recorded fixture.
