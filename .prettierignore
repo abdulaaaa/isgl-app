@@ -1,0 +1,8 @@
+node_modules
+.expo
+dist
+functions/lib
+.worktrees
+public
+# Raw API recordings: keep byte-for-byte as received
+functions/test/fixtures/

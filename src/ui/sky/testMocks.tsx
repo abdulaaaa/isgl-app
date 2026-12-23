@@ -1,0 +1,58 @@
+/**
+ * Test-only doubles for Skia and Reanimated. Skia draws nothing in Jest and
+ * Reanimated needs a native runtime, so both are replaced by light fakes that
+ * keep the element tree inspectable and the animation calls spy-able.
+ */
+import { createElement, useRef, type ReactNode } from 'react';
+
+type Props = Record<string, unknown> & { children?: ReactNode };
+
+const host = (name: string) =>
+  function SkiaHost({ children, ...rest }: Props) {
+    return createElement(name, rest, children);
+  };
+
+export function skiaMock() {
+  return {
+    Canvas: host('SkiaCanvas'),
+    Group: host('SkiaGroup'),
+    Circle: host('SkiaCircle'),
+    Oval: host('SkiaOval'),
+    Rect: host('SkiaRect'),
+    Path: host('SkiaPath'),
+    LinearGradient: host('SkiaLinearGradient'),
+    RadialGradient: host('SkiaRadialGradient'),
+    Blur: host('SkiaBlur'),
+    vec: (x = 0, y = x) => ({ x, y }),
+    interpolateColors: (v: number, _in: number[], out: string[]) => (v >= 0.5 ? out[1] : out[0]),
+  };
+}
+
+export const reanimatedSpies = {
+  withTiming: jest.fn((to: number, _config?: unknown): number => to),
+  /** Latest frame callback and its controller, per useFrameCallback call. */
+  frame: {
+    callback: null as null | ((info: { timeSincePreviousFrame: number | null }) => void),
+    setActive: jest.fn(),
+  },
+  reducedMotion: false,
+};
+
+export function reanimatedMock() {
+  return {
+    __esModule: true,
+    useSharedValue: <T,>(init: T) => useRef({ value: init }).current,
+    // Lazy, so tests can move the transition progress and read the result.
+    useDerivedValue: <T,>(fn: () => T) => ({
+      get value() {
+        return fn();
+      },
+    }),
+    useReducedMotion: () => reanimatedSpies.reducedMotion,
+    useFrameCallback: (cb: (info: { timeSincePreviousFrame: number | null }) => void) => {
+      reanimatedSpies.frame.callback = cb;
+      return { setActive: reanimatedSpies.frame.setActive, isActive: false, callbackId: 0 };
+    },
+    withTiming: (to: number, config?: unknown) => reanimatedSpies.withTiming(to, config),
+  };
+}

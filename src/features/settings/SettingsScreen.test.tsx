@@ -1,0 +1,194 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+import { Linking, Text } from 'react-native';
+
+import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
+import { MASJID } from '../../config/masjid';
+import { ensurePermission } from '../../notifications/permissions';
+import { replan } from '../../notifications/replan';
+import { getDefaults, useSettings } from '../../state/settings';
+import { dark, ThemeProvider, useTheme } from '../../ui/theme';
+import { SettingsScreen } from './SettingsScreen';
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('@react-native-community/netinfo', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);
+jest.mock('../../notifications/permissions', () => ({ ensurePermission: jest.fn() }));
+jest.mock('../../notifications/replan', () => ({
+  ...jest.requireActual('../../notifications/replan'),
+  replan: jest.fn(),
+}));
+
+const mockEnsure = ensurePermission as jest.Mock;
+const mockReplan = replan as jest.Mock;
+
+function ThemeFromStore({ children }: { children: ReactNode }) {
+  const appearance = useSettings((s) => s.appearance);
+  return (
+    <ThemeProvider appearance={appearance} skyPhase="midday">
+      {children}
+    </ThemeProvider>
+  );
+}
+
+function SchemeProbe() {
+  return <Text testID="scheme">{useTheme().palette.name}</Text>;
+}
+
+async function setup() {
+  const { W } = wrapper(fakeSource({ '2026-12': makeMonth('2026-12', [23]) }));
+  const Wrap = ({ children }: { children: ReactNode }) => (
+    <ThemeFromStore>
+      <W>{children}</W>
+    </ThemeFromStore>
+  );
+  await render(
+    <>
+      <SchemeProbe />
+      <SettingsScreen />
+    </>,
+    { wrapper: Wrap },
+  );
+}
+
+beforeEach(() => {
+  useSettings.setState(getDefaults());
+  mockEnsure.mockReset();
+  mockReplan.mockReset().mockResolvedValue({ status: 'disabled' });
+});
+
+describe('SettingsScreen', () => {
+  it('turning reminders on requests permission, stores enabled and replans', async () => {
+    mockEnsure.mockResolvedValue('granted');
+    await setup();
+    expect(screen.queryByTestId('switch-fajr-athan')).toBeNull();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('switch-reminders'), 'valueChange', true);
+    });
+    expect(mockEnsure).toHaveBeenCalledTimes(1);
+    expect(useSettings.getState().notifications.enabled).toBe(true);
+    await waitFor(() => expect(mockReplan).toHaveBeenCalled());
+    expect(mockReplan.mock.calls[0][0].settings.enabled).toBe(true);
+    expect(screen.getByTestId('switch-fajr-athan')).toBeTruthy();
+  });
+
+  it('stays off with an explanation and Open Settings when permission is denied', async () => {
+    mockEnsure.mockResolvedValue('denied');
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await setup();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('switch-reminders'), 'valueChange', true);
+    });
+    expect(useSettings.getState().notifications.enabled).toBe(false);
+    expect(screen.getByText(/turned off for ISGL in your device settings/)).toBeTruthy();
+    expect(mockReplan).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Open Settings'));
+    expect(open).toHaveBeenCalled();
+  });
+
+  it('turning reminders off replans without asking for permission', async () => {
+    useSettings.getState().setNotificationsEnabled(true);
+    await setup();
+    await act(async () => {
+      await fireEvent(screen.getByTestId('switch-reminders'), 'valueChange', false);
+    });
+    expect(mockEnsure).not.toHaveBeenCalled();
+    expect(useSettings.getState().notifications.enabled).toBe(false);
+    expect(mockReplan).toHaveBeenCalled();
+  });
+
+  it('per-prayer toggles and lead stepper update the store', async () => {
+    useSettings.getState().setNotificationsEnabled(true);
+    await setup();
+    await fireEvent(screen.getByTestId('switch-asr-iqamah'), 'valueChange', true);
+    expect(useSettings.getState().notifications.prayers.asr.iqamah).toBe(true);
+    await fireEvent.press(screen.getByTestId('lead-asr-iqamah-inc'));
+    expect(useSettings.getState().notifications.prayers.asr.iqamahLeadMinutes).toBe(15);
+    await fireEvent(screen.getByTestId('switch-duha'), 'valueChange', true);
+    expect(useSettings.getState().notifications.extras.duha).toBe(true);
+    await fireEvent.press(screen.getByTestId('sound-silent'));
+    expect(useSettings.getState().notifications.sound).toBe('silent');
+  });
+
+  it('the appearance control changes the store and the live theme', async () => {
+    await setup();
+    expect(screen.getByTestId('scheme')).toHaveTextContent('midday');
+    await fireEvent.press(screen.getByTestId('appearance-dark'));
+    expect(useSettings.getState().appearance).toBe('dark');
+    expect(screen.getByTestId('scheme')).toHaveTextContent(dark.name);
+  });
+
+  it('duha stepper stays within 10-30 in 5 minute steps', async () => {
+    await setup();
+    await fireEvent.press(screen.getByTestId('stepper-duha-inc'));
+    expect(useSettings.getState().duhaOffsetMinutes).toBe(25);
+    await fireEvent.press(screen.getByTestId('stepper-duha-inc'));
+    await fireEvent.press(screen.getByTestId('stepper-duha-inc'));
+    expect(useSettings.getState().duhaOffsetMinutes).toBe(30);
+    for (let i = 0; i < 6; i++) await fireEvent.press(screen.getByTestId('stepper-duha-dec'));
+    expect(useSettings.getState().duhaOffsetMinutes).toBe(10);
+  });
+
+  it('hijri stepper is bounded -2..2 and the preview follows it', async () => {
+    await setup();
+    const hijri = () => screen.getByText(/^Today: /).props.children as string;
+    const before = hijri();
+    for (let i = 0; i < 4; i++) await fireEvent.press(screen.getByTestId('stepper-hijri-inc'));
+    expect(useSettings.getState().hijriOffsetDays).toBe(2);
+    expect(hijri()).not.toBe(before);
+    for (let i = 0; i < 6; i++) await fireEvent.press(screen.getByTestId('stepper-hijri-dec'));
+    expect(useSettings.getState().hijriOffsetDays).toBe(-2);
+  });
+
+  it('night convention updates the store', async () => {
+    await setup();
+    await fireEvent.press(screen.getByTestId('night-sunset-sunrise'));
+    expect(useSettings.getState().nightConvention).toBe('sunset-sunrise');
+  });
+
+  it('about shows the masjid and the privacy line', async () => {
+    await setup();
+    expect(screen.getByText(MASJID.name)).toBeTruthy();
+    expect(screen.getByText(MASJID.address)).toBeTruthy();
+    expect(screen.getByText('Times from ISGL via Masjidal')).toBeTruthy();
+    expect(screen.getByText(/No account, no tracking/)).toBeTruthy();
+  });
+
+  describe('contact and community', () => {
+    it.each([
+      ['Email ISGL', 'mailto:admin@masjidisgl.org'],
+      ['Call ISGL', 'tel:+17652332878'],
+      ['ISGL WhatsApp group', 'https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs'],
+      ['ISGL Facebook group', 'https://www.facebook.com/groups/isglmasjid'],
+      ['ISGL on Instagram', 'https://www.instagram.com/isgllafayette/'],
+      ['Source code on GitHub', 'https://github.com/abdulaaaa/isgl-app'],
+    ])('%s opens %s', async (label, url) => {
+      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+      await setup();
+      const link = screen.getByRole('link', { name: label });
+      await fireEvent.press(link);
+      expect(open).toHaveBeenCalledWith(url);
+      open.mockRestore();
+    });
+
+    it('shows the email and phone number as text', async () => {
+      await setup();
+      expect(screen.getByText('admin@masjidisgl.org')).toBeTruthy();
+      expect(screen.getByText('(765) 233-2878')).toBeTruthy();
+    });
+
+    it('does not crash when a link cannot be opened', async () => {
+      const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
+      await setup();
+      await act(async () => {
+        await fireEvent.press(screen.getByRole('link', { name: 'Call ISGL' }));
+      });
+      expect(screen.getByRole('link', { name: 'Call ISGL' })).toBeTruthy();
+      open.mockRestore();
+    });
+  });
+});

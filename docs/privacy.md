@@ -1,0 +1,30 @@
+# Privacy
+
+The ISGL app has **no accounts, no analytics and no tracking**.
+
+## What stays on the device
+
+- Your settings: appearance, reminder choices, Duha offset, night convention, Hijri adjustment.
+- A saved copy of the published prayer schedule, so the app works offline.
+
+These live in the app's local storage and are removed when the app is uninstalled.
+
+## Network requests
+
+The app only reads ISGL's published schedule from Firebase (Cloud Firestore). The request carries no personal data. As with any network request, Google's servers see the device's IP address.
+
+## Location
+
+The app does **not** use your location. Sun, moon and calculated times are computed for the masjid's fixed coordinates.
+
+## Notifications
+
+Prayer reminders are scheduled locally on the device. There are no push servers and no device tokens are collected.
+
+## Backend secrets
+
+The Masjidal API key is stored only in Google Secret Manager and used by ISGL's Cloud Function. It is never included in the app or this repository.
+
+## Contact
+
+Questions about the app or this policy: [admin@masjidisgl.org](mailto:admin@masjidisgl.org), (765) 233-2878.

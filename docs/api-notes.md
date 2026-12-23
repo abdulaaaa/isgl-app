@@ -1,0 +1,47 @@
+# Masjidal API — observed behaviour
+
+Source of truth for the parser. Docs: https://help.masjidal.com/knowledge-base/prayer-times-api/
+Probed once on 2026-12-23 with ISGL's server key (`functions/scripts/probe.sh`), range 2026-12-01 → 2026-12-31.
+Fixtures: `functions/test/fixtures/masjidal-2026-12.json` (month), `masjidal-2026-12-23.json` (one day, derived — no second call).
+
+## Request
+
+`GET https://api.masjidal.com/timings?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD`
+Headers: `Accept: application/vnd.masjidal.com.v1+json`, `x-api-key: msj_sk_…` (secret, server only).
+A 31-day range returned HTTP 200, 11 KB. No rate-limit headers were returned.
+
+## Response
+
+```jsonc
+{
+  "message": "Timings fetched successfully",
+  "data": {
+    "masjid": "ISGL",
+    "timezone": "America/Indiana/Indianapolis",   // IANA zone — use it, don't hardcode
+    "from_date": "2026-12-01", "to_date": "2026-12-31", "total_days": 31,
+    "timings": [{
+      "date": "Tuesday, Dec 1, 2026",              // human string; parse "MMM d, yyyy" after the comma
+      "hijri_date": "21, 1448",                    // "<day>, <year>"
+      "hijri_month": "Jumada al-Thani",            // month name, separate field
+      "salah":  { "fajr", "sunrise", "zuhr", "asr", "maghrib", "isha" },          // Athan, "h:mm AM"
+      "iqamah": { "fajr", "zuhr", "asr", "maghrib", "isha", "jummah1", "jummah2", "jummah3" }
+    }]
+  }
+}
+```
+
+## Facts the app relies on
+
+- **Times** are 12-hour wall-clock strings in `data.timezone`, with no date and no offset. We resolve them to instants per day (see T3 for DST rules).
+- **Dhuhr** is called `zuhr`.
+- **Jumu'ah**: up to 3 congregations in `iqamah.jummah1..3`. `"N/A"` means that congregation doesn't exist. The values appear on **every** day (they are the current Jumu'ah schedule) and only apply on Fridays. There is **one time per congregation** and no separate khutbah time, so the app labels it "Jumu'ah" and never invents a khutbah time. Dhuhr Iqamah is a separate value and is kept as-is (Dec 2026: Dhuhr Iqamah 1:30 PM vs Jumu'ah 12:45 PM / 1:30 PM).
+  → **T5b (admin Jumu'ah doc) is not needed.**
+- **Hijri** comes from the masjid (Dec 23 2026 = 14 Rajab 1448, matching the inspo). It wins over our calculation wherever it exists; T8's calculation is used only for dates outside published data, and is labelled "calculated".
+- **Iqamah changes** happen mid-month (Fajr Iqamah 7:05 → 7:15 AM on Dec 15). Maghrib Iqamah tracks Maghrib + 10 min.
+- **Not provided:** Duha, Islamic midnight, last third, solar noon → computed (T4).
+
+## Unknowns (handle defensively)
+
+- Error bodies and the status code when we are rate-limited: treat any non-200, or a body that fails zod, as a failed sync and keep the old data.
+- Whether future months are published far ahead. The function asks only for what it needs; days missing from the response count as unpublished.
+- Whether `"N/A"` can show up for the five daily prayers: the schema allows `null` and the UI shows "—" instead of a time.

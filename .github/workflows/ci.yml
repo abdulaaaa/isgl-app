@@ -1,0 +1,75 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'devflow/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App (typecheck, lint, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npx jest --ci
+      - name: Time-zone independence (device far from the masjid)
+        run: TZ=Pacific/Kiritimati npx jest --ci src/domain src/notifications src/features
+
+  functions:
+    name: Cloud Functions (typecheck, unit tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - name: Install root deps (shared/ schema imports zod from the root)
+        run: npm ci
+        working-directory: .
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx jest --ci --selectProjects unit
+      - run: npm run build
+
+  rules:
+    name: Firestore rules (emulator)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Install root deps (shared/ schema imports zod from the root)
+        run: npm ci
+        working-directory: .
+      - run: npm ci
+      - run: npm run test:rules
