@@ -1,6 +1,8 @@
 # Contributing
 
-Thank you for helping ISGL.
+Thank you for helping ISGL. Students and first-time contributors are welcome: this project is meant to be learned from and built on.
+
+**New here?** You don't need any Firebase access to start. `npm install`, then `npm run web:demo` runs the app in your browser with a recorded month of real ISGL times. Run `npm test` to see the test suite, then pick an open issue or suggest an improvement.
 
 ## Ground rules
 

@@ -1,6 +1,7 @@
 {
   "name": "isgl-app",
   "version": "1.0.0",
+  "license": "MIT",
   "main": "index",
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
