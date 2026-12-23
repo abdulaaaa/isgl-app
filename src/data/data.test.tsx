@@ -26,9 +26,19 @@ beforeEach(() => appStorage.clearAll());
 describe('useMonthSchedule', () => {
   it('loads and exposes a validated month with lastSyncedAt', async () => {
     const source = fakeSource({ '2026-12': DEC });
+    // Hold the response so 'loading' is observed deterministically (RNTL 14 renders
+    // asynchronously, and an instantly-resolving fake can already be 'ready').
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const getMonth = source.getMonth.getMockImplementation()!;
+    source.getMonth.mockImplementation(async (m) => {
+      await gate;
+      return getMonth(m);
+    });
     const { W } = wrapper(source);
     const { result } = await renderHook(() => useMonthSchedule('2026-12'), { wrapper: W });
     expect(result.current.status).toBe('loading');
+    await act(async () => release());
     await waitFor(() => expect(result.current.status).toBe('ready'));
     const s = result.current;
     if (s.status !== 'ready') throw new Error('unreachable');
