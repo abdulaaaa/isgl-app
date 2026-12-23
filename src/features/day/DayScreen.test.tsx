@@ -1,3 +1,4 @@
+import { occasionsBetween } from '../../domain/occasions';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -6,6 +7,9 @@ import DayScreen from './DayScreen';
 import { FAKE_TIMER_OPTS, makeWrap } from './screenTestUtil.testutil';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
@@ -49,6 +53,15 @@ describe('DayScreen', () => {
     await renderDay('2027-02-10');
     expect(await screen.findByText(/hasn.t published times for this date yet/)).toBeTruthy();
     expect(screen.queryByText(/ AM| PM/)).toBeNull();
+  });
+
+  it('still shows the calculated Hijri date and occasions when times are unpublished', async () => {
+    const eid = occasionsBetween('2027-01-01', '2027-12-31', { offsetDays: 0 })[0]!;
+    await renderDay(eid.date);
+    expect(await screen.findByText(/hasn.t published times for this date yet/)).toBeTruthy();
+    expect(screen.getByText(/1448/)).toBeTruthy();
+    expect(screen.getAllByText(/calculated/).length).toBeGreaterThanOrEqual(2); // Hijri + occasion
+    expect(screen.getByText(eid.name)).toBeTruthy();
   });
 
   it('shows a friendly message for an invalid date', async () => {

@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { formatHijri, hijriFor } from '../../domain/hijri';
@@ -28,6 +29,7 @@ function goBack() {
 export default function DayScreen({ date }: { date: string | undefined }) {
   const { palette, type, tokens } = useTheme();
   const target = tokens.minTouchTarget;
+  const insets = useSafeAreaInsets();
   const valid = isValidDate(date);
   const shownDate = valid ? date : '1970-01-01';
   const { today, now } = useToday();
@@ -47,7 +49,8 @@ export default function DayScreen({ date }: { date: string | undefined }) {
       buildNightRows({ midnight: extras?.midnight ?? null, lastThird: extras?.lastThird ?? null }),
     [extras],
   );
-  const hijri = day ? hijriFor(shownDate, day.hijri, hijriOffset) : null;
+  // Hijri is shown even when prayer times are unpublished: masjid value wins, else calculated.
+  const hijri = valid ? hijriFor(shownDate, day?.hijri ?? null, hijriOffset) : null;
   const occasions = useMemo(
     () => (valid ? occasionsBetween(shownDate, shownDate, { offsetDays: hijriOffset }) : []),
     [valid, shownDate, hijriOffset],
@@ -124,24 +127,6 @@ export default function DayScreen({ date }: { date: string | undefined }) {
           </Text>
         ) : null}
         {day ? <PrayerList rows={rows} night={night} /> : null}
-        {occasions.map((o) => (
-          <View
-            key={o.id}
-            accessible
-            style={{
-              marginHorizontal: tokens.spacing[4],
-              marginTop: tokens.spacing[4],
-              padding: tokens.spacing[4],
-              borderRadius: tokens.radii.md,
-              backgroundColor: palette.surfaceMuted,
-              gap: tokens.spacing[1],
-            }}
-          >
-            <Text style={[type.headline, { color: palette.ink }]}>{o.name}</Text>
-            <Text style={[type.caption, { color: palette.inkMuted }]}>{o.status}</Text>
-            <Text style={[type.callout, { color: palette.inkMuted }]}>{o.description}</Text>
-          </View>
-        ))}
       </>
     );
   }
@@ -156,7 +141,7 @@ export default function DayScreen({ date }: { date: string | undefined }) {
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: tokens.spacing[2],
-          paddingTop: tokens.spacing[8],
+          paddingTop: insets.top + tokens.spacing[2],
         }}
       >
         {iconButton('Back', '\u2039', goBack)}
@@ -183,6 +168,28 @@ export default function DayScreen({ date }: { date: string | undefined }) {
         )}
       </View>
       {body}
+      {valid && sched.status !== 'loading' ? (
+        <>
+          {occasions.map((o) => (
+            <View
+              key={o.id}
+              accessible
+              style={{
+                marginHorizontal: tokens.spacing[4],
+                marginTop: tokens.spacing[4],
+                padding: tokens.spacing[4],
+                borderRadius: tokens.radii.md,
+                backgroundColor: palette.surfaceMuted,
+                gap: tokens.spacing[1],
+              }}
+            >
+              <Text style={[type.headline, { color: palette.ink }]}>{o.name}</Text>
+              <Text style={[type.caption, { color: palette.inkMuted }]}>{o.status}</Text>
+              <Text style={[type.callout, { color: palette.inkMuted }]}>{o.description}</Text>
+            </View>
+          ))}
+        </>
+      ) : null}
     </ScrollView>
   );
 }
