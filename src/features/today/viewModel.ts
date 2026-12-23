@@ -232,6 +232,10 @@ export function upcomingJumuahDate(today: string, now: Date, todayDay: ResolvedD
 export type JumuahInfo =
   | { status: 'loading' }
   | { status: 'unpublished'; date: string; dateLabel: string }
+  /** The schedule could not be loaded (network / data error) — not the same as unpublished. */
+  | { status: 'error'; date: string; dateLabel: string }
+  /** Published, but the masjid lists no congregation for that Friday. */
+  | { status: 'none'; date: string; dateLabel: string }
   | { status: 'ready'; date: string; dateLabel: string; congregations: Congregation[] };
 
 export function upcomingJumuah(
@@ -241,9 +245,9 @@ export function upcomingJumuah(
 ): JumuahInfo {
   if (state.status === 'loading') return { status: 'loading' };
   const dateLabel = formatShortDate(date);
-  if (state.status !== 'ready' || !state.day || state.day.jumuah.length === 0) {
-    return { status: 'unpublished', date, dateLabel };
-  }
+  if (state.status === 'error') return { status: 'error', date, dateLabel };
+  if (state.status !== 'ready' || !state.day) return { status: 'unpublished', date, dateLabel };
+  if (state.day.jumuah.length === 0) return { status: 'none', date, dateLabel };
   return {
     status: 'ready',
     date,

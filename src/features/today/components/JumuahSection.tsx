@@ -10,11 +10,16 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
   if (info.status === 'loading') return null;
   const open = () => router.push('/jumuah');
 
-  if (info.status === 'unpublished') {
+  if (info.status !== 'ready') {
+    const note = {
+      unpublished: 'times not published yet',
+      error: 'couldn\u2019t load times \u2014 check your connection',
+      none: 'no congregation listed by ISGL',
+    }[info.status];
     return (
       <View style={{ paddingHorizontal: tokens.spacing[6], paddingVertical: tokens.spacing[3] }}>
         <Text style={[type.callout, { color: palette.inkMuted }]}>
-          {`Jumu\u2019ah \u00b7 ${info.dateLabel} \u00b7 times not published yet`}
+          {`Jumu\u2019ah \u00b7 ${info.dateLabel} \u00b7 ${note}`}
         </Text>
       </View>
     );
