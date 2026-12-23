@@ -91,3 +91,25 @@ describe('hijriMonthGrid / formatHijri', () => {
     expect(HIJRI_MONTHS).toHaveLength(12);
   });
 });
+
+describe('agreement with published masjid data', () => {
+  // ISGL's Dec 2026 Hijri dates (Masjidal fixture) are an independent check on the
+  // Umm al-Qura table. If the masjid later diverges due to moon sighting, the app
+  // still shows the masjid's value; this test only guards the calculation itself.
+  it('matches ISGL for every day of Dec 2026', () => {
+    const fx = require('../../functions/test/fixtures/masjidal-2026-12.json') as {
+      data: { timings: { hijri_date: string; hijri_month: string }[] };
+    };
+    fx.data.timings.forEach((t, i) => {
+      const date = `2026-12-${String(i + 1).padStart(2, '0')}`;
+      const [day, year] = t.hijri_date.split(',').map((s) => parseInt(s, 10));
+      const c = calculateHijri(date, 0);
+      expect({ date, day: c.day, year: c.year, monthName: c.monthName }).toEqual({
+        date,
+        day,
+        year,
+        monthName: t.hijri_month,
+      });
+    });
+  });
+});
