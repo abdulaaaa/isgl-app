@@ -1,0 +1,227 @@
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import type { MonthScheduleDoc } from '../../../shared/schema';
+import { createQueryClient } from '../../data/queryClient';
+import { fakeSource, SYNC_META, wrapper } from '../../data/testUtils';
+import { monthKey, SYNC_META_KEY } from '../../data/useMonthSchedule';
+import { decDays } from '../../notifications/fixtures.testutil';
+import { appStorage } from '../../state/storage';
+import { ThemeProvider } from '../../ui/theme';
+import TodayScreen from './TodayScreen';
+import { formatTime } from './viewModel';
+
+/* eslint-disable @typescript-eslint/no-require-imports */
+jest.mock('@shopify/react-native-skia', () => require('../../ui/sky/testMocks').skiaMock());
+jest.mock('react-native-reanimated', () => require('../../ui/sky/testMocks').reanimatedMock());
+jest.mock('@react-native-community/netinfo', () =>
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);
+/* eslint-enable @typescript-eslint/no-require-imports */
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
+
+// Wednesday 23 Dec 2026, 11:30 in Indianapolis (UTC-5).
+const NOW = new Date('2026-12-23T16:30:00Z');
+
+const hhmm = (d: Date | null) => {
+  if (!d) return null;
+  const t = formatTime(d);
+  const m = /^(\d+):(\d+) (AM|PM)$/.exec(t)!;
+  const h = (Number(m[1]) % 12) + (m[3] === 'PM' ? 12 : 0);
+  return `${String(h).padStart(2, '0')}:${m[2]}`;
+};
+
+function decMonth(): MonthScheduleDoc {
+  return {
+    month: '2026-12',
+    timezone: 'America/Indiana/Indianapolis',
+    days: decDays.map((d) => ({
+      date: d.date,
+      hijri: null,
+      athan: {
+        fajr: hhmm(d.athan.fajr),
+        sunrise: hhmm(d.athan.sunrise),
+        dhuhr: hhmm(d.athan.dhuhr),
+        asr: hhmm(d.athan.asr),
+        maghrib: hhmm(d.athan.maghrib),
+        isha: hhmm(d.athan.isha),
+      },
+      iqamah: {
+        fajr: hhmm(d.iqamah.fajr),
+        dhuhr: hhmm(d.iqamah.dhuhr),
+        asr: hhmm(d.iqamah.asr),
+        maghrib: hhmm(d.iqamah.maghrib),
+        isha: hhmm(d.iqamah.isha),
+      },
+      jumuah: d.jumuah.map((j) => ({ label: j.label, time: hhmm(j.at)! })),
+    })),
+    hash: 'h-2026-12',
+    fetchedAt: '2026-12-22T05:00:00.000Z',
+    schemaVersion: 1,
+  };
+}
+
+const METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
+async function renderToday(client?: QueryClient, source = fakeSource({ '2026-12': decMonth() })) {
+  const { W } = wrapper(source, client);
+  const Wrap = ({ children }: { children: ReactNode }) => (
+    <SafeAreaProvider initialMetrics={METRICS}>
+      <W>
+        <ThemeProvider appearance="light" skyPhase="midday">
+          {children}
+        </ThemeProvider>
+      </W>
+    </SafeAreaProvider>
+  );
+  return await render(<TodayScreen />, { wrapper: Wrap });
+}
+
+beforeEach(() => {
+  appStorage.clearAll();
+  jest.clearAllMocks();
+  jest.useFakeTimers({
+    now: NOW,
+    doNotFake: [
+      'setTimeout',
+      'clearTimeout',
+      'setInterval',
+      'clearInterval',
+      'setImmediate',
+      'clearImmediate',
+      'nextTick',
+      'queueMicrotask',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'requestIdleCallback',
+      'cancelIdleCallback',
+      'performance',
+      'hrtime',
+    ],
+  });
+});
+afterEach(() => jest.useRealTimers());
+
+describe('TodayScreen', () => {
+  it('shows the current period, live countdown and row states', async () => {
+    await renderToday();
+    expect(await screen.findByRole('header', { name: 'Duha' })).toBeTruthy();
+    // 11:30 -> Dhuhr athan 12:47 = 1h 17m 00s
+    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, 0 seconds')).toBeTruthy();
+    expect(screen.getByText('1h 17m 00s')).toBeTruthy();
+
+    expect(screen.getByLabelText('Fajr. Athan 6:46 AM, Iqamah 7:15 AM. Done.')).toBeTruthy();
+    expect(screen.getByLabelText(/^Duha\. .*, calculated\. Now\.$/)).toBeTruthy();
+    expect(screen.getByLabelText('Dhuhr. Athan 12:47 PM, Iqamah 1:30 PM. Next.')).toBeTruthy();
+    expect(screen.getByLabelText('Asr. Athan 3:08 PM, Iqamah 3:30 PM.')).toBeTruthy();
+    expect(screen.getByText('Athan', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Iqamah', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('shows the Gregorian and calculated Hijri date', async () => {
+    await renderToday();
+    expect(await screen.findByText('Wednesday 23 December')).toBeTruthy();
+    expect(await screen.findByText(/14 Rajab 1448/)).toBeTruthy();
+    expect(screen.getByText(/· calculated/)).toBeTruthy();
+    expect(screen.queryByLabelText('Go to today')).toBeNull();
+  });
+
+  it('browses dates with the arrows and returns with Today, leaving the countdown on now', async () => {
+    await renderToday();
+    await screen.findByText('Wednesday 23 December');
+    await fireEvent.press(screen.getByLabelText('Next day'));
+    expect(await screen.findByText('Thursday 24 December')).toBeTruthy();
+    // Other dates carry no row state.
+    expect(screen.getByLabelText('Dhuhr. Athan 12:47 PM, Iqamah 1:30 PM.')).toBeTruthy();
+    expect(screen.queryByLabelText(/Next\.$/)).toBeNull();
+    // The header still counts down to today's Dhuhr.
+    expect(screen.getByLabelText(/^Dhuhr Athan in /)).toBeTruthy();
+
+    // Friday has the Jumu'ah card and row.
+    await fireEvent.press(screen.getByLabelText('Next day'));
+    expect(await screen.findByText('Friday 25 December')).toBeTruthy();
+    expect(screen.getByLabelText(/^Jumu.ah\. Dhuhr Athan 12:48 PM\. Congregations/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByLabelText('Previous day'));
+    await fireEvent.press(screen.getByLabelText('Previous day'));
+    await fireEvent.press(screen.getByLabelText('Previous day'));
+    expect(await screen.findByText('Tuesday 22 December')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Go to today'));
+    expect(await screen.findByText('Wednesday 23 December')).toBeTruthy();
+    expect(screen.queryByLabelText('Go to today')).toBeNull();
+  });
+
+  it('shows the upcoming Friday congregations and opens the Jumu\u2019ah screen', async () => {
+    await renderToday();
+    const link = await screen.findByLabelText(/^Jumu.ah, Fri 25 Dec\./);
+    expect(link.props.accessibilityLabel).toContain("1st Jumu'ah 12:45 PM");
+    expect(link.props.accessibilityLabel).toContain("2nd Jumu'ah 1:30 PM");
+    expect(screen.getByText(/Fri 25 Dec · 12:45 PM · 1:30 PM/)).toBeTruthy();
+    await fireEvent.press(link);
+    expect(router.push).toHaveBeenCalledWith('/jumuah');
+  });
+
+  it('navigates to the month tab from the timetable row', async () => {
+    await renderToday();
+    await fireEvent.press(await screen.findByLabelText('Monthly timetable'));
+    expect(router.navigate).toHaveBeenCalledWith('/month');
+  });
+
+  it('hides night times until expanded', async () => {
+    await renderToday();
+    expect(screen.queryByText('Islamic midnight')).toBeNull();
+    await fireEvent.press(await screen.findByLabelText('Show night times'));
+    expect(screen.getByText('Islamic midnight')).toBeTruthy();
+    expect(screen.getByText('Last third of the night')).toBeTruthy();
+    expect(screen.getByLabelText('Hide night times')).toBeTruthy();
+  });
+
+  it('shows a saved-times banner with the last sync when served from cache', async () => {
+    const client = createQueryClient();
+    client.setQueryData(monthKey('2026-12'), decMonth());
+    client.setQueryData(SYNC_META_KEY, SYNC_META);
+    const source = fakeSource({});
+    source.getMonth.mockRejectedValue(new Error('offline'));
+    source.getSyncMeta.mockRejectedValue(new Error('offline'));
+    await renderToday(client, source);
+    // SYNC_META.lastSyncedAt is 2026-12-22T05:00Z, 35.5 hours before NOW.
+    expect(await screen.findByText('Showing saved times · updated 35 hours ago')).toBeTruthy();
+    expect(screen.getByLabelText(/^Dhuhr\. Athan 12:47 PM/)).toBeTruthy();
+  });
+
+  it('has no banner for fresh live data', async () => {
+    await renderToday();
+    await screen.findByText('Wednesday 23 December');
+    await waitFor(() => expect(screen.getByLabelText(/^Fajr\. /)).toBeTruthy());
+    expect(screen.queryByText(/Showing saved times/)).toBeNull();
+  });
+
+  it('says so, with no times, when the month is not published', async () => {
+    await renderToday(undefined, fakeSource({}));
+    expect(
+      await screen.findByText(
+        'Prayer times for Wednesday 23 December have not been published yet.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText(/Athan/)).toBeNull();
+    expect(screen.queryByText(/ AM| PM/)).toBeNull();
+  });
+
+  it('says so when loading fails and nothing is cached', async () => {
+    // The query retries twice with backoff (1 s + 2 s) before surfacing the error.
+    const source = fakeSource({});
+    source.getMonth.mockRejectedValue(new Error('boom'));
+    source.getSyncMeta.mockRejectedValue(new Error('boom'));
+    const client = createQueryClient();
+    await renderToday(client, source);
+    expect(await screen.findByText(/could not be loaded/, {}, { timeout: 8000 })).toBeTruthy();
+    await act(async () => {});
+    expect(screen.queryByText(/ AM| PM/)).toBeNull();
+  }, 15_000);
+});
