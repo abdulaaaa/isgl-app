@@ -69,7 +69,7 @@ describe('MonthScreen', () => {
   it('shows the month title and hijri span', async () => {
     await setup({ '2026-12': DEC() });
     expect(await screen.findByText('December 2026')).toBeTruthy();
-    expect(screen.getByText('Rajab 1448')).toBeTruthy();
+    expect(await screen.findByText('Rajab 1448')).toBeTruthy(); // appears once data loads
   });
 
   it('switches columns with the Athan/Iqamah/Both segment', async () => {
