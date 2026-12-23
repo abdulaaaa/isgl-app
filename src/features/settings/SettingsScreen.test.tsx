@@ -157,4 +157,38 @@ describe('SettingsScreen', () => {
     expect(screen.getByText('Times from ISGL via Masjidal')).toBeTruthy();
     expect(screen.getByText(/No account, no tracking/)).toBeTruthy();
   });
+
+  describe('contact and community', () => {
+    it.each([
+      ['Email ISGL', 'mailto:admin@masjidisgl.org'],
+      ['Call ISGL', 'tel:+17652332878'],
+      ['ISGL WhatsApp group', 'https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs'],
+      ['ISGL Facebook group', 'https://www.facebook.com/groups/isglmasjid'],
+      ['ISGL on Instagram', 'https://www.instagram.com/isgllafayette/'],
+      ['Source code on GitHub', 'https://github.com/abdulaaaa/isgl-app'],
+    ])('%s opens %s', async (label, url) => {
+      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+      await setup();
+      const link = screen.getByRole('link', { name: label });
+      await fireEvent.press(link);
+      expect(open).toHaveBeenCalledWith(url);
+      open.mockRestore();
+    });
+
+    it('shows the email and phone number as text', async () => {
+      await setup();
+      expect(screen.getByText('admin@masjidisgl.org')).toBeTruthy();
+      expect(screen.getByText('(765) 233-2878')).toBeTruthy();
+    });
+
+    it('does not crash when a link cannot be opened', async () => {
+      const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
+      await setup();
+      await act(async () => {
+        await fireEvent.press(screen.getByRole('link', { name: 'Call ISGL' }));
+      });
+      expect(screen.getByRole('link', { name: 'Call ISGL' })).toBeTruthy();
+      open.mockRestore();
+    });
+  });
 });
