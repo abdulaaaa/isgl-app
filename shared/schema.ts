@@ -59,10 +59,23 @@ export const DayScheduleDocSchema = z.object({
 });
 export type DayScheduleDoc = z.infer<typeof DayScheduleDocSchema>;
 
+/** IANA zone name that the runtime's Intl can actually resolve (resolving times would throw otherwise). */
+export const TimeZoneSchema = z.string().refine(
+  (tz) => {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  { message: 'Invalid IANA time zone' },
+);
+
 export const MonthScheduleDocSchema = z
   .object({
     month: MonthStringSchema,
-    timezone: z.string().min(1),
+    timezone: TimeZoneSchema,
     days: z.array(DayScheduleDocSchema),
     hash: z.string().min(1),
     fetchedAt: IsoInstant,
