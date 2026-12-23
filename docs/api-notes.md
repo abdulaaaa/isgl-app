@@ -5,11 +5,13 @@ Probed once on 2026-12-23 with ISGL's server key (`functions/scripts/probe.sh`),
 Fixtures: `functions/test/fixtures/masjidal-2026-12.json` (month), `masjidal-2026-12-23.json` (one day, derived — no second call).
 
 ## Request
+
 `GET https://api.masjidal.com/timings?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD`
 Headers: `Accept: application/vnd.masjidal.com.v1+json`, `x-api-key: msj_sk_…` (secret, server only).
 A 31-day range returned HTTP 200, 11 KB. No rate-limit headers were returned.
 
 ## Response
+
 ```jsonc
 {
   "message": "Timings fetched successfully",
@@ -29,6 +31,7 @@ A 31-day range returned HTTP 200, 11 KB. No rate-limit headers were returned.
 ```
 
 ## Facts the app relies on
+
 - **Times** are 12-hour wall-clock strings in `data.timezone`, with no date and no offset. We resolve them to instants per day (see T3 for DST rules).
 - **Dhuhr** is called `zuhr`.
 - **Jumu'ah**: up to 3 congregations in `iqamah.jummah1..3`. `"N/A"` means that congregation doesn't exist. The values appear on **every** day (they are the current Jumu'ah schedule) and only apply on Fridays. There is **one time per congregation** and no separate khutbah time, so the app labels it "Jumu'ah" and never invents a khutbah time. Dhuhr Iqamah is a separate value and is kept as-is (Dec 2026: Dhuhr Iqamah 1:30 PM vs Jumu'ah 12:45 PM / 1:30 PM).
@@ -38,6 +41,7 @@ A 31-day range returned HTTP 200, 11 KB. No rate-limit headers were returned.
 - **Not provided:** Duha, Islamic midnight, last third, solar noon → computed (T4).
 
 ## Unknowns (handle defensively)
+
 - Error bodies and the status code when we are rate-limited: treat any non-200, or a body that fails zod, as a failed sync and keep the old data.
 - Whether future months are published far ahead. The function asks only for what it needs; days missing from the response count as unpublished.
 - Whether `"N/A"` can show up for the five daily prayers: the schema allows `null` and the UI shows "—" instead of a time.
