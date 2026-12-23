@@ -9,10 +9,10 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
+    "test": "jest --selectProjects unit",
     "test:rules": "firebase emulators:exec --only firestore --project demo-isgl \"jest --selectProjects rules\"",
     "serve": "npm run build && firebase emulators:start --only functions,firestore --project demo-isgl",
-    "deploy": "npm run build && firebase deploy --only functions,firestore:rules"
+    "deploy": "npm run build && firebase deploy --only functions"
   },
   "dependencies": {
     "firebase-admin": "^14.7.0",
