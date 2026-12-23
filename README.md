@@ -1,0 +1,73 @@
+# ISGL
+
+Prayer times app for the **Islamic Society of Greater Lafayette** (1022 1st Street, West Lafayette, IN). iOS and Android, built with Expo.
+
+- **Today**: current prayer period, live countdown to the next Athan or Iqamah, the day's schedule, Sunrise, Duha, Islamic midnight and the last third of the night, and the next Jumu'ah, over a sky that follows the real sun and moon at the masjid.
+- **Month**: the full timetable with Athan, Iqamah or both, Iqamah-change markers and Jumu'ah congregations.
+- **Calendar**: Gregorian and Hijri month views with Islamic occasions.
+- **Settings**: appearance (auto / light / dark), prayer reminders, Duha offset, night convention, Hijri adjustment.
+- Works offline from the last saved schedule, and says so when the data is old.
+
+Official times come from ISGL's Masjidal account. The app never substitutes a calculated time for an official Athan or Iqamah. Values the app calculates itself (Duha, Islamic midnight, last third, Hijri dates when the masjid gives none) are labelled "calculated".
+
+## How it fits together
+
+```
+Masjidal API ──(daily, secret key)──▶ Cloud Function ──▶ Firestore  schedules/{YYYY-MM}, meta/sync
+                                                              │ public read, no client writes
+                                                              ▼
+                                                  App (persisted cache, works offline)
+```
+
+The Masjidal key never ships in the app. See [docs/architecture.md](docs/architecture.md).
+
+## Getting started
+
+Requires Node 22+. MMKV and Skia are native modules, so the app runs in a **development build**, not Expo Go.
+
+```bash
+npm install
+cp .env.example .env.local      # then fill in the Firebase web config (not secret)
+npx expo run:ios                # or: npx expo run:android, or an EAS development build
+```
+
+### Quick preview in a browser
+
+```bash
+npm run web:demo
+```
+
+This serves the app on the web with a **dev-only** recorded December 2026 schedule, so you can look at the UI without Firebase. It is enabled only when `__DEV__` and `EXPO_PUBLIC_DEMO_SCHEDULE=1`; release builds never use it. Notifications and background refresh don't run on web.
+
+## Checks
+
+```bash
+npm run typecheck && npm run lint && npm test          # app
+cd functions && npm run typecheck && npm test          # Cloud Function (unit tests)
+```
+
+CI runs the same on every push and pull request (`.github/workflows/ci.yml`).
+
+## Backend (Firebase)
+
+The function and Firestore live in ISGL's Firebase project (`.firebaserc`).
+
+1. Store the Masjidal key as a secret (never in a file that's committed):
+   `cd functions && npx firebase functions:secrets:set MASJIDAL_SERVER_KEY`
+2. Deploy the function only: `cd functions && npm run deploy`
+
+> **Firestore rules:** the project is shared with other ISGL services. `firestore.rules` in this repo contains only the app's rules. **Do not deploy it as-is.** Merge its `schedules` and `meta` blocks into the project's live rules first, then deploy the merged file.
+
+`functions/scripts/probe.sh` makes a single Masjidal request for inspecting the API. Masjidal blocks repeated calls, so use it sparingly.
+
+## Builds
+
+`eas.json` has three profiles: `development` (dev client, internal), `preview` (internal; APK on Android) and `production`.
+
+```bash
+npx eas-cli@latest build --profile preview --platform all
+```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Privacy: [docs/privacy.md](docs/privacy.md).
