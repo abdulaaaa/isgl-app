@@ -48,9 +48,27 @@ export function fakeSource(months: Record<string, unknown>): jest.Mocked<Schedul
   };
 }
 
+/**
+ * Clients made or used by `wrapper`. After each test they are cleared, which cancels pending
+ * retries; otherwise a failing fake source leaves retry timers that keep Jest workers alive.
+ */
+const liveClients = new Set<QueryClient>();
+afterEach(() => {
+  for (const c of liveClients) c.clear();
+  liveClients.clear();
+});
+
 export function wrapper(source: ScheduleSource, client?: QueryClient) {
   const c = client ?? createQueryClient();
-  const persister = createAppPersister();
+  // Same retry rules as the app, without the real back-off: TanStack waits with a setTimeout
+  // that cancelling does not clear, so a 2-4 s delay would outlive the test.
+  c.setDefaultOptions({
+    ...c.getDefaultOptions(),
+    queries: { ...c.getDefaultOptions().queries, retryDelay: 0 },
+  });
+  liveClients.add(c);
+  // No save throttle in tests: a pending 1 s save timer would outlive the test file.
+  const persister = createAppPersister(undefined, 0);
   const W = ({ children }: { children: ReactNode }) => (
     <QueryProvider source={source} client={c} persister={persister}>
       {children}

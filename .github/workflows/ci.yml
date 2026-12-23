@@ -22,9 +22,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
-      - run: npx jest --ci --forceExit
+      - run: npx jest --ci
       - name: Time-zone independence (device far from the masjid)
-        run: TZ=Pacific/Kiritimati npx jest --ci --forceExit src/domain src/notifications src/features
+        run: TZ=Pacific/Kiritimati npx jest --ci src/domain src/notifications src/features
 
   functions:
     name: Cloud Functions (typecheck, unit tests, build)

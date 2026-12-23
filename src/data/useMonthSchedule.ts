@@ -29,10 +29,6 @@ export type MonthScheduleState =
 export const monthKey = (month: string) => ['schedule', SCHEMA_VERSION, month] as const;
 export const SYNC_META_KEY = ['syncMeta'] as const;
 
-const retry = (failureCount: number, error: unknown) =>
-  !(error instanceof ScheduleValidationError) && failureCount < 2;
-const retryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
-
 /** Months fetched from the source by this QueryClient in this session (vs. restored from disk). */
 const live = new WeakMap<QueryClient, Set<string>>();
 function liveKeys(client: QueryClient): Set<string> {
@@ -50,8 +46,6 @@ export function monthQueryOptions(source: ScheduleSource, month: string) {
       return doc;
     },
     staleTime: STALE_TIME_MS,
-    retry,
-    retryDelay,
   };
 }
 
@@ -91,8 +85,6 @@ export function useMonthSchedule(month: string, opts: { prefetchNext?: boolean }
     queryKey: SYNC_META_KEY,
     queryFn: () => source.getSyncMeta(),
     staleTime: STALE_TIME_MS,
-    retry,
-    retryDelay,
   });
 
   const loaded = q.data !== undefined;
