@@ -1,10 +1,5 @@
-import { Text, View } from 'react-native';
+import { MonthScreen } from '../../features/month/MonthScreen';
 
-// Shell screen: filled in by a later task in PLAN.md.
-export default function MonthScreen() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text accessibilityRole="header">Month</Text>
-    </View>
-  );
+export default function MonthRoute() {
+  return <MonthScreen />;
 }
