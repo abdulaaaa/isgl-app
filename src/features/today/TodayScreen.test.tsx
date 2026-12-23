@@ -186,17 +186,28 @@ describe('TodayScreen', () => {
     expect(screen.getByLabelText('Hide night times')).toBeTruthy();
   });
 
-  it('shows a saved-times banner with the last sync when served from cache', async () => {
+  function cachedOnly(lastSyncedAt: string) {
     const client = createQueryClient();
     client.setQueryData(monthKey('2026-12'), decMonth());
-    client.setQueryData(SYNC_META_KEY, SYNC_META);
+    client.setQueryData(SYNC_META_KEY, { ...SYNC_META, lastSyncedAt });
     const source = fakeSource({});
     source.getMonth.mockRejectedValue(new Error('offline'));
     source.getSyncMeta.mockRejectedValue(new Error('offline'));
+    return { client, source };
+  }
+
+  it('shows a saved-times banner when the saved times are over 36 hours old', async () => {
+    const { client, source } = cachedOnly('2026-12-21T16:30:00Z'); // 48 hours before NOW
     await renderToday(client, source);
-    // SYNC_META.lastSyncedAt is 2026-12-22T05:00Z, 35.5 hours before NOW.
-    expect(await screen.findByText('Showing saved times · updated 35 hours ago')).toBeTruthy();
+    expect(await screen.findByText('Showing saved times · updated 2 days ago')).toBeTruthy();
     expect(screen.getByLabelText(/^Dhuhr\. Athan 12:47 PM/)).toBeTruthy();
+  });
+
+  it('has no banner for recent saved times', async () => {
+    const { client, source } = cachedOnly(SYNC_META.lastSyncedAt); // 35.5 hours before NOW
+    await renderToday(client, source);
+    await waitFor(() => expect(screen.getByLabelText(/^Dhuhr\. Athan 12:47 PM/)).toBeTruthy());
+    expect(screen.queryByText(/Showing saved times/)).toBeNull();
   });
 
   it('has no banner for fresh live data', async () => {

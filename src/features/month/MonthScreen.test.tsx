@@ -2,7 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 
 import { appStorage } from '../../state/storage';
-import { fakeSource, makeDay, makeMonth, wrapper } from '../../data/testUtils';
+import { fakeSource, makeDay, makeMonth, SYNC_META, wrapper } from '../../data/testUtils';
+import { createQueryClient } from '../../data/queryClient';
+import { monthKey, SYNC_META_KEY } from '../../data/useMonthSchedule';
 import { ThemeProvider } from '../../ui/theme';
 import { MonthScreen } from './MonthScreen';
 
@@ -197,4 +199,33 @@ describe('MonthScreen', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/\d:\d\d/)).toBeNull();
   }, 15000);
+
+  describe('saved-times banner', () => {
+    async function setupCached(lastSyncedAt: string) {
+      const client = createQueryClient();
+      client.setQueryData(monthKey('2026-12'), DEC());
+      client.setQueryData(SYNC_META_KEY, { ...SYNC_META, lastSyncedAt });
+      const source = fakeSource({});
+      source.getMonth.mockRejectedValue(new Error('offline'));
+      source.getSyncMeta.mockRejectedValue(new Error('offline'));
+      const { W } = wrapper(source, client);
+      const Wrap = ({ children }: { children: ReactNode }) => (
+        <ThemeProvider appearance="light" skyPhase="midday">
+          <W>{children}</W>
+        </ThemeProvider>
+      );
+      await render(<MonthScreen now={NOON('2026-12-23')} />, { wrapper: Wrap });
+      await waitFor(() => expect(rowCount()).toBe(31));
+    }
+
+    it('is hidden for recent saved times', async () => {
+      await setupCached('2026-12-23T08:00:00Z');
+      expect(screen.queryByText(/Showing saved times/)).toBeNull();
+    });
+
+    it('shows for saved times over 36 hours old', async () => {
+      await setupCached('2026-12-20T08:00:00Z');
+      expect(screen.getByText(/^Showing saved times/)).toBeTruthy();
+    });
+  });
 });

@@ -271,15 +271,29 @@ function relative(ms: number): string {
   return `${d} days ago`;
 }
 
-/** Banner text when the shown times may be out of date; null when fresh. */
-export function staleness(
-  meta: { lastSyncedAt: string | null; isFromCache: boolean; isOffline: boolean },
-  now: Date,
-): string | null {
-  const synced = meta.lastSyncedAt ? Date.parse(meta.lastSyncedAt) : NaN;
-  const age = Number.isNaN(synced) ? null : now.getTime() - synced;
-  const old = age !== null && age > STALE_AFTER_MS;
-  if (!meta.isFromCache && !meta.isOffline && !old) return null;
+type FreshnessMeta = { lastSyncedAt: string | null; isFromCache: boolean; isOffline: boolean };
+
+function syncAge(lastSyncedAt: string | null, now: Date): number | null {
+  const synced = lastSyncedAt ? Date.parse(lastSyncedAt) : NaN;
+  return Number.isNaN(synced) ? null : now.getTime() - synced;
+}
+
+/**
+ * Whether to tell the user the times may be out of date: when offline, when the last sync is
+ * over 36 hours old, or when saved times have no known sync time. Recent saved times are not
+ * flagged; showing them on every app open would make correct times look doubtful.
+ */
+export function needsFreshnessNotice(meta: FreshnessMeta, now: Date): boolean {
+  if (meta.isOffline) return true;
+  const age = syncAge(meta.lastSyncedAt, now);
+  if (age === null) return meta.isFromCache;
+  return age > STALE_AFTER_MS;
+}
+
+/** Banner text when the shown times may be out of date; null otherwise. */
+export function staleness(meta: FreshnessMeta, now: Date): string | null {
+  if (!needsFreshnessNotice(meta, now)) return null;
+  const age = syncAge(meta.lastSyncedAt, now);
   const base = 'Showing saved times';
   return age === null ? base : `${base} \u00b7 updated ${relative(age)}`;
 }
