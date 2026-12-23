@@ -2,13 +2,19 @@ import { DayScheduleDocSchema } from '../../shared/schema';
 import { loadFixture } from '../test/fixtures';
 import { normalize, parseHijri, parseTime } from './normalize';
 
-describe('normalize: Jumu\'ah only on Fridays', () => {
+describe("normalize: Jumu'ah only on Fridays", () => {
   it('stores congregations on Friday Dec 25 and none on Thursday Dec 24', () => {
     const days = normalize(loadFixture(), '2026-12-23T07:00:00.000Z').months.get('2026-12')!;
-    expect(days.find((d) => d.date === '2026-12-25')!.jumuah.map((j) => j.time)).toEqual(['12:45', '13:30']);
+    expect(days.find((d) => d.date === '2026-12-25')!.jumuah.map((j) => j.time)).toEqual([
+      '12:45',
+      '13:30',
+    ]);
     expect(days.find((d) => d.date === '2026-12-24')!.jumuah).toEqual([]);
     expect(days.filter((d) => d.jumuah.length > 0).map((d) => d.date)).toEqual([
-      '2026-12-04', '2026-12-11', '2026-12-18', '2026-12-25',
+      '2026-12-04',
+      '2026-12-11',
+      '2026-12-18',
+      '2026-12-25',
     ]);
   });
 });

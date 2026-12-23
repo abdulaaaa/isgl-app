@@ -74,7 +74,9 @@ describe('syncSchedules', () => {
   it('partial fetch keeps earlier stored days', async () => {
     const { store, run } = setup();
     await run(NOW);
-    await run(new Date('2026-12-23T16:00:00Z'), async () => loadFixture('masjidal-2026-12-23.json'));
+    await run(new Date('2026-12-23T16:00:00Z'), async () =>
+      loadFixture('masjidal-2026-12-23.json'),
+    );
     expect(store.months.get('2026-12')!.days).toHaveLength(31);
   });
   it('commit failure leaves the store unchanged', async () => {
@@ -87,8 +89,14 @@ describe('syncSchedules', () => {
   it('malformed response throws and writes nothing', async () => {
     const { store } = setup();
     const f = async (range: { start: string; end: string }) =>
-      fetchTimings(range, { apiKey: 'msj_sk_SECRET', fetch: (async () => new Response(JSON.stringify({ data: {} }), { status: 200 })) as typeof fetch });
-    await expect(syncSchedules({ now: NOW, fetchTimings: f, store, log })).rejects.toBeInstanceOf(MasjidalError);
+      fetchTimings(range, {
+        apiKey: 'msj_sk_SECRET',
+        fetch: (async () =>
+          new Response(JSON.stringify({ data: {} }), { status: 200 })) as typeof fetch,
+      });
+    await expect(syncSchedules({ now: NOW, fetchTimings: f, store, log })).rejects.toBeInstanceOf(
+      MasjidalError,
+    );
     expect(store.months.size).toBe(0);
     expect(store.meta).toBeNull();
   });
@@ -98,16 +106,27 @@ describe('fetchTimings', () => {
   it('sends headers, and errors never contain the key', async () => {
     const key = 'msj_sk_SECRET';
     const ok = jest.fn(async () => new Response(JSON.stringify(loadFixture()), { status: 200 }));
-    await fetchTimings({ start: '2026-12-23', end: '2026-12-31' }, { apiKey: key, fetch: ok as never });
+    await fetchTimings(
+      { start: '2026-12-23', end: '2026-12-31' },
+      { apiKey: key, fetch: ok as never },
+    );
     const [url, init] = ok.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('https://api.masjidal.com/timings?start_date=2026-12-23&end_date=2026-12-31');
-    expect(init.headers).toEqual({ Accept: 'application/vnd.masjidal.com.v1+json', 'x-api-key': key });
+    expect(init.headers).toEqual({
+      Accept: 'application/vnd.masjidal.com.v1+json',
+      'x-api-key': key,
+    });
     for (const f of [
       async () => new Response('nope', { status: 429 }),
       async () => new Response('not json', { status: 200 }),
-      async () => { throw new Error(`boom ${key}`); },
+      async () => {
+        throw new Error(`boom ${key}`);
+      },
     ]) {
-      const err = await fetchTimings({ start: 'a', end: 'b' }, { apiKey: key, fetch: f as never }).catch((e) => e);
+      const err = await fetchTimings(
+        { start: 'a', end: 'b' },
+        { apiKey: key, fetch: f as never },
+      ).catch((e) => e);
       expect(err).toBeInstanceOf(MasjidalError);
       expect(String(err.message)).not.toContain(key);
     }

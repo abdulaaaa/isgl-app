@@ -54,7 +54,8 @@ export async function fetchTimings(
   } catch {
     throw new MasjidalError('Masjidal request failed (network error)');
   }
-  if (res.status !== 200) throw new MasjidalError(`Masjidal responded with HTTP ${res.status}`, res.status);
+  if (res.status !== 200)
+    throw new MasjidalError(`Masjidal responded with HTTP ${res.status}`, res.status);
   let body: unknown;
   try {
     body = await res.json();

@@ -2,22 +2,55 @@ import { DayScheduleDocSchema, type DayScheduleDoc, type Hijri } from '../../sha
 import type { RawTimingsResponse } from './masjidal';
 
 const MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  aug: 8,
+  sep: 9,
+  oct: 10,
+  nov: 11,
+  dec: 12,
 };
 
 const HIJRI_MONTHS: { name: string; aliases: string[] }[] = [
   { name: 'Muharram', aliases: ['muharram'] },
   { name: 'Safar', aliases: ['safar'] },
-  { name: 'Rabi al-Awwal', aliases: ['rabialawwal', 'rabiulawwal', 'rabial-ula', 'rabialula', 'rabi1'] },
-  { name: 'Rabi al-Thani', aliases: ['rabialthani', 'rabiulthani', 'rabialakhir', 'rabialakhirah', 'rabiulakhir', 'rabi2'] },
+  {
+    name: 'Rabi al-Awwal',
+    aliases: ['rabialawwal', 'rabiulawwal', 'rabial-ula', 'rabialula', 'rabi1'],
+  },
+  {
+    name: 'Rabi al-Thani',
+    aliases: ['rabialthani', 'rabiulthani', 'rabialakhir', 'rabialakhirah', 'rabiulakhir', 'rabi2'],
+  },
   { name: 'Jumada al-Awwal', aliases: ['jumadaalawwal', 'jumadaalula', 'jumadaulula', 'jumada1'] },
-  { name: 'Jumada al-Thani', aliases: ['jumadaalthani', 'jumadaalakhirah', 'jumadaalakhira', 'jumadaalakhir', 'jumadaulakhira', 'jumada2'] },
+  {
+    name: 'Jumada al-Thani',
+    aliases: [
+      'jumadaalthani',
+      'jumadaalakhirah',
+      'jumadaalakhira',
+      'jumadaalakhir',
+      'jumadaulakhira',
+      'jumada2',
+    ],
+  },
   { name: 'Rajab', aliases: ['rajab'] },
   { name: "Sha'ban", aliases: ['shaban'] },
   { name: 'Ramadan', aliases: ['ramadan', 'ramadhan'] },
   { name: 'Shawwal', aliases: ['shawwal'] },
-  { name: "Dhul-Qa'dah", aliases: ['dhulqadah', 'dhualqadah', 'dhulqidah', 'dhualqidah', 'zulqadah', 'zulqad'] },
-  { name: 'Dhul-Hijjah', aliases: ['dhulhijjah', 'dhualhijjah', 'dhulhijja', 'dhualhijja', 'zulhijjah'] },
+  {
+    name: "Dhul-Qa'dah",
+    aliases: ['dhulqadah', 'dhualqadah', 'dhulqidah', 'dhualqidah', 'zulqadah', 'zulqad'],
+  },
+  {
+    name: 'Dhul-Hijjah',
+    aliases: ['dhulhijjah', 'dhualhijjah', 'dhulhijja', 'dhualhijja', 'zulhijjah'],
+  },
 ];
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');

@@ -27,7 +27,12 @@ const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Masjid-local calendar date of an instant, as {y, m, d}. */
 export function localDate(now: Date, timeZone: string = MASJID_TIME_ZONE) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).formatToParts(now);
   const get = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   return { y: get('year'), m: get('month'), d: get('day') };
 }
@@ -65,7 +70,9 @@ function canonical(v: unknown): unknown {
 }
 
 export function hashMonth(timezone: string, days: DayScheduleDoc[]): string {
-  return createHash('sha256').update(JSON.stringify(canonical({ timezone, days }))).digest('hex');
+  return createHash('sha256')
+    .update(JSON.stringify(canonical({ timezone, days })))
+    .digest('hex');
 }
 
 export function mergeMonth(
@@ -105,20 +112,32 @@ export async function syncSchedules(deps: {
     log.warn(`Masjidal timezone ${raw.data.timezone} differs from expected ${MASJID_TIME_ZONE}`);
   }
   const { timezone, months } = normalize(raw, nowIso, (m) => log.warn(m));
-  const meta = (await store.getMeta()) ?? { lastSyncedAt: nowIso, months: {}, schemaVersion: SCHEMA_VERSION };
+  const meta = (await store.getMeta()) ?? {
+    lastSyncedAt: nowIso,
+    months: {},
+    schemaVersion: SCHEMA_VERSION,
+  };
   const metaMonths: SyncMetaDoc['months'] = { ...meta.months };
   const changed: MonthScheduleDoc[] = [];
   for (const [month, days] of [...months.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const existing = await store.getMonth(month);
-    const merged = MonthScheduleDocSchema.parse(mergeMonth(existing, days, { month, timezone, fetchedAt: nowIso }));
+    const merged = MonthScheduleDocSchema.parse(
+      mergeMonth(existing, days, { month, timezone, fetchedAt: nowIso }),
+    );
     if (existing?.hash !== merged.hash) {
       changed.push(merged);
       metaMonths[month] = { hash: merged.hash };
     }
   }
-  const newMeta = SyncMetaDocSchema.parse({ lastSyncedAt: nowIso, months: metaMonths, schemaVersion: SCHEMA_VERSION });
+  const newMeta = SyncMetaDocSchema.parse({
+    lastSyncedAt: nowIso,
+    months: metaMonths,
+    schemaVersion: SCHEMA_VERSION,
+  });
   await store.commit({ months: changed, meta: newMeta });
-  log.info(`Sync ok: range ${range.start}..${range.end}, changed months: ${changed.map((m) => m.month).join(',') || 'none'}`);
+  log.info(
+    `Sync ok: range ${range.start}..${range.end}, changed months: ${changed.map((m) => m.month).join(',') || 'none'}`,
+  );
   return { changedMonths: changed.map((m) => m.month) };
 }
 
@@ -167,7 +186,8 @@ export function firestoreStore(db: FirestoreLike): ScheduleStore {
     },
     async commit({ months, meta }) {
       const batch = db.batch();
-      for (const m of months) batch.set(monthRef(m.month) as never, MonthScheduleDocSchema.parse(m));
+      for (const m of months)
+        batch.set(monthRef(m.month) as never, MonthScheduleDocSchema.parse(m));
       batch.set(metaRef() as never, SyncMetaDocSchema.parse(meta));
       await batch.commit();
     },

@@ -13,7 +13,11 @@ let env: RulesTestEnvironment;
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-isgl',
-    firestore: { rules: readFileSync(join(__dirname, '../../firestore.rules'), 'utf8'), host: '127.0.0.1', port: 8080 },
+    firestore: {
+      rules: readFileSync(join(__dirname, '../../firestore.rules'), 'utf8'),
+      host: '127.0.0.1',
+      port: 8080,
+    },
   });
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'schedules/2026-12'), { month: '2026-12' });
