@@ -1,5 +1,5 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: 'jest-expo',
-  testPathIgnorePatterns: ['/node_modules/', '/functions/', '/.worktrees/'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/functions/', '<rootDir>/.worktrees/'],
 };
