@@ -24,14 +24,17 @@ export function skiaMock() {
     RadialGradient: host('SkiaRadialGradient'),
     Blur: host('SkiaBlur'),
     vec: (x = 0, y = x) => ({ x, y }),
-    interpolateColors: (_v: number, _in: number[], out: string[]) => out[1] ?? out[0],
+    interpolateColors: (v: number, _in: number[], out: string[]) => (v >= 0.5 ? out[1] : out[0]),
   };
 }
 
 export const reanimatedSpies = {
-  withRepeat: jest.fn((anim: unknown) => anim),
-  withTiming: jest.fn((to: number) => to),
-  cancelAnimation: jest.fn(),
+  withTiming: jest.fn((to: number, _config?: unknown): number => to),
+  /** Latest frame callback and its controller, per useFrameCallback call. */
+  frame: {
+    callback: null as null | ((info: { timeSincePreviousFrame: number | null }) => void),
+    setActive: jest.fn(),
+  },
   reducedMotion: false,
 };
 
@@ -39,13 +42,17 @@ export function reanimatedMock() {
   return {
     __esModule: true,
     useSharedValue: <T,>(init: T) => useRef({ value: init }).current,
-    useDerivedValue: <T,>(fn: () => T) => ({ value: fn() }),
+    // Lazy, so tests can move the transition progress and read the result.
+    useDerivedValue: <T,>(fn: () => T) => ({
+      get value() {
+        return fn();
+      },
+    }),
     useReducedMotion: () => reanimatedSpies.reducedMotion,
-    withRepeat: (...a: Parameters<typeof reanimatedSpies.withRepeat>) =>
-      reanimatedSpies.withRepeat(...a),
-    withTiming: (...a: Parameters<typeof reanimatedSpies.withTiming>) =>
-      reanimatedSpies.withTiming(...a),
-    cancelAnimation: (...a: unknown[]) => reanimatedSpies.cancelAnimation(...a),
-    Easing: { linear: (t: number) => t, inOut: (f: unknown) => f, ease: (t: number) => t },
+    useFrameCallback: (cb: (info: { timeSincePreviousFrame: number | null }) => void) => {
+      reanimatedSpies.frame.callback = cb;
+      return { setActive: reanimatedSpies.frame.setActive, isActive: false, callbackId: 0 };
+    },
+    withTiming: (to: number, config?: unknown) => reanimatedSpies.withTiming(to, config),
   };
 }

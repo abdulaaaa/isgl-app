@@ -110,3 +110,27 @@ export function arcPoint(t: number, w: number, h: number): Point {
   const amp = h - 2 * pad;
   return { x: pad + u * (w - 2 * pad), y: baseY - amp * Math.sin(Math.PI * u) };
 }
+
+export type ClockState = { elapsed: number; sinceWrite: number };
+export type ClockStep = ClockState & { write: boolean; value: number };
+
+/**
+ * Throttled clock step for a frame callback. Accumulates frame deltas and only
+ * asks for a write once `minMs` has passed. Deltas are capped at 1 s so a
+ * resume after a long pause doesn't jump the animation.
+ */
+export function stepClock(
+  state: ClockState,
+  deltaMs: number,
+  minMs: number,
+  loopMs: number,
+): ClockStep {
+  'worklet';
+  const d = Math.min(Math.max(deltaMs, 0), 1000);
+  const elapsed = (state.elapsed + d) % loopMs;
+  const sinceWrite = state.sinceWrite + d;
+  if (sinceWrite < minMs) {
+    return { elapsed, sinceWrite, write: false, value: state.elapsed / loopMs };
+  }
+  return { elapsed, sinceWrite: 0, write: true, value: elapsed / loopMs };
+}

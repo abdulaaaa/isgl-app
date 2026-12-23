@@ -2,26 +2,26 @@ import { Canvas, interpolateColors, LinearGradient, Rect, vec } from '@shopify/r
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import {
-  cancelAnimation,
-  Easing,
   useDerivedValue,
+  useFrameCallback,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 
 import type { SkyState } from '../../domain/sky';
 import { motion, type Palette, type SkyPhase } from '../theme';
 import { Clouds } from './Clouds';
-import { moonPosition, sunPosition } from './geometry';
+import { moonPosition, stepClock, sunPosition } from './geometry';
 import { Horizon } from './Horizon';
 import { Moon } from './Moon';
 import { Stars } from './Stars';
 import { Sun } from './Sun';
 
-/** Length of the shared clock loop. Star cycles are whole numbers per loop. */
+/** Length of the shared clock loop. Twinkle cycles are whole numbers per loop. */
 export const SKY_CLOCK_MS = 120_000;
+/** The clock is written at most every 50 ms (about 20 fps). */
+export const SKY_TICK_MS = 50;
 
 const STAR_LEVEL: Record<SkyPhase, number> = {
   preDawn: 0.9,
@@ -51,6 +51,15 @@ const CLOUD_LEVEL: Record<SkyPhase, number> = {
   lastThird: 0,
 };
 
+type Look = { palette: Palette; stars: number; clouds: number; sun: number; moon: number };
+
+const sameLook = (a: Look, b: Look) =>
+  a.palette === b.palette &&
+  a.stars === b.stars &&
+  a.clouds === b.clouds &&
+  a.sun === b.sun &&
+  a.moon === b.moon;
+
 type Props = {
   state: SkyState;
   palette: Palette;
@@ -62,60 +71,76 @@ type Props = {
 export function Sky({ state, palette, width, height, reducedMotion }: Props) {
   const systemReduced = useReducedMotion();
   const still = reducedMotion ?? systemReduced;
+  const { sun, moon, phase } = state;
+  const showMoon = moon.aboveHorizon && !sun.aboveHorizon;
 
-  // Shared clock drives star twinkle and cloud drift without React re-renders.
-  const clock = useSharedValue(0);
+  // One transition progress (0 = previous look, 1 = current) drives every layer.
   const fade = useSharedValue(1);
-  const [colors, setColors] = useState({ from: palette, to: palette });
-
-  if (colors.to !== palette) setColors({ from: colors.to, to: palette });
+  const look: Look = {
+    palette,
+    stars: STAR_LEVEL[phase],
+    clouds: CLOUD_LEVEL[phase],
+    sun: sun.aboveHorizon ? 1 : 0,
+    moon: showMoon ? 1 : 0,
+  };
+  const [pair, setPair] = useState({ from: look, to: look });
+  if (!sameLook(pair.to, look)) setPair({ from: pair.to, to: look });
+  const { from, to } = pair;
 
   useEffect(() => {
-    if (colors.from === colors.to) return;
+    if (from === to) return;
     if (still) {
       fade.value = 1;
       return;
     }
     fade.value = 0;
     fade.value = withTiming(1, { duration: motion.duration.sky });
-  }, [colors, still, fade]);
+  }, [from, to, still, fade]);
+
+  // Shared clock for twinkle and cloud drift, written at most ~20 times a second.
+  const clock = useSharedValue(0);
+  const elapsed = useSharedValue(0);
+  const sinceWrite = useSharedValue(0);
+  const frame = useFrameCallback((info) => {
+    'worklet';
+    const step = stepClock(
+      { elapsed: elapsed.value, sinceWrite: sinceWrite.value },
+      info.timeSincePreviousFrame ?? 0,
+      SKY_TICK_MS,
+      SKY_CLOCK_MS,
+    );
+    elapsed.value = step.elapsed;
+    sinceWrite.value = step.sinceWrite;
+    if (step.write) clock.value = step.value;
+  }, false);
 
   useEffect(() => {
     if (still) {
-      cancelAnimation(clock);
+      frame.setActive(false);
       return;
     }
-    const start = () => {
-      clock.value = 0;
-      clock.value = withRepeat(
-        withTiming(1, { duration: SKY_CLOCK_MS, easing: Easing.linear }),
-        -1,
-        false,
-      );
-    };
     // 'unknown' happens briefly at cold start; only an explicit background/inactive pauses.
     const initial = AppState.currentState;
-    if (initial !== 'background' && initial !== 'inactive') start();
-    const sub = AppState.addEventListener('change', (next) => {
-      if (next === 'active') start();
-      else cancelAnimation(clock);
-    });
+    frame.setActive(initial !== 'background' && initial !== 'inactive');
+    const sub = AppState.addEventListener('change', (next) => frame.setActive(next === 'active'));
     return () => {
       sub.remove();
-      cancelAnimation(clock);
+      frame.setActive(false);
     };
-  }, [still, clock]);
+  }, [still, frame]);
 
   const gradient = useDerivedValue(() => [
-    interpolateColors(fade.value, [0, 1], [colors.from.skyTop, colors.to.skyTop]),
-    interpolateColors(fade.value, [0, 1], [colors.from.skyBottom, colors.to.skyBottom]),
+    interpolateColors(fade.value, [0, 1], [from.palette.skyTop, to.palette.skyTop]),
+    interpolateColors(fade.value, [0, 1], [from.palette.skyBottom, to.palette.skyBottom]),
   ]);
 
-  const { sun, moon, phase } = state;
   const radius = Math.min(width, height) * 0.24;
   const sunPos = sunPosition(sun.dayProgress, sun.altitudeDeg, width, height);
   const moonPos = moonPosition(moon.altitudeDeg, width, height);
-  const showMoon = moon.aboveHorizon && !sun.aboveHorizon;
+  const pairOf = (pick: (p: Palette) => string) => ({
+    from: pick(from.palette),
+    to: pick(to.palette),
+  });
 
   return (
     <View
@@ -131,36 +156,48 @@ export function Sky({ state, palette, width, height, reducedMotion }: Props) {
         <Stars
           width={width}
           height={height}
-          level={STAR_LEVEL[phase]}
-          color={palette.star}
+          fade={fade}
+          level={{ from: from.stars, to: to.stars }}
+          color={pairOf((p) => p.star)}
           clock={clock}
         />
         <Clouds
           width={width}
           height={height}
-          level={CLOUD_LEVEL[phase]}
-          color={palette.background}
+          fade={fade}
+          level={{ from: from.clouds, to: to.clouds }}
+          color={pairOf((p) => p.background)}
           clock={clock}
         />
-        {sun.aboveHorizon ? (
-          <Sun x={sunPos.x} y={sunPos.y} radius={radius} color={palette.sun} />
+        {from.sun || to.sun ? (
+          <Sun
+            x={sunPos.x}
+            y={sunPos.y}
+            radius={radius}
+            fade={fade}
+            visible={{ from: from.sun, to: to.sun }}
+            color={pairOf((p) => p.sun)}
+          />
         ) : null}
-        {showMoon ? (
+        {from.moon || to.moon ? (
           <Moon
             x={moonPos.x}
             y={moonPos.y}
             radius={radius * 0.32}
             illumination={moon.illumination}
             waxing={moon.waxing}
-            color={palette.moon}
+            fade={fade}
+            visible={{ from: from.moon, to: to.moon }}
+            color={pairOf((p) => p.moon)}
           />
         ) : null}
         <Horizon
           width={width}
           height={height}
-          background={palette.background}
-          silhouette={palette.ink}
-          line={palette.ink}
+          fade={fade}
+          background={pairOf((p) => p.background)}
+          silhouette={pairOf((p) => p.ink)}
+          line={pairOf((p) => p.ink)}
         />
       </Canvas>
     </View>

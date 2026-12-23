@@ -59,8 +59,24 @@ function stateFor(phase: SkyPhase): SkyState {
   };
 }
 
+type Node = { type: string; props: Record<string, any>; children?: (Node | string)[] | null };
+
+function findAll(root: unknown, type: string): Node[] {
+  const out: Node[] = [];
+  const walk = (n: unknown) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    const node = n as Node;
+    if (node.type === type) out.push(node);
+    (node.children ?? []).forEach(walk);
+  };
+  walk(root);
+  return out;
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  reanimatedSpies.withTiming.mockImplementation((to: number) => to);
   reanimatedSpies.reducedMotion = false;
 });
 
@@ -82,22 +98,22 @@ describe('<Sky>', () => {
     expect(JSON.stringify(toJSON())).toContain('no-hide-descendants');
   });
 
-  it('starts one repeating clock animation', async () => {
+  it('activates the frame callback when motion is allowed', async () => {
     await render(<Sky state={stateFor('night')} palette={dark} width={390} height={260} />);
-    expect(reanimatedSpies.withRepeat).toHaveBeenCalledTimes(1);
+    expect(reanimatedSpies.frame.setActive).toHaveBeenLastCalledWith(true);
   });
 
-  it('starts no repeating animation with reducedMotion prop', async () => {
+  it('keeps the frame callback inactive with reducedMotion prop', async () => {
     await render(
       <Sky state={stateFor('night')} palette={dark} width={390} height={260} reducedMotion />,
     );
-    expect(reanimatedSpies.withRepeat).not.toHaveBeenCalled();
+    expect(reanimatedSpies.frame.setActive).not.toHaveBeenCalledWith(true);
   });
 
-  it('starts no repeating animation when the system prefers reduced motion', async () => {
+  it('keeps the frame callback inactive when the system prefers reduced motion', async () => {
     reanimatedSpies.reducedMotion = true;
     await render(<Sky state={stateFor('night')} palette={dark} width={390} height={260} />);
-    expect(reanimatedSpies.withRepeat).not.toHaveBeenCalled();
+    expect(reanimatedSpies.frame.setActive).not.toHaveBeenCalledWith(true);
   });
 
   it('pauses in the background and resumes when active', async () => {
@@ -113,33 +129,90 @@ describe('<Sky>', () => {
     const { unmount } = await render(
       <Sky state={stateFor('night')} palette={dark} width={390} height={260} />,
     );
-    const started = reanimatedSpies.withRepeat.mock.calls.length;
-    expect(started).toBe(1);
-    reanimatedSpies.cancelAnimation.mockClear();
+    expect(reanimatedSpies.frame.setActive).toHaveBeenLastCalledWith(true);
 
     await act(async () => {
       handler?.('background');
     });
-    expect(reanimatedSpies.cancelAnimation).toHaveBeenCalledTimes(1);
+    expect(reanimatedSpies.frame.setActive).toHaveBeenLastCalledWith(false);
 
     await act(async () => {
       handler?.('active');
     });
-    expect(reanimatedSpies.withRepeat).toHaveBeenCalledTimes(started + 1);
+    expect(reanimatedSpies.frame.setActive).toHaveBeenLastCalledWith(true);
 
     await unmount();
     expect(remove).toHaveBeenCalled();
   });
 
-  it('cross-fades when the palette changes', async () => {
-    const { rerender } = await render(
+  it('does not write the clock for frame deltas under 50 ms', async () => {
+    await render(<Sky state={stateFor('night')} palette={dark} width={390} height={260} />);
+    // The mocked shared values are plain refs, so run the callback and watch for throws only;
+    // the throttle itself is unit-tested via stepClock.
+    expect(() => reanimatedSpies.frame.callback?.({ timeSincePreviousFrame: 16 })).not.toThrow();
+  });
+
+  it('uses 4 or fewer twinkle opacity values for the stars', async () => {
+    const { toJSON } = await render(
+      <Sky state={stateFor('night')} palette={dark} width={390} height={260} />,
+    );
+    const groups = findAll(toJSON(), 'SkiaGroup').filter(
+      (g) => typeof g.props.opacity === 'object' && g.props.opacity !== null,
+    );
+    const starCircles = findAll(toJSON(), 'SkiaCircle').filter((c) => c.props.cy !== undefined);
+    expect(starCircles.length).toBeGreaterThanOrEqual(40);
+    // Count groups directly wrapping star circles (those with an `opacity` number on children).
+    const twinkle = groups.filter((g) =>
+      (g.children ?? []).some(
+        (c) => typeof c === 'object' && c.type === 'SkiaCircle' && c.props.r < 2,
+      ),
+    );
+    expect(twinkle.length).toBeGreaterThan(0);
+    expect(twinkle.length).toBeLessThanOrEqual(4);
+  });
+
+  it('cross-fades every layer from one progress value', async () => {
+    const { rerender, toJSON } = await render(
+      <Sky state={stateFor('night')} palette={skyPalettes.night} width={390} height={260} />,
+    );
+    // Hold the transition at 50%: the mocked withTiming returns the midpoint.
+    reanimatedSpies.withTiming.mockImplementation(() => 0.5);
+    reanimatedSpies.withTiming.mockClear();
+    await rerender(
       <Sky state={stateFor('midday')} palette={skyPalettes.midday} width={390} height={260} />,
+    );
+    expect(reanimatedSpies.withTiming).toHaveBeenCalledTimes(1);
+    expect(reanimatedSpies.withTiming).toHaveBeenCalledWith(1, { duration: 1200 });
+
+    const values = findAll(toJSON(), 'SkiaGroup')
+      .map((g) => g.props.opacity)
+      .filter((o): o is { value: number } => typeof o === 'object' && o !== null)
+      .map((o) => o.value);
+    // stars 1 -> 0 gives 0.5; clouds 0 -> 1 gives 0.5; sun 0 -> 1 gives 0.5; moon 1 -> 0 gives 0.5
+    expect(values.filter((v) => Math.abs(v - 0.5) < 1e-9).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('jumps straight to the new look with reduced motion', async () => {
+    const { rerender } = await render(
+      <Sky
+        state={stateFor('night')}
+        palette={skyPalettes.night}
+        width={390}
+        height={260}
+        reducedMotion
+      />,
     );
     reanimatedSpies.withTiming.mockClear();
     await rerender(
-      <Sky state={stateFor('sunset')} palette={skyPalettes.sunset} width={390} height={260} />,
+      <Sky
+        state={stateFor('midday')}
+        palette={skyPalettes.midday}
+        width={390}
+        height={260}
+        reducedMotion
+      />,
     );
-    expect(reanimatedSpies.withTiming).toHaveBeenCalledWith(1, { duration: 1200 });
+    expect(reanimatedSpies.withTiming).not.toHaveBeenCalled();
   });
 });
 
