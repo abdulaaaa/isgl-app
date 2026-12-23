@@ -1,5 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 
+import { ScheduleValidationError } from './scheduleSource';
+
 /** Persisted entries expire after 60 days (see persist.ts). */
 export const SIXTY_DAYS_MS = 60 * 24 * 60 * 60 * 1000;
 export const STALE_TIME_MS = 6 * 60 * 60 * 1000;
@@ -11,8 +13,20 @@ export const STALE_TIME_MS = 6 * 60 * 60 * 1000;
  */
 export const IN_MEMORY_GC_TIME = Infinity;
 
+/** Retry transient failures twice; a malformed schedule won't fix itself, so never retry it. */
+export const retrySchedule = (failureCount: number, error: unknown) =>
+  !(error instanceof ScheduleValidationError) && failureCount < 2;
+export const scheduleRetryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
+
 export function createQueryClient(): QueryClient {
   return new QueryClient({
-    defaultOptions: { queries: { gcTime: IN_MEMORY_GC_TIME, staleTime: STALE_TIME_MS } },
+    defaultOptions: {
+      queries: {
+        gcTime: IN_MEMORY_GC_TIME,
+        staleTime: STALE_TIME_MS,
+        retry: retrySchedule,
+        retryDelay: scheduleRetryDelay,
+      },
+    },
   });
 }
