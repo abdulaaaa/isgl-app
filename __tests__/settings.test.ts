@@ -1,22 +1,6 @@
 import { appStorage } from '../src/state/storage';
 import { defaults, migrateSettings, useSettings } from '../src/state/settings';
 
-jest.mock('react-native-mmkv', () => {
-  const stores = new Map<string, Map<string, string>>();
-  return {
-    createMMKV: ({ id }: { id: string }) => {
-      const data = stores.get(id) ?? new Map<string, string>();
-      stores.set(id, data);
-      return {
-        getString: (k: string) => data.get(k),
-        set: (k: string, v: string) => void data.set(k, v),
-        remove: (k: string) => data.delete(k),
-        clearAll: () => data.clear(),
-      };
-    },
-  };
-});
-
 const KEY = 'settings';
 const s = () => useSettings.getState();
 
