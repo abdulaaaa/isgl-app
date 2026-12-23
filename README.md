@@ -56,7 +56,9 @@ The function and Firestore live in ISGL's Firebase project (`.firebaserc`).
    `cd functions && npx firebase functions:secrets:set MASJIDAL_SERVER_KEY`
 2. Deploy the function only: `cd functions && npm run deploy`
 
-> **Firestore rules:** the project is shared with other ISGL services. `firestore.rules` in this repo contains only the app's rules. **Do not deploy it as-is.** Merge its `schedules` and `meta` blocks into the project's live rules first, then deploy the merged file.
+> **Firestore rules:** the project is shared with other ISGL services. The Firestore database was created for this app (Dec 2026), and `firestore.rules` denies everything except public reads of `schedules` and `meta`. **Before any rules deploy, check the live rules in the Firebase console.** If another service has added rules, merge this file's `schedules` and `meta` blocks into them instead of overwriting.
+>
+> Test the rules locally with `cd functions && npm run test:rules` (needs Java 25+; the emulator runs on port 8085).
 
 `functions/scripts/probe.sh` makes a single Masjidal request for inspecting the API. Masjidal blocks repeated calls, so use it sparingly.
 
