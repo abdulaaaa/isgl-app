@@ -1,11 +1,17 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { DayScheduleDocSchema } from '../../shared/schema';
-import { RawTimingsResponseSchema, type RawTimingsResponse } from './masjidal';
+import { loadFixture } from '../test/fixtures';
 import { normalize, parseHijri, parseTime } from './normalize';
 
-export const loadFixture = (name = 'masjidal-2026-12.json'): RawTimingsResponse =>
-  RawTimingsResponseSchema.parse(JSON.parse(readFileSync(join(__dirname, '../test/fixtures', name), 'utf8')));
+describe('normalize: Jumu\'ah only on Fridays', () => {
+  it('stores congregations on Friday Dec 25 and none on Thursday Dec 24', () => {
+    const days = normalize(loadFixture(), '2026-12-23T07:00:00.000Z').months.get('2026-12')!;
+    expect(days.find((d) => d.date === '2026-12-25')!.jumuah.map((j) => j.time)).toEqual(['12:45', '13:30']);
+    expect(days.find((d) => d.date === '2026-12-24')!.jumuah).toEqual([]);
+    expect(days.filter((d) => d.jumuah.length > 0).map((d) => d.date)).toEqual([
+      '2026-12-04', '2026-12-11', '2026-12-18', '2026-12-25',
+    ]);
+  });
+});
 
 describe('normalize', () => {
   const { timezone, months } = normalize(loadFixture(), '2026-12-23T07:00:00.000Z');
@@ -23,7 +29,8 @@ describe('normalize', () => {
     expect(d.athan.fajr).toBe('06:31');
     expect(d.athan.dhuhr).toBe('12:37');
     expect(d.iqamah.dhuhr).toBe('13:30');
-    expect(d.jumuah).toEqual([
+    expect(d.jumuah).toEqual([]); // Dec 1 is a Tuesday
+    expect(days.find((x) => x.date === '2026-12-04')!.jumuah).toEqual([
       { label: "1st Jumu'ah", time: '12:45' },
       { label: "2nd Jumu'ah", time: '13:30' },
     ]);

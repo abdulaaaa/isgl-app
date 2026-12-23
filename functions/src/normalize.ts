@@ -73,8 +73,10 @@ export function normalize(
   const months = new Map<string, DayScheduleDoc[]>();
   for (const t of raw.data.timings) {
     const date = parseDate(t.date);
+    // Masjidal repeats the current Jumu'ah schedule on every day; it only applies on Fridays.
+    const isFriday = new Date(`${date}T12:00:00Z`).getUTCDay() === 5;
     const jumuah: { label: string; time: string }[] = [];
-    [t.iqamah.jummah1, t.iqamah.jummah2, t.iqamah.jummah3].forEach((v, i) => {
+    (isFriday ? [t.iqamah.jummah1, t.iqamah.jummah2, t.iqamah.jummah3] : []).forEach((v, i) => {
       const time = parseTime(v);
       if (time) jumuah.push({ label: JUMUAH_LABELS[i]!, time });
     });

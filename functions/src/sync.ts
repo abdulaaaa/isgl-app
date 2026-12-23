@@ -34,10 +34,19 @@ export function localDate(now: Date, timeZone: string = MASJID_TIME_ZONE) {
 
 const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
-export function computeRange(now: Date): { start: string; end: string } {
-  const { y, m, d } = localDate(now);
+/**
+ * One request per run, covering only what is needed: today → month end (→ end of next
+ * month in the last 7 days). `backfillMonth` starts at the 1st instead — used once, when
+ * the current month has never been stored, so the monthly timetable is complete.
+ */
+export function computeRange(
+  now: Date,
+  opts: { backfillMonth?: boolean } = {},
+): { start: string; end: string } {
+  const { y, m, d: today } = localDate(now);
+  const d = opts.backfillMonth ? 1 : today;
   const dim = daysInMonth(y, m);
-  const nearEnd = dim - d < 7;
+  const nearEnd = dim - today < 7;
   const em = nearEnd ? (m === 12 ? 1 : m + 1) : m;
   const ey = nearEnd && m === 12 ? y + 1 : y;
   return { start: `${y}-${pad(m)}-${pad(d)}`, end: `${ey}-${pad(em)}-${pad(daysInMonth(ey, em))}` };
@@ -88,7 +97,9 @@ export async function syncSchedules(deps: {
 }): Promise<{ changedMonths: string[] }> {
   const { now, store, log } = deps;
   const nowIso = now.toISOString();
-  const range = computeRange(now);
+  const { y, m } = localDate(now);
+  const currentMonth = `${y}-${pad(m)}`;
+  const range = computeRange(now, { backfillMonth: (await store.getMonth(currentMonth)) === null });
   const raw = await deps.fetchTimings(range);
   if (raw.data.timezone !== MASJID_TIME_ZONE) {
     log.warn(`Masjidal timezone ${raw.data.timezone} differs from expected ${MASJID_TIME_ZONE}`);
