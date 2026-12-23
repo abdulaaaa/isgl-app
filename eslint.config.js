@@ -6,5 +6,5 @@ const prettierConfig = require('eslint-config-prettier');
 module.exports = defineConfig([
   expoConfig,
   prettierConfig,
-  { ignores: ['dist/*', 'functions/lib/*', '.worktrees/*', 'node_modules/*'] },
+  { ignores: ['dist/*', 'functions/*', '.worktrees/*', 'node_modules/*'] },
 ]);
