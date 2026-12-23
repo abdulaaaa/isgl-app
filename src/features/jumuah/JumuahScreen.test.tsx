@@ -22,7 +22,7 @@ describe('JumuahScreen', () => {
   it('shows the upcoming Friday with both congregations', async () => {
     await render(<JumuahScreen />, { wrapper: makeWrap() });
     expect(await screen.findByRole('header', { name: 'Friday 25 December' })).toBeTruthy();
-    expect(screen.getByLabelText("1st Jumu'ah at 12:45 PM")).toBeTruthy();
+    expect(await screen.findByLabelText("1st Jumu'ah at 12:45 PM")).toBeTruthy();
     expect(screen.getByLabelText("2nd Jumu'ah at 1:30 PM")).toBeTruthy();
     expect(screen.getByText(/1022 1st Street/)).toBeTruthy();
     expect(screen.queryByText(/khutbah/i)).toBeNull();

@@ -39,7 +39,7 @@ describe('DayScreen', () => {
     await renderDay('2026-12-23');
     expect(await screen.findByRole('header', { name: 'Wednesday 23 December' })).toBeTruthy();
     expect(screen.getByText(/14 Rajab 1448/)).toBeTruthy();
-    expect(screen.getByLabelText(/^Fajr\. Athan 6:46 AM, Iqamah 7:15 AM\./)).toBeTruthy();
+    expect(await screen.findByLabelText(/^Fajr\. Athan 6:46 AM, Iqamah 7:15 AM\./)).toBeTruthy();
   });
 
   it('shows Jumu\u2019ah congregations on a Friday and no khutbah line', async () => {
