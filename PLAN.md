@@ -111,7 +111,7 @@ Qibla, Salah tracker, announcements, events, donations, widgets, watch apps, Ara
 - Depends on: T6, T8
 
 ### T15: Day detail + Jumu'ah detail screens
-- Files: src/src/app/day/[date].tsx, src/app/jumuah.tsx, src/features/day/*
+- Files: src/app/day/[date].tsx, src/app/jumuah.tsx, src/features/day/*
 - Test: the screens render the schedule for a route param date, and Jumu'ah congregations with the khutbah time when provided.
 - Depends on: T13
 
