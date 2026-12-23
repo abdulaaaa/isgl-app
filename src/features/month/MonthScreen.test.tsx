@@ -1,0 +1,200 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
+
+import { appStorage } from '../../state/storage';
+import { fakeSource, makeDay, makeMonth, wrapper } from '../../data/testUtils';
+import { ThemeProvider } from '../../ui/theme';
+import { MonthScreen } from './MonthScreen';
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('@react-native-community/netinfo', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-community/netinfo/jest/netinfo-mock.js'),
+);
+
+const days = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+const NOON = (date: string) => new Date(`${date}T17:00:00Z`);
+
+function DEC() {
+  const m = makeMonth('2026-12', days(31));
+  // Dec 15: Fajr iqamah moves 7:05 -> 7:15 from the 15th onwards.
+  m.days = m.days.map((d) => ({
+    ...d,
+    iqamah: { ...d.iqamah, fajr: d.date >= '2026-12-15' ? '07:15' : '07:05' },
+  }));
+  m.days[24] = {
+    ...makeDay('2026-12-25'),
+    iqamah: m.days[24]!.iqamah,
+    jumuah: [
+      { label: 'First Jumu\u2019ah', time: '12:45' },
+      { label: 'Second Jumu\u2019ah', time: '13:30' },
+    ],
+  };
+  return m;
+}
+
+async function setup(months: Record<string, unknown>, now = NOON('2026-12-23')) {
+  const { W } = wrapper(fakeSource(months));
+  const Wrap = ({ children }: { children: ReactNode }) => (
+    <ThemeProvider appearance="light" skyPhase="midday">
+      <W>{children}</W>
+    </ThemeProvider>
+  );
+  await render(<MonthScreen now={now} />, { wrapper: Wrap });
+}
+
+beforeEach(() => {
+  appStorage.clearAll();
+  mockPush.mockClear();
+});
+
+const rowCount = () => screen.queryAllByTestId(/^row-\d{4}-\d{2}-\d{2}$/).length;
+
+describe('MonthScreen', () => {
+  it.each([
+    ['2027-02', 28, '2027-02-10'],
+    ['2028-02', 29, '2028-02-10'],
+    ['2026-11', 30, '2026-11-10'],
+    ['2026-12', 31, '2026-12-10'],
+  ])('renders every day of %s (%i rows)', async (month, n, now) => {
+    const doc = month === '2026-12' ? DEC() : makeMonth(month, days(n));
+    await setup({ [month]: doc }, NOON(now));
+    await waitFor(() => expect(rowCount()).toBe(n));
+  });
+
+  it('shows the month title and hijri span', async () => {
+    await setup({ '2026-12': DEC() });
+    expect(await screen.findByText('December 2026')).toBeTruthy();
+    expect(screen.getByText('Rajab 1448')).toBeTruthy();
+  });
+
+  it('switches columns with the Athan/Iqamah/Both segment', async () => {
+    await setup({ '2026-12': DEC() });
+    await screen.findByTestId('row-2026-12-01');
+    expect(screen.getByText('Sunrise')).toBeTruthy();
+    expect(screen.queryByTestId('cell-2026-12-01-fajr-iqamah')).toBeNull();
+    expect(screen.getByTestId('cell-2026-12-01-sunrise-athan')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Iqamah' }));
+    expect(screen.queryByText('Sunrise')).toBeNull();
+    expect(screen.queryByTestId('cell-2026-12-01-sunrise-athan')).toBeNull();
+    expect(screen.queryByTestId('cell-2026-12-01-fajr-athan')).toBeNull();
+    expect(screen.getByTestId('cell-2026-12-01-fajr-iqamah')).toHaveTextContent('7:05');
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Both' }));
+    expect(screen.getByText('Sunrise')).toBeTruthy();
+    expect(screen.getByTestId('cell-2026-12-01-fajr-athan')).toHaveTextContent('6:08');
+    expect(screen.getByTestId('cell-2026-12-01-fajr-iqamah')).toHaveTextContent('7:05');
+    expect(screen.getByRole('tab', { name: 'Both' })).toBeSelected();
+  });
+
+  it('marks Fridays and expands congregations', async () => {
+    await setup({ '2026-12': DEC() });
+    await screen.findByTestId('row-2026-12-25');
+    expect(screen.queryByTestId('jumuah-2026-12-25')).toBeNull();
+    const marker = within(screen.getByTestId('row-2026-12-25')).getByRole('button', {
+      name: 'Jumu\u2019ah congregations',
+    });
+    await fireEvent.press(marker);
+    const list = screen.getByTestId('jumuah-2026-12-25');
+    expect(within(list).getByText('First Jumu\u2019ah')).toBeTruthy();
+    expect(within(list).getByText('1:30')).toBeTruthy();
+    expect(mockPush).not.toHaveBeenCalled();
+    // Non-Fridays have no marker.
+    expect(within(screen.getByTestId('row-2026-12-24')).queryByText(/Jumu/)).toBeNull();
+  });
+
+  it('marks iqamah-change days (Dec 15 Fajr) in iqamah views only', async () => {
+    await setup({ '2026-12': DEC() });
+    await screen.findByTestId('row-2026-12-15');
+    expect(screen.queryByTestId('iqamah-change-2026-12-15-fajr')).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Iqamah' }));
+    expect(screen.getByTestId('iqamah-change-2026-12-15-fajr')).toBeTruthy();
+    expect(screen.queryByTestId('iqamah-change-2026-12-14-fajr')).toBeNull();
+    expect(screen.queryByTestId('iqamah-change-2026-12-16-fajr')).toBeNull();
+    expect(screen.getAllByTestId(/^iqamah-change-/)).toHaveLength(1);
+    expect(screen.getByText('Iqamah changes')).toBeTruthy();
+    expect(screen.getByLabelText(/Wednesday, December 16.*/)).toBeTruthy();
+    expect(screen.getByLabelText(/Tuesday, December 15\..*Iqamah changes: Fajr/)).toBeTruthy();
+  });
+
+  it('highlights and labels today, and the Today pill returns to the current month', async () => {
+    await setup({ '2026-12': DEC(), '2027-01': makeMonth('2027-01', days(31)) });
+    await screen.findByTestId('row-2026-12-23');
+    expect(screen.getAllByTestId('today-accent')).toHaveLength(1);
+    expect(screen.getByLabelText(/^Today\. Wednesday, December 23\./)).toBeTruthy();
+    expect(screen.queryByLabelText('Go to current month')).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText('Next month'));
+    expect(await screen.findByText('January 2027')).toBeTruthy();
+    await waitFor(() => expect(rowCount()).toBe(31));
+    expect(screen.queryByTestId('today-accent')).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText('Go to current month'));
+    expect(await screen.findByText('December 2026')).toBeTruthy();
+    expect(screen.queryByLabelText('Go to current month')).toBeNull();
+  });
+
+  it('gives each row a full date-and-times label', async () => {
+    await setup({ '2026-12': DEC() });
+    const row = await screen.findByLabelText(/^Friday, December 25\./);
+    const label = row.props.accessibilityLabel as string;
+    expect(label).toContain('10 Rajab');
+    expect(label).toContain('Fajr athan 6:08 AM');
+    expect(label).toContain('Sunrise 7:48 AM');
+    expect(label).toContain('Jumu\u2019ah 12:45 PM and 1:30 PM');
+  });
+
+  it('opens Day detail when a row is pressed', async () => {
+    await setup({ '2026-12': DEC() });
+    await fireEvent.press(await screen.findByLabelText(/^Friday, December 25\./));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/day/[date]',
+      params: { date: '2026-12-25' },
+    });
+  });
+
+  it('shows skeleton rows with no times while loading', async () => {
+    const source = fakeSource({});
+    source.getMonth.mockImplementation(() => new Promise(() => {}));
+    const { W } = wrapper(source);
+    await render(
+      <ThemeProvider appearance="light" skyPhase="midday">
+        <W>
+          <MonthScreen now={NOON('2026-12-23')} />
+        </W>
+      </ThemeProvider>,
+    );
+    expect(screen.getAllByTestId('skeleton-row').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\d:\d\d/)).toBeNull();
+  });
+
+  it('says so when the month is unpublished', async () => {
+    await setup({ '2026-12': null });
+    expect(await screen.findByText('ISGL hasn\u2019t published December yet')).toBeTruthy();
+    expect(rowCount()).toBe(0);
+    expect(screen.queryByText(/\d:\d\d/)).toBeNull();
+  });
+
+  it('shows an error without times when nothing is cached', async () => {
+    const source = fakeSource({});
+    source.getMonth.mockRejectedValue(new Error('boom'));
+    const { W, client } = wrapper(source);
+    client.setDefaultOptions({ queries: { retry: false } });
+    await render(
+      <ThemeProvider appearance="light" skyPhase="midday">
+        <W>
+          <MonthScreen now={NOON('2026-12-23')} />
+        </W>
+      </ThemeProvider>,
+    );
+    expect(
+      await screen.findByText(/Couldn\u2019t load the schedule/, {}, { timeout: 8000 }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/\d:\d\d/)).toBeNull();
+  }, 15000);
+});
