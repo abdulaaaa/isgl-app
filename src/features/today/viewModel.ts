@@ -3,7 +3,7 @@ import { MASJID } from '../../config/masjid';
 import { addLocalDays, weekdayOf } from '../../domain/time';
 import type { ResolvedDay } from '../../domain/types';
 
-export type RowState = 'completed' | 'current' | 'next' | 'future' | 'none';
+export type RowState = 'passed' | 'current' | 'next' | 'future' | 'none';
 
 export interface Congregation {
   label: string;
@@ -80,7 +80,7 @@ export function formatShortDate(date: string): string {
 }
 
 const STATE_WORD: Record<RowState, string> = {
-  completed: ' Done.',
+  passed: ' Time has passed.',
   current: ' Now.',
   next: ' Next.',
   future: '',
@@ -186,7 +186,7 @@ export function buildTodayRows(
         i === currentIdx
           ? 'current'
           : i < currentIdx
-            ? 'completed'
+            ? 'passed'
             : i === nextIdx
               ? 'next'
               : 'future';

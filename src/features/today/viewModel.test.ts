@@ -72,8 +72,8 @@ describe('buildTodayRows', () => {
 
   it('midmorning: fajr/sunrise done, duha current, dhuhr next', () => {
     expect(states(rows(at('2026-12-23', '11:30')))).toEqual({
-      fajr: 'completed',
-      sunrise: 'completed',
+      fajr: 'passed',
+      sunrise: 'passed',
       duha: 'current',
       dhuhr: 'next',
       asr: 'future',
@@ -96,7 +96,7 @@ describe('buildTodayRows', () => {
 
   it('afternoon: asr current, maghrib next', () => {
     const s = states(rows(at('2026-12-23', '16:00')));
-    expect(s.dhuhr).toBe('completed');
+    expect(s.dhuhr).toBe('passed');
     expect(s.asr).toBe('current');
     expect(s.maghrib).toBe('next');
     expect(s.isha).toBe('future');
@@ -104,7 +104,7 @@ describe('buildTodayRows', () => {
 
   it('after isha: isha current, nothing next', () => {
     const s = states(rows(at('2026-12-23', '21:00')));
-    expect(s.maghrib).toBe('completed');
+    expect(s.maghrib).toBe('passed');
     expect(s.isha).toBe('current');
     expect(Object.values(s)).not.toContain('next');
   });
@@ -126,7 +126,7 @@ describe('buildTodayRows', () => {
       'Dhuhr. Athan 12:47 PM, Iqamah 1:30 PM. Next.',
     );
     expect(r.find((x) => x.id === 'fajr')!.a11yLabel).toBe(
-      'Fajr. Athan 6:46 AM, Iqamah 7:15 AM. Done.',
+      'Fajr. Athan 6:46 AM, Iqamah 7:15 AM. Time has passed.',
     );
     expect(r.find((x) => x.id === 'duha')!.a11yLabel).toMatch(/^Duha\. .* calculated\. Now\.$/);
     expect(r.find((x) => x.id === 'asr')!.a11yLabel).toBe('Asr. Athan 3:08 PM, Iqamah 3:30 PM.');
@@ -165,7 +165,7 @@ describe('buildTodayRows on Friday', () => {
     expect(states(rows(at('2026-12-25', '12:46'))).jumuah).toBe('current');
     expect(states(rows(at('2026-12-25', '12:30'))).jumuah).toBe('next');
     expect(states(rows(at('2026-12-25', '14:00'))).jumuah).toBe('current');
-    expect(states(rows(at('2026-12-25', '15:30'))).jumuah).toBe('completed');
+    expect(states(rows(at('2026-12-25', '15:30'))).jumuah).toBe('passed');
   });
 });
 

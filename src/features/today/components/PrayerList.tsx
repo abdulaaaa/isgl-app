@@ -9,17 +9,11 @@ const COL = 88;
 function PrayerRow({ row, hideCongregations }: { row: TodayRow; hideCongregations: boolean }) {
   const { palette, type, tokens } = useTheme();
   const { state } = row;
-  const muted = state === 'completed';
+  // Past prayers are only dimmed. No tick: a tick reads as "prayed", not "time has passed".
+  const muted = state === 'passed';
   const ink = muted ? palette.inkFaint : palette.ink;
   const timeColor = state === 'next' ? palette.accent : ink;
-  const marker =
-    state === 'current'
-      ? 'Now'
-      : state === 'next'
-        ? 'Next'
-        : state === 'completed'
-          ? '\u2713'
-          : null;
+  const marker = state === 'current' ? 'Now' : state === 'next' ? 'Next' : null;
   return (
     <View
       accessible
