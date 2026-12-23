@@ -1,0 +1,35 @@
+{
+  "message": "Timings fetched successfully",
+  "data": {
+    "masjid": "ISGL",
+    "timezone": "America/Indiana/Indianapolis",
+    "from_date": "2026-12-23",
+    "to_date": "2026-12-23",
+    "total_days": 1,
+    "timings": [
+      {
+        "date": "Wednesday, Dec 23, 2026",
+        "hijri_date": "14, 1448",
+        "hijri_month": "Rajab",
+        "salah": {
+          "fajr": "6:46 AM",
+          "sunrise": "8:08 AM",
+          "zuhr": "12:47 PM",
+          "asr": "3:08 PM",
+          "maghrib": "5:27 PM",
+          "isha": "6:47 PM"
+        },
+        "iqamah": {
+          "fajr": "7:15 AM",
+          "zuhr": "1:30 PM",
+          "asr": "3:30 PM",
+          "maghrib": "5:37 PM",
+          "isha": "7:30 PM",
+          "jummah1": "12:45 PM",
+          "jummah2": "1:30 PM",
+          "jummah3": "N/A"
+        }
+      }
+    ]
+  }
+}

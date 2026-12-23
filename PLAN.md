@@ -8,7 +8,8 @@ Qibla, Salah tracker, announcements, events, donations, widgets, watch apps, Ara
 
 ## Verified facts that shape the design
 - Masjidal API (help.masjidal.com/knowledge-base/prayer-times-api): one endpoint, `GET https://api.masjidal.com/timings?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD`, headers `Accept: application/vnd.masjidal.com.v1+json` and `x-api-key: msj_sk_…`. The key identifies the masjid. **The key is secret and must not ship in a mobile app.** Excessive or repeated calls are blocked (no numbers published); the docs recommend caching and calling about once a day.
-- **The response schema is not documented** (no field names for athan, iqamah, sunrise, jumuah or hijri, and nothing on time zone or format). T0 records one real response as a fixture, and the parser is written against that fixture, not guesses.
+- **Schema now known (T0, see docs/api-notes.md):** times are wall-clock strings in `data.timezone`; Hijri comes from the masjid; Jumu'ah = `iqamah.jummah1..3` ("N/A" = none), no separate khutbah time.
+- ~~The response schema is not documented~~ (no field names for athan, iqamah, sunrise, jumuah or hijri, and nothing on time zone or format). T0 records one real response as a fixture, and the parser is written against that fixture, not guesses.
 - Masjid location: 1022 1st St, West Lafayette, IN (geocode in T0; America/Indiana/Indianapolis time zone).
 
 ## Approach
@@ -59,7 +60,7 @@ Qibla, Salah tracker, announcements, events, donations, widgets, watch apps, Ara
 - Test: normalize(fixture) produces the shared schema (zod-validated); the request range is today→month end, extended to the end of next month only in the last 7 days; sync writes only when the hash changes; months + meta are committed in one batch, so an injected failure leaves Firestore unchanged; a malformed response throws and writes nothing; rules deny client writes (emulator test).
 - Depends on: T0, T3
 
-### T5b: Jumu'ah source (only if T0 shows Masjidal has no Jumu'ah data)
+### T5b: Jumu'ah source — DROPPED (T0: Masjidal provides jummah1..3; see docs/api-notes.md)
 - Files: shared/schema.ts (Jumuah part), firestore.rules, docs/admin-jumuah.md, functions tests
 - Test: a `config/jumuah` doc (congregations: label, khutbah?, iqamah, notes?, effective date range for seasonal or Ramadan schedules), edited by ISGL admins in the Firebase console, validates with zod; the rules allow public read and no client writes; the app resolves the right schedule for a given Friday.
 - Depends on: T5
