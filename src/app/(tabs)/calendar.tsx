@@ -1,10 +1,5 @@
-import { Text, View } from 'react-native';
+import { CalendarScreen } from '../../features/calendar/CalendarScreen';
 
-// Shell screen: filled in by a later task in PLAN.md.
-export default function CalendarScreen() {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text accessibilityRole="header">Calendar</Text>
-    </View>
-  );
+export default function CalendarRoute() {
+  return <CalendarScreen />;
 }
