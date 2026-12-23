@@ -13,7 +13,7 @@ import { ensurePermission } from '../../notifications/permissions';
 import { buildPlanInputs, replan } from '../../notifications/replan';
 import { PRAYERS, useSettings, type PrayerKey, type SettingsData } from '../../state/settings';
 import { useTheme } from '../../ui/theme';
-import { Row, Section, Segmented, SwitchRow, StepperRow } from './controls';
+import { LinkRow, Row, Section, Segmented, SwitchRow, StepperRow } from './controls';
 
 const LEADS = [0, 5, 10, 15, 30] as const;
 const JUMUAH_LEADS = [0, 5, 10, 15, 30, 60] as const;
@@ -313,6 +313,36 @@ export function SettingsScreen() {
         />
       </Section>
 
+      <Section title="Contact & community">
+        <LinkRow
+          label="Email"
+          detail={MASJID.contact.email}
+          url={`mailto:${MASJID.contact.email}`}
+          accessibilityLabel="Email ISGL"
+        />
+        <LinkRow
+          label="Call"
+          detail={MASJID.contact.phoneDisplay}
+          url={`tel:${MASJID.contact.phoneE164}`}
+          accessibilityLabel="Call ISGL"
+        />
+        <LinkRow
+          label="WhatsApp group"
+          url={MASJID.contact.whatsappGroup}
+          accessibilityLabel="ISGL WhatsApp group"
+        />
+        <LinkRow
+          label="Facebook group"
+          url={MASJID.contact.facebookGroup}
+          accessibilityLabel="ISGL Facebook group"
+        />
+        <LinkRow
+          label="Instagram"
+          url={MASJID.contact.instagram}
+          accessibilityLabel="ISGL on Instagram"
+        />
+      </Section>
+
       <Section title="About">
         <Row>
           <View style={{ flex: 1 }}>
@@ -340,6 +370,12 @@ export function SettingsScreen() {
             No account, no tracking. Settings stay on this device.
           </Text>
         </Row>
+        <LinkRow
+          label="Source code"
+          detail="Open source (MIT). Students welcome to contribute."
+          url={MASJID.sourceCode}
+          accessibilityLabel="Source code on GitHub"
+        />
         {version ? (
           <Row>
             <Text style={[type.caption, { color: palette.inkMuted, flex: 1 }]}>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
 import { fontFamily, useTheme } from '../../ui/theme';
 
@@ -229,5 +229,39 @@ export function Segmented<T extends string>({
         );
       })}
     </View>
+  );
+}
+
+/** A row that opens a URL (mail, phone, web). Failures (no handler) are ignored. */
+export function LinkRow({
+  label,
+  detail,
+  url,
+  accessibilityLabel,
+}: {
+  label: string;
+  detail?: string;
+  url: string;
+  accessibilityLabel: string;
+}) {
+  const { palette, type } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={detail}
+      onPress={() => {
+        Linking.openURL(url).catch(() => undefined);
+      }}
+    >
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: palette.accent }]}>{label}</Text>
+          {detail ? (
+            <Text style={[type.caption, { color: palette.inkMuted }]}>{detail}</Text>
+          ) : null}
+        </View>
+      </Row>
+    </Pressable>
   );
 }
