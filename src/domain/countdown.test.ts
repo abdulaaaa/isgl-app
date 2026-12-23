@@ -147,6 +147,24 @@ describe('getCountdownState', () => {
     expect(after.next?.id).toBe('2026-12-25:athan:asr');
   });
 
+  it("the Jumu'ah period begins at the first congregation, even before Dhuhr athan", () => {
+    // ISGL winter schedule: 1st Jumu'ah 12:45 precedes Dhuhr athan 12:48.
+    const s = getCountdownState(at('2026-12-25', '12:46'), timeline);
+    expect(s.period).toMatchObject({ kind: 'jumuah', label: "Jumu'ah" });
+    expect(s.period?.startedAt).toEqual(at('2026-12-25', '12:45'));
+    // Dhuhr athan at 12:48 must not restart the period.
+    const later = getCountdownState(at('2026-12-25', '12:50'), timeline);
+    expect(later.period?.startedAt).toEqual(at('2026-12-25', '12:45'));
+  });
+
+  it("starts the Jumu'ah period when Dhuhr athan is missing", () => {
+    const friday = days.find((d) => d.date === '2026-12-25')!;
+    const noDhuhr: ResolvedDay = { ...friday, athan: { ...friday.athan, dhuhr: null } };
+    const tl = buildTimeline([noDhuhr]);
+    const s = getCountdownState(at('2026-12-25', '13:35'), tl);
+    expect(s.period).toMatchObject({ kind: 'jumuah', startedAt: at('2026-12-25', '12:45') });
+  });
+
   it('period boundaries are inclusive at the start', () => {
     const athan = at('2026-12-24', '12:47');
     const sec = (d: Date, n: number) => new Date(d.getTime() + n * 1000);
