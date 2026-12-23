@@ -116,12 +116,16 @@ describe('TodayScreen', () => {
     expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, 0 seconds')).toBeTruthy();
     expect(screen.getByText('1h 17m 00s')).toBeTruthy();
 
-    expect(screen.getByLabelText('Fajr. Athan 6:46 AM, Iqamah 7:15 AM. Done.')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Fajr. Athan 6:46 AM, Iqamah 7:15 AM. Time has passed.'),
+    ).toBeTruthy();
     expect(screen.getByLabelText(/^Duha\. .*, calculated\. Now\.$/)).toBeTruthy();
     expect(screen.getByLabelText('Dhuhr. Athan 12:47 PM, Iqamah 1:30 PM. Next.')).toBeTruthy();
     expect(screen.getByLabelText('Asr. Athan 3:08 PM, Iqamah 3:30 PM.')).toBeTruthy();
     expect(screen.getByText('Athan', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Iqamah', { includeHiddenElements: true })).toBeTruthy();
+    // Past prayers are dimmed, not ticked: a tick reads as "prayed", not "time has passed".
+    expect(screen.queryByText('\u2713')).toBeNull();
   });
 
   it('shows the Gregorian and calculated Hijri date', async () => {
