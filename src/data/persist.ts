@@ -3,10 +3,12 @@ import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persist
 
 import { MonthScheduleDocSchema, SCHEMA_VERSION, SyncMetaDocSchema } from '../../shared/schema';
 import { appStorage } from '../state/storage';
+import { demoScheduleEnabled } from './demoSource';
 import { SIXTY_DAYS_MS } from './queryClient';
 
 export const PERSIST_KEY = 'query-cache';
-export const PERSIST_BUSTER = String(SCHEMA_VERSION);
+/** Demo mode gets its own key, so cached demo times are never mistaken for ISGL's real ones. */
+export const PERSIST_BUSTER = `${SCHEMA_VERSION}${demoScheduleEnabled() ? '-demo' : ''}`;
 export const PERSIST_MAX_AGE = SIXTY_DAYS_MS;
 
 type Storage = Pick<typeof appStorage, 'getString' | 'set' | 'remove'>;
