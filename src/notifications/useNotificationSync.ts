@@ -56,6 +56,10 @@ export function useNotificationSync(opts: NotificationSyncOptions = {}): void {
 
   useEffect(() => {
     if (!active) return;
+    // No schedule yet (loading, offline with an empty cache, or an error): keep the reminders
+    // already queued rather than replacing them with an empty plan. Turning reminders off still
+    // cancels them, because that needs no data.
+    if (notifications.enabled && docs.length === 0) return;
     const timer = setTimeout(() => {
       const now = nowFn ? nowFn() : new Date();
       const { days, extras } = buildPlanInputs(docs, { duhaOffsetMinutes, nightConvention }, now);
