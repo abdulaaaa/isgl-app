@@ -56,6 +56,8 @@ describe('CalendarScreen', () => {
     expect(screen.getByText('Rajab 1448')).toBeTruthy();
     expect(screen.getByText('December 2026 \u2013 January 2027')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Hijri' })).toBeSelected();
+    // Month boundaries are calculated (Umm al-Qura); say so rather than imply an official start.
+    expect(screen.getByText(/Month start calculated/)).toBeTruthy();
     expect(screen.getByTestId('cell-2026-12-23')).toBeTruthy();
     await fireEvent.press(screen.getByRole('tab', { name: 'Gregorian' }));
     expect(screen.getByText('December 2026')).toBeTruthy();
