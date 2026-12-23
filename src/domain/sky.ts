@@ -14,7 +14,7 @@ import { getMoonIllumination, getMoonPosition, getMoonTimes, getPosition, getTim
 
 import { MASJID } from '../config/masjid';
 import { skyPalettes, type Palette, type SkyPhase } from '../ui/theme/palettes';
-import { localDateOf, wallTimeToInstant } from './time';
+import { addLocalDays, localDateOf, wallTimeToInstant } from './time';
 
 export interface SkyInput {
   now: Date;
@@ -63,7 +63,13 @@ interface DayInfo {
   sunset: Date | null;
   utcOffsetMin: number;
   refDate: Date;
+  /** Local day window [startMs, endMs). */
+  startMs: number;
+  endMs: number;
 }
+
+/** Test hook: counts phase evaluations. */
+export const skyDebug = { phaseEvaluations: 0 };
 
 const dayCache = new Map<string, DayInfo>();
 
@@ -82,17 +88,23 @@ function dayInfo(now: Date, lat: number, lng: number): DayInfo {
     sunset: t.sunset,
     utcOffsetMin,
     refDate: noonLocal,
+    startMs: wallTimeToInstant(date, '00:00', MASJID.timeZone).getTime(),
+    endMs: wallTimeToInstant(addLocalDays(date, 1), '00:00', MASJID.timeZone).getTime(),
   };
   if (dayCache.size > 8) dayCache.clear();
   dayCache.set(key, info);
   return info;
 }
 
-function phaseAt(input: SkyInput): { phase: SkyPhase; altitudeDeg: number; azimuthDeg: number } {
+function phaseAt(
+  input: SkyInput,
+  day: DayInfo,
+): { phase: SkyPhase; altitudeDeg: number; azimuthDeg: number } {
+  skyDebug.phaseEvaluations++;
   const { now, latitude, longitude, fajr, lastThird } = input;
   const pos = getPosition(now, latitude, longitude);
   const alt = pos.altitude;
-  const { solarNoon } = dayInfo(now, latitude, longitude);
+  const { solarNoon } = day;
   const t = now.getTime();
   const noon = solarNoon.getTime();
   const rising = t < noon;
@@ -121,8 +133,8 @@ function phaseAt(input: SkyInput): { phase: SkyPhase; altitudeDeg: number; azimu
 
 export function getSkyState(input: SkyInput): SkyState {
   const { now, latitude, longitude } = input;
-  const { phase, altitudeDeg, azimuthDeg } = phaseAt(input);
   const day = dayInfo(now, latitude, longitude);
+  const { phase, altitudeDeg, azimuthDeg } = phaseAt(input, day);
   const aboveHorizon = altitudeDeg >= HORIZON;
 
   let dayProgress: number | null = null;
@@ -136,14 +148,41 @@ export function getSkyState(input: SkyInput): SkyState {
   const mi = getMoonIllumination(now);
   const mt = getMoonTimes(day.refDate, latitude, longitude, day.utcOffsetMin);
 
-  // Best-effort scan for the next phase change.
-  let nextPhaseChangeAt: Date | null = null;
-  const end = now.getTime() + 24 * HOUR;
-  for (let t = now.getTime() + 60_000; t <= end; t += 60_000) {
-    if (phaseAt({ ...input, now: new Date(t) }).phase !== phase) {
-      nextPhaseChangeAt = new Date(t);
-      break;
+  // Best-effort search: coarse 5-minute scan, then bisect to 1 minute.
+  // Night markers are only valid until Fajr; after that they are stale.
+  const days: DayInfo[] = [day];
+  const phaseFor = (ms: number): SkyPhase => {
+    let d = days.find((x) => ms >= x.startMs && ms < x.endMs);
+    if (!d) {
+      d = dayInfo(new Date(ms), latitude, longitude);
+      days.push(d);
     }
+    const stale = input.fajr != null && ms >= input.fajr.getTime();
+    return phaseAt(
+      {
+        ...input,
+        now: new Date(ms),
+        fajr: stale ? null : input.fajr,
+        lastThird: stale ? null : input.lastThird,
+      },
+      d,
+    ).phase;
+  };
+  let nextPhaseChangeAt: Date | null = null;
+  const t0 = now.getTime();
+  const end = t0 + 12 * HOUR;
+  for (let lo = t0; lo < end; lo += 300_000) {
+    const hi = Math.min(lo + 300_000, end);
+    if (phaseFor(hi) === phase) continue;
+    let a = lo; // phase at a is still `phase` (or unchanged by assumption)
+    let b = hi;
+    while (b - a > 60_000) {
+      const mid = a + Math.floor((b - a) / 120_000) * 60_000;
+      if (phaseFor(mid) === phase) a = mid;
+      else b = mid;
+    }
+    nextPhaseChangeAt = new Date(b);
+    break;
   }
 
   return {

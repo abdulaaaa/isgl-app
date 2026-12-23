@@ -2,7 +2,8 @@ import * as SunCalc from 'suncalc';
 
 import { MASJID } from '../config/masjid';
 import { skyPalettes, type SkyPhase } from '../ui/theme/palettes';
-import { getSkyState, paletteForPhase } from './sky';
+import { getSkyState, paletteForPhase, skyDebug } from './sky';
+import type { SkyInput } from './sky';
 import { wallTimeToInstant } from './time';
 
 const { latitude, longitude } = MASJID;
@@ -155,5 +156,55 @@ describe('palette and scheduling', () => {
     expect(next.getTime()).toBeGreaterThan(now.getTime());
     expect(next.getTime() - now.getTime()).toBeLessThanOrEqual(24 * 3_600_000);
     expect(at(next).phase).not.toBe(at(now).phase);
+  });
+});
+
+describe('nextPhaseChangeAt search', () => {
+  // Reference: the previous exhaustive 1-minute scan (12h horizon).
+  function exhaustive(input: SkyInput): Date | null {
+    const base = getSkyState(input).phase;
+    for (let m = 1; m <= 12 * 60; m++) {
+      const t = min(input.now, m);
+      if (getSkyState({ ...input, now: t, fajr: undefined, lastThird: undefined }).phase !== base) {
+        return t;
+      }
+    }
+    return null;
+  }
+
+  it('matches the exhaustive 1-minute answer and stays cheap', () => {
+    for (const date of ['2026-12-23', '2026-06-21']) {
+      const start = wallTimeToInstant(date, '00:00', MASJID.timeZone);
+      for (let h = 0; h < 24; h += 2) {
+        const now = min(start, h * 60 + 7);
+        const input = { now, latitude, longitude };
+        skyDebug.phaseEvaluations = 0;
+        const got = getSkyState(input).nextPhaseChangeAt;
+        expect(skyDebug.phaseEvaluations).toBeLessThan(200);
+        const want = exhaustive(input);
+        if (want === null) expect(got).toBeNull();
+        else expect(Math.abs(got!.getTime() - want.getTime())).toBeLessThanOrEqual(60_000);
+      }
+    }
+  });
+
+  it('stops at the lastThird boundary and ignores later markers', () => {
+    const now = wallTimeToInstant('2026-12-23', '22:00', MASJID.timeZone);
+    const lastThird = wallTimeToInstant('2026-12-24', '03:00', MASJID.timeZone);
+    const fajr = wallTimeToInstant('2026-12-24', '06:00', MASJID.timeZone);
+    const next = at(now, { lastThird, fajr }).nextPhaseChangeAt!;
+    expect(Math.abs(next.getTime() - lastThird.getTime())).toBeLessThanOrEqual(60_000);
+  });
+
+  it('does not reuse already-past markers for the next night', () => {
+    const now = wallTimeToInstant('2026-12-23', '14:00', MASJID.timeZone);
+    const lastThird = wallTimeToInstant('2026-12-23', '03:00', MASJID.timeZone);
+    const fajr = wallTimeToInstant('2026-12-23', '06:00', MASJID.timeZone);
+    const a = at(now, { lastThird, fajr });
+    const b = at(now);
+    expect(a.nextPhaseChangeAt).toEqual(b.nextPhaseChangeAt);
+    // Fajr already past: scan from the following evening must see plain 'night'.
+    const late = wallTimeToInstant('2026-12-23', '23:00', MASJID.timeZone);
+    expect(at(late, { lastThird, fajr }).phase).toBe('night');
   });
 });
