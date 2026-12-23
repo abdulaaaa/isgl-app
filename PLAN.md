@@ -36,7 +36,7 @@ Qibla, Salah tracker, announcements, events, donations, widgets, watch apps, Ara
 - Depends on: none (blocks T5, T6)
 
 ### T1: Scaffold app + tooling
-- Files: package.json, app.json, tsconfig.json, babel.config.js, jest.config.js, eslint/prettier config, app/_layout.tsx, app/(tabs)/_layout.tsx with 4 empty tab screens, .gitignore, .env.example
+- Files: package.json, app.json, tsconfig.json, babel.config.js, jest.config.js, eslint/prettier config, src/app/_layout.tsx, src/app/(tabs)/_layout.tsx with 4 empty tab screens, .gitignore, .env.example
 - Test: `npx tsc --noEmit`, `npx jest` (smoke test renders the root layout), `npx expo-doctor` all pass.
 - Depends on: none
 
@@ -101,27 +101,27 @@ Qibla, Salah tracker, announcements, events, donations, widgets, watch apps, Ara
 - Depends on: T2, T10
 
 ### T13: Today screen
-- Files: app/(tabs)/index.tsx, src/features/today/*
+- Files: src/app/(tabs)/index.tsx, src/features/today/*
 - Test: RNTL with fixture data: the current, next, completed and future rows have the right accessibility labels/state; date arrows and "Today" work; the Jumu'ah card shows the upcoming Friday's congregations; the offline/stale banner shows lastSyncedAt.
 - Depends on: T6, T7, T8, T12
 
 ### T14: Monthly timetable
-- Files: app/(tabs)/month.tsx, src/features/month/*
+- Files: src/app/(tabs)/month.tsx, src/features/month/*
 - Test: renders 28/29/30/31 rows; the Athan/Iqamah/Both segment switches columns; Fridays are marked and expandable to their congregations; Iqamah-change days are marked; today is highlighted; a row's accessibility label reads the date and its times; tapping a row opens Day detail.
 - Depends on: T6, T8
 
 ### T15: Day detail + Jumu'ah detail screens
-- Files: app/day/[date].tsx, app/jumuah.tsx, src/features/day/*
+- Files: src/src/app/day/[date].tsx, src/app/jumuah.tsx, src/features/day/*
 - Test: the screens render the schedule for a route param date, and Jumu'ah congregations with the khutbah time when provided.
 - Depends on: T13
 
 ### T16: Calendar screen
-- Files: app/(tabs)/calendar.tsx, src/features/calendar/*
+- Files: src/app/(tabs)/calendar.tsx, src/features/calendar/*
 - Test: Hijri/Gregorian toggle; month and year navigation; occasions marked with "calculated"/"confirmed"; tapping a date opens Day detail.
 - Depends on: T8, T15
 
 ### T17: Settings screen + notification wiring
-- Files: app/(tabs)/settings.tsx, src/features/settings/*, app/_layout.tsx (replan hooks)
+- Files: src/app/(tabs)/settings.tsx, src/features/settings/*, src/app/_layout.tsx (replan hooks)
 - Test: toggles update the store; enabling notifications requests permission and replans; the appearance switch changes the theme; the about/masjid info renders.
 - Depends on: T9, T11
 
