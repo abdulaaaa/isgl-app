@@ -7,6 +7,8 @@ import type { PlannedNotification } from './planner';
 
 export const CHANNEL_SOUND = 'prayer';
 export const CHANNEL_SILENT = 'prayer-silent';
+/** Marks requests created by this planner; anything else in the OS queue is left alone. */
+export const PLANNER_OWNER = 'isgl-prayer-planner';
 
 export interface ScheduledRequest {
   /** Our stable planned id. */
@@ -15,7 +17,7 @@ export interface ScheduledRequest {
     title: string;
     body: string;
     sound: boolean;
-    data: { plannedId: string; sig: string };
+    data: { owner?: string; plannedId?: string; sig: string };
   };
   trigger: { date: Date; channelId: string };
 }
@@ -33,14 +35,14 @@ export const defaultNotificationsApi: NotificationsApi = {
   async getAllScheduled() {
     const all = await Notifications.getAllScheduledNotificationsAsync();
     return all.map((r) => {
-      const data = (r.content.data ?? {}) as { plannedId?: string; sig?: string };
+      const data = (r.content.data ?? {}) as { owner?: string; plannedId?: string; sig?: string };
       return {
         identifier: r.identifier,
         content: {
           title: r.content.title ?? '',
           body: r.content.body ?? '',
           sound: !!r.content.sound,
-          data: { plannedId: data.plannedId ?? r.identifier, sig: data.sig ?? '' },
+          data: { owner: data.owner, plannedId: data.plannedId, sig: data.sig ?? '' },
         },
         trigger: { date: new Date(0), channelId: '' },
       };
@@ -89,7 +91,7 @@ function toRequest(p: PlannedNotification): ScheduledRequest {
       title: p.title,
       body: p.body,
       sound: p.sound,
-      data: { plannedId: p.id, sig: signature(p) },
+      data: { owner: PLANNER_OWNER, plannedId: p.id, sig: signature(p) },
     },
     trigger: { date: p.fireAt, channelId: p.sound ? CHANNEL_SOUND : CHANNEL_SILENT },
   };
@@ -101,7 +103,8 @@ export async function applyPlan(
   api: NotificationsApi = defaultNotificationsApi,
 ): Promise<void> {
   await api.ensureChannels();
-  const current = new Map((await api.getAllScheduled()).map((r) => [r.identifier, r]));
+  const ours = (await api.getAllScheduled()).filter((r) => r.content.data.owner === PLANNER_OWNER);
+  const current = new Map(ours.map((r) => [r.identifier, r]));
   const wanted = new Map(plan.map((p) => [p.id, p]));
 
   for (const id of current.keys()) {

@@ -81,6 +81,19 @@ describe('applyPlan', () => {
     expect(store.size).toBe(0);
   });
 
+  it('never cancels notifications it did not create', async () => {
+    const foreign: ScheduledRequest = {
+      identifier: 'some-other-feature',
+      content: { title: 'Event', body: 'x', sound: true, data: { sig: '' } },
+      trigger: { date: at('2026-12-30', '10:00'), channelId: 'default' },
+    };
+    const { api, store } = fakeApi([foreign]);
+    await applyPlan(plan(at('2026-12-01', '00:00')), api);
+    await applyPlan([], api);
+    expect([...store.keys()]).toEqual(['some-other-feature']);
+    expect(api.cancel).not.toHaveBeenCalledWith('some-other-feature');
+  });
+
   it('uses the silent channel when the plan is silent', async () => {
     const { api, store } = fakeApi();
     const p = plan(at('2026-12-01', '00:00')).map((x) => ({ ...x, sound: false }));
