@@ -34,7 +34,7 @@ export function Section({
         }}
       >
         {/* Negative margin clips the last row's hairline inside the card. */}
-        <View style={{ marginBottom: -1 }}>{children}</View>
+        <View style={{ marginBottom: -1, paddingVertical: 4 }}>{children}</View>
       </View>
       {footer ? (
         <Text

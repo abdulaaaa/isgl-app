@@ -158,7 +158,12 @@ export function SettingsScreen() {
 
       <Section title="Prayer reminders" name="reminders">
         {!remindersSupported() ? (
-          <Text style={[type.callout, { color: palette.inkMuted, paddingHorizontal: 16 }]}>
+          <Text
+            style={[
+              type.callout,
+              { color: palette.inkMuted, paddingHorizontal: 16, paddingVertical: 10 },
+            ]}
+          >
             Prayer reminders are available in the ISGL app for iPhone and Android.
           </Text>
         ) : (

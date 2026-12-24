@@ -1,3 +1,4 @@
+import type { ColorValue } from 'react-native';
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 
 export type IconName =
@@ -41,7 +42,15 @@ export const ICONS: Record<IconName, SymbolNames> = {
 
 // Decorative icon: hidden from screen readers; the fixed size box keeps layout
 // stable while the web font loads.
-export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color: string }) {
+export function Icon({
+  name,
+  size = 22,
+  color,
+}: {
+  name: IconName;
+  size?: number;
+  color: ColorValue;
+}) {
   return (
     <SymbolView
       name={ICONS[name]}
