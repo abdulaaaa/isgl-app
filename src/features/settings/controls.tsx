@@ -28,8 +28,8 @@ export function Section({
         {title}
       </Text>
       <Glass testID={`settings-group-${name}`} style={{ marginHorizontal: 16 }}>
-        {/* Negative margin clips the last row's hairline inside the card. */}
-        <View style={{ marginBottom: -tokens.hairline, paddingVertical: 4 }}>{children}</View>
+        {/* Negative margin clips the last row's hairline, so nothing may sit below it. */}
+        <View style={{ marginBottom: -tokens.hairline, paddingTop: 4 }}>{children}</View>
       </Glass>
       {footer ? (
         <Text

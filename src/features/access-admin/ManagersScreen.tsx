@@ -61,7 +61,10 @@ function Person({
         </Text>
         <Text style={[type.callout, { color: palette.inkMuted }]}>{m.email}</Text>
       </View>
-      <StatusPill label={ROLE_LABEL[m.role]} tone={m.role === 'lead' ? 'waiting' : 'neutral'} />
+      {/* The pill lines itself up with the top of its parent; this centres it in the row. */}
+      <View>
+        <StatusPill label={ROLE_LABEL[m.role]} tone={m.role === 'lead' ? 'waiting' : 'neutral'} />
+      </View>
       {onToggle ? (
         <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
           <Icon name="chevron" size={16} color={palette.inkMuted} />
