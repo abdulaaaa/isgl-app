@@ -1,11 +1,5 @@
 import { wallTimeToInstant } from '../../domain/time';
-import {
-  angleFor,
-  dialA11yLabel,
-  passedState,
-  sunSegments,
-  type DialMarker,
-} from './dialGeometry';
+import { angleFor, dialA11yLabel, passedState, sunSegments, type DialMarker } from './dialGeometry';
 
 const TZ = 'America/Indiana/Indianapolis';
 const at = (date: string, t: string) => wallTimeToInstant(date, t, TZ);
@@ -13,14 +7,27 @@ const D = '2026-12-23';
 const start = at(D, '00:00');
 
 const markers = (over: Partial<Record<string, string | null>> = {}): DialMarker[] => {
-  const t = { fajr: '06:00', dhuhr: '12:30', asr: '15:08', maghrib: '17:20', isha: '18:45', ...over };
+  const t = {
+    fajr: '06:00',
+    dhuhr: '12:30',
+    asr: '15:08',
+    maghrib: '17:20',
+    isha: '18:45',
+    ...over,
+  };
   const mk = (id: string, label: string) => ({
     id,
     label,
     kind: 'athan' as const,
     at: t[id as keyof typeof t] ? at(D, t[id as keyof typeof t] as string) : null,
   });
-  return [mk('fajr', 'Fajr'), mk('dhuhr', 'Dhuhr'), mk('asr', 'Asr'), mk('maghrib', 'Maghrib'), mk('isha', 'Isha')];
+  return [
+    mk('fajr', 'Fajr'),
+    mk('dhuhr', 'Dhuhr'),
+    mk('asr', 'Asr'),
+    mk('maghrib', 'Maghrib'),
+    mk('isha', 'Isha'),
+  ];
 };
 const fmt = (d: Date) => d.toISOString().slice(11, 16);
 
@@ -42,12 +49,19 @@ describe('sunSegments', () => {
   it('is ordered, contiguous and covers 360 degrees from midnight', () => {
     expect(segs[0]!.startDeg).toBeCloseTo(180);
     expect(segs[segs.length - 1]!.endDeg).toBeCloseTo(540);
-    for (let i = 1; i < segs.length; i++) expect(segs[i]!.startDeg).toBeCloseTo(segs[i - 1]!.endDeg);
+    for (let i = 1; i < segs.length; i++)
+      expect(segs[i]!.startDeg).toBeCloseTo(segs[i - 1]!.endDeg);
     segs.forEach((s) => expect(s.endDeg).toBeGreaterThanOrEqual(s.startDeg));
   });
   it('runs night, astro, civil, day, civil, astro, night', () => {
     expect(segs.map((s) => s.kind)).toEqual([
-      'night', 'astroTwilight', 'civilTwilight', 'day', 'civilTwilight', 'astroTwilight', 'night',
+      'night',
+      'astroTwilight',
+      'civilTwilight',
+      'day',
+      'civilTwilight',
+      'astroTwilight',
+      'night',
     ]);
   });
   it('collapses missing twilight at high latitude in summer', () => {
@@ -80,11 +94,17 @@ describe('passedState', () => {
     expect(r.next).toBe('maghrib');
   });
   it('empty schedule', () => {
-    const r = passedState(markers({ fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null }), at(D, '13:00'));
+    const r = passedState(
+      markers({ fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null }),
+      at(D, '13:00'),
+    );
     expect(r).toEqual({ passed: [], next: null, filledToDeg: null });
   });
   it('ignores sunrise for passed/next', () => {
-    const m: DialMarker[] = [...markers(), { id: 'sunrise', label: 'Sunrise', kind: 'sunrise', at: at(D, '07:40') }];
+    const m: DialMarker[] = [
+      ...markers(),
+      { id: 'sunrise', label: 'Sunrise', kind: 'sunrise', at: at(D, '07:40') },
+    ];
     expect(passedState(m, at(D, '07:00')).passed).toEqual(['fajr']);
   });
 });
