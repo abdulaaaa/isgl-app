@@ -1,5 +1,5 @@
 // What a manager can do with one record, by its state. One main action; the rest sit under it.
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import type { DetailReply } from '../../../shared/fobReplies';
@@ -172,7 +172,7 @@ export function DetailActions({
       <Button kind="secondary" label="Reject" onPress={() => open('reject')} />
     );
 
-  const actions: ReactNode[] = [];
+  const actions: ReactElement[] = [];
   const name = fob ? `fob ${fob.number}` : 'this fob';
   const live = ['ready', 'active', 'lost'].includes(r.status);
   const missing = r.kind === 'permanent' && r.numberMissing && live;
@@ -264,11 +264,7 @@ export function DetailActions({
         ) : null}
         <Button label="Approve" onPress={approve} busy={busy} />
         {extras ? null : (
-          <Button
-            kind="secondary"
-            label="Add an end date or message"
-            onPress={() => setExtras(true)}
-          />
+          <Button kind="quiet" label="Add an end date or message" onPress={() => setExtras(true)} />
         )}
       </View>,
       <View key="reject">{reject}</View>,
@@ -367,6 +363,9 @@ export function DetailActions({
     );
   }
 
+  // An open step stands alone, so its confirm button can't be mistaken for another action.
+  const shown = panel === null ? actions : actions.filter((a) => a.key === panel);
+
   return (
     <View>
       {row.doorUpdate && fob ? (
@@ -391,7 +390,7 @@ export function DetailActions({
       {mine && !(onNumber && (missing || r.status === 'pending' || panel === 'number')) ? (
         <Notice tone="bad" title={fobErrorMessage(mine.error)} />
       ) : null}
-      {actions.length > 0 ? <Panel>{actions}</Panel> : null}
+      {shown.length > 0 ? <Panel>{shown}</Panel> : null}
     </View>
   );
 }

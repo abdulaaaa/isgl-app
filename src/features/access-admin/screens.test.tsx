@@ -486,6 +486,8 @@ describe('actions by state', () => {
     await found('Amina Example');
     await press('Mark as returned');
     expect(screen.getByText(/can\u2019t be undone/)).toBeTruthy();
+    // Nothing else can be pressed by mistake while it asks.
+    expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
     expect(changes()).toEqual([]);
     await press('Confirm return');
     await waitFor(() =>
