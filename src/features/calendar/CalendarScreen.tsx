@@ -55,6 +55,16 @@ export function rangeLabel(start: string, end: string): string {
   return `${sd} ${GREGORIAN_MONTHS[sm - 1]} \u2013 ${ed} ${GREGORIAN_MONTHS[em - 1]}`;
 }
 
+/** Short form for agenda rows: "12 Dec", "14–19 Dec" or "30 Nov – 2 Dec". */
+export function shortRangeLabel(start: string, end: string): string {
+  const [, sm, sd] = start.split('-').map(Number) as [number, number, number];
+  const [, em, ed] = end.split('-').map(Number) as [number, number, number];
+  const mon = (m: number) => (GREGORIAN_MONTHS[m - 1] ?? '').slice(0, 3);
+  if (start === end) return `${sd} ${mon(sm)}`;
+  if (sm === em) return `${sd}\u2013${ed} ${mon(sm)}`;
+  return `${sd} ${mon(sm)} \u2013 ${ed} ${mon(em)}`;
+}
+
 // Purdue's marker colour: an old-gold tone with enough contrast on each background.
 const purdueColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#D9BE7C' : '#8A6A14');
 
@@ -214,35 +224,65 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
       {dot(`legend-${label}`, color)}
       <Text
         accessibilityRole="header"
-        style={[type.headline, { color: palette.ink, marginLeft: 8 }]}
+        style={[type.overline, { color: palette.ink, marginLeft: 8 }]}
       >
         {label}
       </Text>
     </View>
   );
 
-  const purdueRow = (e: AcademicEvent, showDate: boolean) => (
-    <View key={`${e.name}-${e.start}`} style={{ paddingVertical: 4 }}>
-      <Text style={[type.body, { color: palette.ink }]}>{e.name}</Text>
-      {showDate ? (
-        <Text style={[type.caption, { color: palette.inkMuted }]}>
-          {rangeLabel(e.start, e.end)}
-        </Text>
-      ) : (
-        <Text style={[type.caption, { color: palette.inkMuted }]}>Purdue academic calendar</Text>
-      )}
-    </View>
+  const dateColumn = (label: string, muted: boolean) => (
+    <Text
+      style={[
+        type.callout,
+        { width: 64, color: muted ? palette.inkMuted : palette.accent, paddingRight: 8 },
+      ]}
+    >
+      {label}
+    </Text>
   );
 
-  const occasionRow = (o: DatedOccasion, showDate: boolean) => (
-    <View key={`${o.id}-${o.date}`} style={{ paddingVertical: 4 }}>
-      <Text style={[type.body, { color: palette.ink }]}>{o.name}</Text>
-      <Text style={[type.caption, { color: palette.inkMuted }]}>
-        {showDate ? `${occasionDate(o.date)} \u00B7 ` : ''}
-        {o.status}
-      </Text>
-    </View>
-  );
+  const purdueRow = (e: AcademicEvent, showDate: boolean) => {
+    const past = showDate && e.end < todayDate;
+    return (
+      <View
+        key={`${e.name}-${e.start}`}
+        testID={showDate ? `purdue-row-${e.start}${past ? '-past' : ''}` : undefined}
+        style={{ flexDirection: 'row', paddingVertical: 4, opacity: past ? 0.6 : 1 }}
+      >
+        {showDate ? dateColumn(shortRangeLabel(e.start, e.end), past) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
+            {e.name}
+          </Text>
+          {showDate ? null : (
+            <Text style={[type.caption, { color: palette.inkMuted }]}>
+              Purdue academic calendar
+            </Text>
+          )}
+        </View>
+      </View>
+    );
+  };
+
+  const occasionRow = (o: DatedOccasion, showDate: boolean) => {
+    const past = showDate && o.date < todayDate;
+    return (
+      <View
+        key={`${o.id}-${o.date}`}
+        testID={showDate ? `occasion-row-${o.date}${past ? '-past' : ''}` : undefined}
+        style={{ flexDirection: 'row', paddingVertical: 4, opacity: past ? 0.6 : 1 }}
+      >
+        {showDate ? dateColumn(shortRangeLabel(o.date, o.date), past) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
+            {o.name}
+          </Text>
+          <Text style={[type.caption, { color: palette.inkMuted }]}>{o.status}</Text>
+        </View>
+      </View>
+    );
+  };
 
   return (
     <ScrollView
@@ -416,17 +456,27 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                     alignItems: 'center',
                     justifyContent: 'center',
                     borderRadius: 10,
-                    borderWidth: cell.isToday ? 2 : 0,
-                    borderColor: palette.focusRing,
                     backgroundColor: isSel ? palette.surfaceMuted : 'transparent',
                   }}
                 >
-                  <Text
-                    maxFontSizeMultiplier={maxFontSizeMultiplier}
-                    style={[type.body, { color: palette.ink }]}
+                  <View
+                    testID={cell.isToday ? `today-${cell.date}` : undefined}
+                    style={{
+                      width: 30,
+                      height: 30,
+                      borderRadius: 15,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: cell.isToday ? palette.accent : 'transparent',
+                    }}
                   >
-                    {big}
-                  </Text>
+                    <Text
+                      maxFontSizeMultiplier={maxFontSizeMultiplier}
+                      style={[type.body, { color: cell.isToday ? palette.accentInk : palette.ink }]}
+                    >
+                      {big}
+                    </Text>
+                  </View>
                   <Text
                     maxFontSizeMultiplier={maxFontSizeMultiplier}
                     style={[type.caption, { color: palette.accent, fontSize: 11 }]}
