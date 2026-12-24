@@ -148,6 +148,8 @@ describe('TodayScreen', () => {
       (Object.assign({}, ...[n.props.style].flat(5).filter(Boolean)) as { fontSize: number })
         .fontSize;
     expect(size(time)).toBeGreaterThan(size(label));
+    // Screen readers still hear one sentence, exactly as before the visual split.
+    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, 0 seconds')).toBeTruthy();
   });
 
   it('shows trailing chevrons on the tappable rows', async () => {
