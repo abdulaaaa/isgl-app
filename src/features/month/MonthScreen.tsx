@@ -18,7 +18,8 @@ import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { addMonths, localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
-import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
+import { SegmentedControl } from '../../ui/SegmentedControl';
+import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import { needsFreshnessNotice } from '../today/viewModel';
 import { MonthRowView, type Columns } from './MonthRowView';
 import {
@@ -160,46 +161,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
         {navButton('Previous month', '\u2039', -1)}
         {navButton('Next month', '\u203A', 1)}
       </View>
-      <View
-        accessibilityRole="tablist"
-        style={{
-          flexDirection: 'row',
-          backgroundColor: palette.surfaceMuted,
-          borderRadius: 12,
-          padding: 2,
-          marginTop: 12,
-        }}
-      >
-        {VIEWS.map((v) => {
-          const selected = v.key === view;
-          return (
-            <Pressable
-              key={v.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => setView(v.key)}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 10,
-                backgroundColor: selected ? palette.surface : 'transparent',
-              }}
-            >
-              <Text
-                style={[
-                  type.callout,
-                  { color: selected ? palette.ink : palette.inkMuted },
-                  selected ? { fontFamily: fontFamily.semibold } : null,
-                ]}
-              >
-                {v.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <SegmentedControl options={VIEWS} value={view} onChange={setView} style={{ marginTop: 12 }} />
       {banner ? (
         <Text style={[type.caption, { color: palette.inkMuted, marginTop: 8 }]}>{banner}</Text>
       ) : null}
