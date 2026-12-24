@@ -5,7 +5,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
 import type { Palette } from '../theme';
-import { Sky } from './Sky';
+import { LazySky } from './LazySky';
 import { applyWeatherToPalette } from './weatherLook';
 
 /** Palette adjusted for the weather; text should be themed with this same palette. */
@@ -50,7 +50,7 @@ export function SkyBackdrop({ sky, weather, palette, width, height, scrollY }: P
       importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, { width, height }, style]}
     >
-      <Sky state={sky} palette={themed} width={width} height={height} weather={weather} />
+      <LazySky state={sky} palette={themed} width={width} height={height} weather={weather} />
     </Animated.View>
   );
 }
