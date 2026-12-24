@@ -127,7 +127,7 @@ export default function JumuahScreen() {
       : null;
 
   return (
-    <ScreenBackground>
+    <ScreenBackground sky>
       <ScrollView contentContainerStyle={{ paddingBottom: clearance }}>
         <BackBar title={'Jumu\u2019ah'} />
         <Glass

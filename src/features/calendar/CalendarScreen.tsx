@@ -297,6 +297,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         }}
       >
         <ScreenHeader
+          overline="Calendar"
           title={title}
           subtitle={subtitle || undefined}
           onTitlePress={openPicker}

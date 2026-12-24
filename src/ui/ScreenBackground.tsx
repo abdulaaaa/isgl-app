@@ -1,42 +1,51 @@
-import { Canvas, LinearGradient, Rect, vec } from '@shopify/react-native-skia';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { useWindowDimensions, View } from 'react-native';
 
+import { useSkyState } from '../hooks/useSkyState';
+import { useWeather } from '../hooks/useWeather';
+import { SkyBackdrop } from './sky/SkyBackdrop';
 import { MAX_CONTENT_WIDTH } from './tabs';
 import { useTheme } from './theme';
 
-/**
- * Sky-tinted page backdrop for every screen but Today (which draws the full live sky): a plain
- * vertical gradient from the palette's sky colours down to the background.
- */
-export function ScreenBackground({ children }: { children?: ReactNode }) {
+/** The same living sky as Today, for pages pushed over the tabs (Day, Jumu'ah). */
+function OwnSky() {
   const { palette } = useTheme();
-  const [size, setSize] = useState({ width: 0, height: 0 });
+  const { width, height } = useWindowDimensions();
+  const sky = useSkyState();
+  const weather = useWeather();
   return (
-    <View
-      style={{ flex: 1, backgroundColor: palette.background }}
-      onLayout={(e) => setSize(e.nativeEvent.layout)}
-    >
+    <SkyBackdrop sky={sky} weather={weather} palette={palette} width={width} height={height} />
+  );
+}
+
+/**
+ * Page body. Tab pages sit on the shared sky drawn by the tab layout, so they are transparent.
+ * Pages pushed on top of the tabs pass `sky` to draw the same sky themselves (they must be
+ * opaque, or the tab underneath would show through). Wide screens get a centred column.
+ */
+export function ScreenBackground({
+  children,
+  sky = false,
+}: {
+  children?: ReactNode;
+  sky?: boolean;
+}) {
+  const { palette } = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: sky ? palette.background : 'transparent' }}>
+      {sky ? (
+        <View
+          testID="screen-background"
+          pointerEvents="none"
+          style={{ position: 'absolute', inset: 0 }}
+        >
+          <OwnSky />
+        </View>
+      ) : null}
       <View
-        testID="screen-background"
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={StyleSheet.absoluteFill}
+        testID="screen-column"
+        style={{ flex: 1, width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}
       >
-        <Canvas style={StyleSheet.absoluteFill}>
-          <Rect x={0} y={0} width={size.width} height={size.height}>
-            <LinearGradient
-              start={vec(0, 0)}
-              end={vec(0, size.height)}
-              colors={[palette.skyTop, palette.skyBottom, palette.background]}
-              positions={[0, 0.55, 1]}
-            />
-          </Rect>
-        </Canvas>
-      </View>
-      {/* Wide screens (web, tablets) get a centred phone-width column. */}
-      <View style={{ flex: 1, width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
         {children}
       </View>
     </View>

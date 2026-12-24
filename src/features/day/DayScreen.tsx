@@ -130,7 +130,7 @@ export default function DayScreen({ date }: { date: string | undefined }) {
   }
 
   return (
-    <ScreenBackground>
+    <ScreenBackground sky>
       <ScrollView contentContainerStyle={{ paddingBottom: clearance }}>
         <BackBar />
         <View
