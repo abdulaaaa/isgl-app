@@ -54,6 +54,10 @@ beforeEach(() => {
   mockPush.mockClear();
 });
 
+// The first test pays for loading the screen and rendering a 31-row table; on a busy CI
+// runner that has crept past Jest's 5 s default.
+jest.setTimeout(15_000);
+
 const rowCount = () => screen.queryAllByTestId(/^row-\d{4}-\d{2}-\d{2}$/).length;
 
 describe('MonthScreen', () => {
