@@ -52,6 +52,12 @@ describe('parseMsaEvents', () => {
     expect(list.map((e) => e.id)).toEqual(['1', '2']);
   });
 
+  it('drops events whose visibility is missing or null', () => {
+    const noField = raw({ id: 5 }) as Record<string, unknown>;
+    delete noField.visibility;
+    expect(parseMsaEvents({ value: [noField, raw({ id: 6, visibility: null })] })).toEqual([]);
+  });
+
   it('tolerates a missing location and skips malformed rows', () => {
     const list = parseMsaEvents({ value: [raw({ location: null }), { id: 9, name: 'broken' }] });
     expect(list).toHaveLength(1);

@@ -69,3 +69,8 @@ The sky moves from a 40% header to a full-bleed backdrop behind the Today scroll
 - `expo-glass-effect` is a new native module, so it needs a new dev or EAS build: it falls back cleanly when missing, and the web demo is unaffected.
 - Many existing tests reference SkyHeader/DayArc: T7 updates them in the same task.
 - No Xcode on this machine: verify visually through `npm run web:demo` screenshots.
+
+## Changes after the build (user requests)
+- All tabs share Today's format: the living sky is drawn once by the tab layout behind every tab (tab pages are transparent; only the focused tab is displayed), and Day and Jumu'ah draw the same sky. This replaces T8's per-screen palette gradients. Headers are a logo row, an overline and a display title on every tab.
+- Calendar shows Purdue MSA events live from BoilerLink (public events only); web links to BoilerLink instead, demo mode replays a recorded reply.
+- Settings adds the official website and YouTube, with consistent link labels.
