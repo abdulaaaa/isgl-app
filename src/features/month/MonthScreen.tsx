@@ -22,6 +22,7 @@ import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { useTabBarClearance } from '../../ui/tabs';
+import { Bone, Skeleton } from '../../ui/Skeleton';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import { needsFreshnessNotice } from '../today/viewModel';
 import { MonthRowView, type Columns } from './MonthRowView';
@@ -212,7 +213,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   let body;
   if (state.status === 'loading') {
     body = (
-      <View accessibilityLabel="Loading schedule" accessibilityRole="progressbar">
+      <Skeleton label="Loading schedule">
         {Array.from({ length: 12 }, (_, i) => (
           <View
             key={i}
@@ -225,10 +226,10 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
               borderBottomColor: palette.glassBorder,
             }}
           >
-            <View style={{ height: 12, borderRadius: 6, backgroundColor: palette.glassStrong }} />
+            <Bone height={12} />
           </View>
         ))}
-      </View>
+      </Skeleton>
     );
   } else if (state.status === 'unpublished') {
     body = (

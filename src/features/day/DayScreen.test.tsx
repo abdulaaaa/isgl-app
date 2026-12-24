@@ -2,6 +2,7 @@ import { occasionsBetween } from '../../domain/occasions';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { fakeSource } from '../../data/testUtils';
 import { appStorage } from '../../state/storage';
 import DayScreen from './DayScreen';
 import { FAKE_TIMER_OPTS, makeWrap } from './screenTestUtil.testutil';
@@ -54,6 +55,14 @@ describe('DayScreen', () => {
         /1st Jumu'ah 12:45 PM, khateeb Br\. Example; 2nd Jumu'ah 1:30 PM, khateeb Unknown\.$/,
       ),
     ).toBeTruthy();
+  });
+
+  it('shows placeholder rows and no times while loading', async () => {
+    const source = fakeSource({});
+    source.getMonth.mockReturnValue(new Promise(() => {}));
+    await render(<DayScreen date="2026-12-23" />, { wrapper: makeWrap(source) });
+    expect(screen.getByLabelText('Loading prayer times')).toBeTruthy();
+    expect(screen.queryByText(/ AM| PM/)).toBeNull();
   });
 
   it('says so honestly when the date is unpublished', async () => {

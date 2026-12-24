@@ -11,6 +11,7 @@ import { useWeather } from '../../hooks/useWeather';
 import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icon';
+import { PrayerListSkeleton } from '../../ui/Skeleton';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { DateSwitcher } from './components/DateSwitcher';
@@ -80,13 +81,11 @@ export default function TodayScreen() {
       : null;
 
   const message =
-    shown.status === 'loading'
-      ? 'Loading prayer times\u2026'
-      : shown.status === 'unpublished'
-        ? `Prayer times for ${formatDateHeading(shownDate)} have not been published yet.`
-        : shown.status === 'error'
-          ? 'Prayer times could not be loaded. Check your connection and try again later.'
-          : null;
+    shown.status === 'unpublished'
+      ? `Prayer times for ${formatDateHeading(shownDate)} have not been published yet.`
+      : shown.status === 'error'
+        ? 'Prayer times could not be loaded. Check your connection and try again later.'
+        : null;
 
   return (
     <View style={{ flex: 1 }}>
@@ -116,6 +115,7 @@ export default function TodayScreen() {
               {banner}
             </Text>
           ) : null}
+          {shown.status === 'loading' ? <PrayerListSkeleton /> : null}
           {message ? (
             <Glass style={{ marginHorizontal: tokens.spacing[4], padding: tokens.spacing[6] }}>
               <Text style={[type.body, { color: palette.inkMuted, textAlign: 'center' }]}>
