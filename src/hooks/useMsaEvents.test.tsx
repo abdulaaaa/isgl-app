@@ -59,6 +59,7 @@ describe('useMsaEvents', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(result.current.events.map((e) => e.id)).toEqual(['x']);
     expect(fetchMsaEvents.mock.calls[0]?.[0]).toBe('2026-10');
+    expect(fetchMsaEvents.mock.calls[0]?.[2]).toMatch(/^https:\/\/boilerlink\.purdue\.edu\//);
   });
 
   it('is unavailable when BoilerLink cannot be reached', async () => {
@@ -69,11 +70,13 @@ describe('useMsaEvents', () => {
     await waitFor(() => expect(result.current.status).toBe('unavailable'), { timeout: 4000 });
   });
 
-  it('does not try in a web browser, where BoilerLink blocks the request', async () => {
+  it('asks our own site in a web browser, where BoilerLink blocks the request', async () => {
     Platform.OS = 'web';
-    const { result } = await renderHook(() => useMsaEvents('2026-10'), { wrapper: wrap() });
-    expect(result.current.status).toBe('unavailable');
-    expect(fetchMsaEvents).not.toHaveBeenCalled();
+    fetchMsaEvents.mockResolvedValue([ev('feb', '2027-02-03')]);
+    const { result } = await renderHook(() => useMsaEvents('2027-02'), { wrapper: wrap() });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.events.map((e) => e.id)).toEqual(['feb']);
+    expect(fetchMsaEvents.mock.calls[0]?.[2]).toBe('/api/msa-events.json?month=2027-02');
   });
 
   it('replays the recorded BoilerLink reply in demo mode', async () => {

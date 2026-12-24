@@ -6,8 +6,8 @@ import { addMonths, localDateOf, wallTimeToInstant } from '../domain/time';
 /**
  * Purdue Muslim Student Association events, read live from BoilerLink (Campus Labs Engage),
  * the same public, no-login search the BoilerLink events page itself uses. Nothing about the
- * user is sent. BoilerLink sends no CORS headers, so this works in the iOS and Android apps but
- * not in a web browser; the calendar then links to the page instead.
+ * user is sent. BoilerLink sends no CORS headers, so the iOS and Android apps ask it directly but
+ * the web app asks our own site, which relays the same rows (functions/src/msaEvents.ts).
  */
 export const MSA = {
   name: 'Purdue MSA',
@@ -50,6 +50,9 @@ export function msaEventsUrl(month: string): string {
   return `${BASE}/api/discovery/event/search?${q.toString()}`;
 }
 
+/** The same rows from the web app's own address (a Hosting rewrite to the msaEvents function). */
+export const msaEventsWebUrl = (month: string) => `/api/msa-events.json?month=${month}`;
+
 const RowSchema = z.object({
   id: z.union([z.number(), z.string()]),
   name: z.string().min(1),
@@ -61,16 +64,18 @@ const RowSchema = z.object({
 
 const ResponseSchema = z.object({ value: z.array(z.unknown()) });
 
+/** Well-formed rows BoilerLink explicitly marks public; anything unlabelled stays out. */
+export function publicMsaRows(json: unknown): z.infer<typeof RowSchema>[] {
+  return ResponseSchema.parse(json).value.flatMap((item) => {
+    const r = RowSchema.safeParse(item);
+    return r.success && r.data.visibility === 'Public' ? [r.data] : [];
+  });
+}
+
 export function parseMsaEvents(json: unknown): MsaEvent[] {
-  const { value } = ResponseSchema.parse(json);
   const tz = MASJID.timeZone;
   const out: MsaEvent[] = [];
-  for (const item of value) {
-    const r = RowSchema.safeParse(item);
-    if (!r.success) continue;
-    const row = r.data;
-    // Only events BoilerLink explicitly marks public; anything unlabelled stays out.
-    if (row.visibility !== 'Public') continue;
+  for (const row of publicMsaRows(json)) {
     const start = new Date(row.startsOn);
     const end = new Date(row.endsOn);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
@@ -90,8 +95,12 @@ export function parseMsaEvents(json: unknown): MsaEvent[] {
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }
 
-export async function fetchMsaEvents(month: string, signal?: AbortSignal): Promise<MsaEvent[]> {
-  const res = await fetch(msaEventsUrl(month), { signal, headers: { Accept: 'application/json' } });
+export async function fetchMsaEvents(
+  month: string,
+  signal?: AbortSignal,
+  url: string = msaEventsUrl(month),
+): Promise<MsaEvent[]> {
+  const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error(`BoilerLink responded ${res.status}`);
   return parseMsaEvents(await res.json());
 }
