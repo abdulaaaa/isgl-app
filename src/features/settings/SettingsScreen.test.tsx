@@ -181,6 +181,8 @@ describe('SettingsScreen', () => {
       ['ISGL WhatsApp group', 'https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs'],
       ['ISGL Facebook group', 'https://www.facebook.com/groups/isglmasjid'],
       ['ISGL on Instagram', 'https://www.instagram.com/isgllafayette/'],
+      ['ISGL on YouTube', 'https://www.youtube.com/@ISGL'],
+      ['ISGL official website', 'https://www.masjidisgl.org/index'],
       ['Source code on GitHub', 'https://github.com/abdulaaaa/isgl-app'],
     ])('%s opens %s', async (label, url) => {
       const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
@@ -197,6 +199,8 @@ describe('SettingsScreen', () => {
       ['ISGL WhatsApp group', 'chat'],
       ['ISGL Facebook group', 'group'],
       ['ISGL on Instagram', 'camera'],
+      ['ISGL on YouTube', 'video'],
+      ['ISGL official website', 'globe'],
       ['Source code on GitHub', 'code'],
     ] as const)('%s has a leading %s icon and a trailing external glyph', async (label, icon) => {
       await setup();
@@ -209,6 +213,23 @@ describe('SettingsScreen', () => {
       await setup();
       expect(screen.getByText('admin@masjidisgl.org')).toBeTruthy();
       expect(screen.getByText('(765) 233-2878')).toBeTruthy();
+    });
+
+    it('labels every link by name, each with a second line', async () => {
+      await setup();
+      for (const [label, detail] of [
+        ['Website', 'masjidisgl.org'],
+        ['Phone', '(765) 233-2878'],
+        ['Instagram', '@isgllafayette'],
+        ['YouTube', '@ISGL'],
+      ] as const) {
+        const row = screen.getByRole('link', {
+          name: new RegExp(label === 'Phone' ? 'Call' : label, 'i'),
+        });
+        expect(within(row).getByText(label)).toBeTruthy();
+        expect(within(row).getByText(detail)).toBeTruthy();
+      }
+      expect(screen.getAllByText('Community group')).toHaveLength(2);
     });
 
     it('does not crash when a link cannot be opened', async () => {

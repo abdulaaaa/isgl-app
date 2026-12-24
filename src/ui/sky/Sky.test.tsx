@@ -3,8 +3,8 @@ import { AppState } from 'react-native';
 
 import type { SkyState } from '../../domain/sky';
 import { dark, light, skyPalettes, type SkyPhase } from '../theme';
-import { DayArc } from './DayArc';
-import { Sky } from './Sky';
+import type { Weather, WeatherCondition } from '../../domain/weather';
+import { MOON_THROUGH_CLOUD, Sky } from './Sky';
 import { reanimatedSpies } from './testMocks';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -216,32 +216,99 @@ describe('<Sky>', () => {
   });
 });
 
-describe('<DayArc>', () => {
-  const at = (h: number, m = 0) => new Date(2026, 11, 23, h, m);
-  const events = [
-    { id: 'fajr', at: at(6, 15), label: 'Fajr', kind: 'athan' },
-    { id: 'sunrise', at: at(7, 45), label: 'Sunrise', kind: 'sun' },
-    { id: 'dhuhr', at: at(12, 20), label: 'Dhuhr', kind: 'athan' },
-    { id: 'asr', at: at(14, 30), label: 'Asr', kind: 'athan' },
-    { id: 'maghrib', at: at(16, 40), label: 'Maghrib', kind: 'athan' },
-    { id: 'isha', at: at(18, 5), label: 'Isha', kind: 'athan' },
-  ];
-
-  it('renders with now in the middle and is decorative', async () => {
-    const { toJSON } = await render(
-      <DayArc events={events} width={340} height={90} now={at(13)} palette={light} />,
-    );
-    const json = JSON.stringify(toJSON());
-    expect(json).toContain('no-hide-descendants');
-    expect(json).toContain('"accessibilityElementsHidden":true');
-    // one dot per event plus the two "now" circles
-    expect((json.match(/SkiaCircle/g) ?? []).length).toBe(events.length + 2);
+describe('<Sky> weather', () => {
+  const weather = (
+    condition: WeatherCondition,
+    intensity: Weather['intensity'] = 'heavy',
+    cloudCover = 0.9,
+  ): Weather => ({
+    condition,
+    intensity,
+    freezing: false,
+    cloudCover,
+    temperatureF: 40,
+    isDay: true,
+    observedAt: new Date(0),
   });
-
-  it('renders with no events', async () => {
+  const draw = async (phase: SkyPhase, w: Weather | null, reducedMotion = false) => {
     const { toJSON } = await render(
-      <DayArc events={[]} width={340} height={90} now={at(13)} palette={dark} />,
+      <Sky
+        state={stateFor(phase)}
+        palette={skyPalettes[phase]}
+        width={390}
+        height={260}
+        weather={w}
+        reducedMotion={reducedMotion}
+      />,
     );
-    expect(toJSON()).toBeTruthy();
+    const json = toJSON();
+    return {
+      rain: findAll(json, 'SkiaPath').filter((p) => p.props.strokeWidth === 1.1).length,
+      snow: findAll(json, 'SkiaPath').filter((p) => p.props.strokeWidth >= 2).length,
+      fog: findAll(json, 'SkiaOval').filter((o) => o.props.width === 390 * 1.4).length,
+      lightning: findAll(json, 'SkiaRect').filter((r) => r.props.color === '#f4f7ff').length,
+      moon: findAll(json, 'SkiaCircle').filter((c) => c.props.r > 50).length,
+      // Opacity of the moon's outer group (the first group holding the moon disc).
+      moonOpacity: findAll(json, 'SkiaGroup').find((g) =>
+        findAll(g, 'SkiaCircle').some((c) => c.props.r > 50),
+      )?.props.opacity?.value as number | undefined,
+    };
+  };
+
+  it('clear weather draws no rain, snow, fog or lightning', async () => {
+    const r = await draw('midday', weather('clear', 'moderate', 0));
+    expect([r.rain, r.snow, r.fog, r.lightning]).toEqual([0, 0, 0, 0]);
+  });
+  it('no weather draws none either', async () => {
+    const r = await draw('midday', null);
+    expect([r.rain, r.snow, r.fog, r.lightning]).toEqual([0, 0, 0, 0]);
+  });
+  it('rain draws rain only', async () => {
+    const r = await draw('midday', weather('rain'));
+    expect(r.rain).toBe(1);
+    expect([r.snow, r.fog, r.lightning]).toEqual([0, 0, 0]);
+  });
+  it('snow draws snow', async () => {
+    const r = await draw('midday', weather('snow'));
+    expect(r.snow).toBeGreaterThan(0);
+    expect(r.rain).toBe(0);
+  });
+  it('fog draws fog ovals', async () => {
+    const r = await draw('midday', weather('fog'));
+    expect(r.fog).toBe(3);
+  });
+  it('thunder draws lightning and rain', async () => {
+    const r = await draw('night', weather('thunder'));
+    expect(r.lightning).toBe(1);
+    expect(r.rain).toBe(1);
+  });
+  it('shows the moon at night, glowing faintly through heavy overcast', async () => {
+    const clear = await draw('night', null);
+    expect(clear.moon).toBeGreaterThan(0);
+    expect(clear.moonOpacity).toBe(1);
+    const overcast = await draw('night', weather('overcast'));
+    expect(overcast.moon).toBeGreaterThan(0);
+    expect(overcast.moonOpacity).toBeCloseTo(MOON_THROUGH_CLOUD, 5);
+  });
+  it('reduced motion stops the clock and draws no lightning', async () => {
+    const r = await draw('night', weather('thunder'), true);
+    expect(r.lightning).toBe(0);
+    expect(reanimatedSpies.frame.setActive).not.toHaveBeenCalledWith(true);
+  });
+  it('cross-fades when the weather changes', async () => {
+    const { rerender } = await render(
+      <Sky state={stateFor('midday')} palette={light} width={390} height={260} weather={null} />,
+    );
+    reanimatedSpies.withTiming.mockClear();
+    await rerender(
+      <Sky
+        state={stateFor('midday')}
+        palette={light}
+        width={390}
+        height={260}
+        weather={weather('rain')}
+      />,
+    );
+    expect(reanimatedSpies.withTiming).toHaveBeenCalledTimes(1);
   });
 });

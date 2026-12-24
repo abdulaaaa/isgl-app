@@ -10,7 +10,6 @@ import {
   useWindowDimensions,
   PixelRatio,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { MonthScheduleDoc } from '../../../shared/schema';
 import { MASJID } from '../../config/masjid';
@@ -18,7 +17,11 @@ import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { addMonths, localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
+import { Glass } from '../../ui/Glass';
+import { ScreenBackground } from '../../ui/ScreenBackground';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { SegmentedControl } from '../../ui/SegmentedControl';
+import { useTabBarClearance } from '../../ui/tabs';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import { needsFreshnessNotice } from '../today/viewModel';
 import { MonthRowView, type Columns } from './MonthRowView';
@@ -50,9 +53,9 @@ function syncedText(iso: string | null): string {
 }
 
 export function MonthScreen({ now: nowProp }: { now?: Date }) {
-  const { palette, type } = useTheme();
+  const { palette, type, tokens } = useTheme();
+  const clearance = useTabBarClearance();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const fontScale = PixelRatio.getFontScale();
   const clock = useNow(60_000);
@@ -126,45 +129,50 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
       accessibilityLabel={label}
       onPress={() => setMonth((m) => addMonths(m, delta))}
       hitSlop={4}
-      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Text style={{ fontSize: 28, color: palette.ink, lineHeight: 32 }}>{glyph}</Text>
+      <Glass
+        radius={tokens.radii.pill}
+        style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: 26, color: palette.ink, lineHeight: 30 }}>{glyph}</Text>
+      </Glass>
     </Pressable>
   );
 
   const header = (
-    <View style={{ paddingHorizontal: 16, paddingTop: insets.top + 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <Text accessibilityRole="header" style={[type.title, { color: palette.ink }]}>
-            {monthTitle(month)}
-          </Text>
-          {rows.length > 0 ? (
-            <Text style={[type.callout, { color: palette.accent }]}>{hijriSpan(rows)}</Text>
-          ) : null}
-        </View>
-        {month !== currentMonth ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Go to current month"
-            onPress={() => setMonth(currentMonth)}
-            style={{
-              minHeight: 44,
-              justifyContent: 'center',
-              paddingHorizontal: 14,
-              marginRight: 4,
-            }}
-          >
-            <Text style={[type.callout, { color: palette.accent }]}>Today</Text>
-          </Pressable>
+    <View>
+      <ScreenHeader
+        overline="Timetable"
+        title={monthTitle(month)}
+        subtitle={rows.length > 0 ? hijriSpan(rows) : undefined}
+        accessory={
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {month !== currentMonth ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Go to current month"
+                onPress={() => setMonth(currentMonth)}
+                hitSlop={4}
+              >
+                <Glass
+                  radius={tokens.radii.pill}
+                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}
+                >
+                  <Text style={[type.callout, { color: palette.accent }]}>Today</Text>
+                </Glass>
+              </Pressable>
+            ) : null}
+            {navButton('Previous month', '\u2039', -1)}
+            {navButton('Next month', '\u203A', 1)}
+          </View>
+        }
+      />
+      <View style={{ paddingHorizontal: 20 }}>
+        <SegmentedControl options={VIEWS} value={view} onChange={setView} />
+        {banner ? (
+          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 8 }]}>{banner}</Text>
         ) : null}
-        {navButton('Previous month', '\u2039', -1)}
-        {navButton('Next month', '\u203A', 1)}
       </View>
-      <SegmentedControl options={VIEWS} value={view} onChange={setView} style={{ marginTop: 12 }} />
-      {banner ? (
-        <Text style={[type.caption, { color: palette.inkMuted, marginTop: 8 }]}>{banner}</Text>
-      ) : null}
     </View>
   );
 
@@ -173,11 +181,10 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
       style={{
         flexDirection: 'row',
         paddingHorizontal: 16,
-        paddingTop: 12,
-        paddingBottom: 6,
-        borderBottomWidth: 1,
-        borderBottomColor: palette.hairline,
-        backgroundColor: palette.background,
+        paddingTop: 14,
+        paddingBottom: 8,
+        borderBottomWidth: tokens.hairline,
+        borderBottomColor: palette.glassBorder,
       }}
     >
       <View style={{ width: 56 }}>
@@ -214,11 +221,11 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
               height: 52,
               marginHorizontal: 16,
               justifyContent: 'center',
-              borderBottomWidth: 1,
-              borderBottomColor: palette.hairline,
+              borderBottomWidth: tokens.hairline,
+              borderBottomColor: palette.glassBorder,
             }}
           >
-            <View style={{ height: 12, borderRadius: 6, backgroundColor: palette.surfaceMuted }} />
+            <View style={{ height: 12, borderRadius: 6, backgroundColor: palette.glassStrong }} />
           </View>
         ))}
       </View>
@@ -273,7 +280,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
           </Text>
         }
         ListFooterComponent={
-          <View style={{ padding: 16, paddingBottom: insets.bottom + 24, gap: 6 }}>
+          <View style={{ padding: 16, paddingBottom: 16, gap: 6 }}>
             {hasChanges ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View
@@ -301,15 +308,25 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.background }}>
+    <ScreenBackground>
       {header}
-      {wide ? (
-        <ScrollView horizontal style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
-          {table}
-        </ScrollView>
-      ) : (
-        table
-      )}
-    </View>
+      <Glass
+        radius={tokens.radii.lg}
+        style={{
+          flex: 1,
+          marginHorizontal: 16,
+          marginTop: 16,
+          marginBottom: clearance,
+        }}
+      >
+        {wide ? (
+          <ScrollView horizontal style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+            {table}
+          </ScrollView>
+        ) : (
+          table
+        )}
+      </Glass>
+    </ScreenBackground>
   );
 }

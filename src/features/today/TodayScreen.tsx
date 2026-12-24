@@ -1,20 +1,22 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
-import { buildTimeline } from '../../domain/countdown';
 import { hijriFor } from '../../domain/hijri';
 import { addLocalDays } from '../../domain/time';
 import { useExtraTimes, useStableDay } from '../../hooks/useExtraTimes';
 import { useSkyState } from '../../hooks/useSkyState';
+import { useWeather } from '../../hooks/useWeather';
 import { useSettings } from '../../state/settings';
+import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icon';
+import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { DateSwitcher } from './components/DateSwitcher';
+import { Hero } from './components/Hero';
 import { JumuahSection } from './components/JumuahSection';
 import { PrayerList } from './components/PrayerList';
-import { SkyHeader } from './components/SkyHeader';
 import { useLiveTimeline, useToday } from './hooks';
 import {
   buildNightRows,
@@ -27,14 +29,17 @@ import {
 
 export default function TodayScreen() {
   const { palette, type, tokens } = useTheme();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const { today, now } = useToday();
   const [offset, setOffset] = useState(0);
   const shownDate = addLocalDays(today, offset);
   const isToday = offset === 0;
   const hijriOffset = useSettings((s) => s.hijriOffsetDays);
 
+  // The sky itself is drawn once by the tab layout; Today reads it for the hero.
   const sky = useSkyState();
+  const weather = useWeather();
+  const clearance = useTabBarClearance();
   const timeline = useLiveTimeline(today);
 
   const shown = useDaySchedule(shownDate);
@@ -60,16 +65,6 @@ export default function TodayScreen() {
       buildNightRows({ midnight: extras?.midnight ?? null, lastThird: extras?.lastThird ?? null }),
     [extras],
   );
-  const arcEvents = useMemo(
-    () =>
-      shownDay
-        ? buildTimeline([shownDay])
-            .filter((e) => e.kind === 'athan' || e.kind === 'sunrise')
-            .map((e) => ({ id: e.id, at: e.at, label: e.label, kind: e.kind }))
-        : [],
-    [shownDay],
-  );
-  const arcNow = isToday ? now : (arcEvents[0]?.at ?? now);
 
   const hijri = shownDay ? hijriFor(shownDate, shownDay.hijri, hijriOffset) : null;
   const banner =
@@ -94,69 +89,66 @@ export default function TodayScreen() {
           : null;
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: palette.background }}
-      contentContainerStyle={{ paddingBottom: tokens.spacing[8] }}
-      contentInsetAdjustmentBehavior="never"
-    >
-      <SkyHeader
-        sky={sky}
-        timeline={timeline}
-        arcEvents={arcEvents}
-        arcNow={arcNow}
-        width={width}
-        height={Math.round(height * 0.4)}
-      />
-      <DateSwitcher
-        date={shownDate}
-        hijri={hijri}
-        isToday={isToday}
-        onPrev={() => setOffset((o) => o - 1)}
-        onNext={() => setOffset((o) => o + 1)}
-        onToday={() => setOffset(0)}
-      />
-      {banner ? (
-        <Text
-          accessibilityRole="alert"
-          style={[
-            type.caption,
-            { color: palette.inkMuted, textAlign: 'center', paddingBottom: tokens.spacing[2] },
-          ]}
-        >
-          {banner}
-        </Text>
-      ) : null}
-      {message ? (
-        <Text
-          style={[
-            type.body,
-            { color: palette.inkMuted, padding: tokens.spacing[6], textAlign: 'center' },
-          ]}
-        >
-          {message}
-        </Text>
-      ) : null}
-      {fridayCard ? <JumuahSection info={jumuah} prominent /> : null}
-      {shownDay ? <PrayerList rows={rows} night={night} hideCongregations={fridayCard} /> : null}
-      {!fridayCard ? <JumuahSection info={jumuah} prominent={false} /> : null}
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="Monthly timetable"
-        onPress={() => router.navigate('/month')}
-        style={{
-          minHeight: tokens.minTouchTarget,
-          marginTop: tokens.spacing[2],
-          marginHorizontal: tokens.spacing[6],
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderTopWidth: tokens.hairline,
-          borderTopColor: palette.hairline,
-        }}
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingBottom: clearance + tokens.spacing[4] }}
+        contentInsetAdjustmentBehavior="never"
       >
-        <Text style={[type.callout, { color: palette.ink }]}>Monthly timetable</Text>
-        <Icon name="chevron" size={16} color={palette.inkMuted} />
-      </Pressable>
-    </ScrollView>
+        <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
+          <Hero sky={sky} weather={weather} timeline={timeline} height={height} />
+          <DateSwitcher
+            date={shownDate}
+            hijri={hijri}
+            isToday={isToday}
+            onPrev={() => setOffset((o) => o - 1)}
+            onNext={() => setOffset((o) => o + 1)}
+            onToday={() => setOffset(0)}
+          />
+          {banner ? (
+            <Text
+              accessibilityRole="alert"
+              style={[
+                type.caption,
+                { color: palette.inkMuted, textAlign: 'center', paddingBottom: tokens.spacing[2] },
+              ]}
+            >
+              {banner}
+            </Text>
+          ) : null}
+          {message ? (
+            <Glass style={{ marginHorizontal: tokens.spacing[4], padding: tokens.spacing[6] }}>
+              <Text style={[type.body, { color: palette.inkMuted, textAlign: 'center' }]}>
+                {message}
+              </Text>
+            </Glass>
+          ) : null}
+          {fridayCard ? <JumuahSection info={jumuah} prominent /> : null}
+          {shownDay ? (
+            <PrayerList rows={rows} night={night} hideCongregations={fridayCard} />
+          ) : null}
+          {!fridayCard ? <JumuahSection info={jumuah} prominent={false} /> : null}
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Monthly timetable"
+            onPress={() => router.navigate('/month')}
+            style={{ marginHorizontal: tokens.spacing[4], marginTop: tokens.spacing[3] }}
+          >
+            <Glass
+              style={{
+                minHeight: tokens.minTouchTarget + 12,
+                paddingHorizontal: tokens.spacing[5],
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Text style={[type.callout, { color: palette.ink }]}>Monthly timetable</Text>
+              <Icon name="chevron" size={16} color={palette.inkMuted} />
+            </Glass>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
