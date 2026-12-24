@@ -30,6 +30,12 @@ export type Palette = {
   sun: string;
   moon: string;
   star: string;
+  /** Translucent card fill over the sky (#RRGGBBAA). */
+  glass: string;
+  /** Stronger fill for the highlighted card (the current prayer). */
+  glassStrong: string;
+  /** Hairline edge that catches the light on glass. */
+  glassBorder: string;
 };
 
 export const light: Palette = {
@@ -51,6 +57,9 @@ export const light: Palette = {
   sun: '#E9C77B',
   moon: '#E8ECF4',
   star: '#FFFFFF',
+  glass: '#FFFFFF8C',
+  glassStrong: '#FFFFFFD9',
+  glassBorder: '#FFFFFFB3',
 };
 
 export const dark: Palette = {
@@ -60,7 +69,7 @@ export const dark: Palette = {
   surface: '#111E38',
   surfaceMuted: '#18284A',
   ink: '#F2F5FA',
-  inkMuted: '#A9B6CC',
+  inkMuted: '#BCC6DB',
   inkFaint: '#7482A0',
   accent: '#F0956F',
   accentInk: '#1A0D06',
@@ -70,8 +79,11 @@ export const dark: Palette = {
   skyTop: '#0A1428',
   skyBottom: '#0A1428',
   sun: '#E9C77B',
-  moon: '#E8ECF4',
+  moon: '#F1F3F9',
   star: '#FFFFFF',
+  glass: '#FFFFFF12',
+  glassStrong: '#FFFFFF24',
+  glassBorder: '#FFFFFF1F',
 };
 
 type DayOverrides = Pick<Palette, 'skyTop' | 'skyBottom' | 'sun'> & Partial<Palette>;
@@ -91,34 +103,42 @@ const night = (name: string, o: DayOverrides): Palette => ({
 });
 
 export const skyPalettes: Record<SkyPhase, Palette> = {
-  preDawn: night('preDawn', { skyTop: '#070E20', skyBottom: '#0E1A36', sun: '#E9C77B' }),
-  fajrTwilight: night('fajrTwilight', { skyTop: '#101C3E', skyBottom: '#1B2B52', sun: '#E9C77B' }),
-  sunrise: day('sunrise', {
-    skyTop: '#F6D9C4',
-    skyBottom: '#FBF3EC',
-    sun: '#F2B96B',
-    surfaceMuted: '#F5E9DF',
+  preDawn: night('preDawn', { skyTop: '#060A1F', skyBottom: '#151B44', sun: '#E9C77B' }),
+  fajrTwilight: night('fajrTwilight', {
+    skyTop: '#0E1640',
+    skyBottom: '#2A2556',
+    sun: '#F2C38A',
+    surface: '#1B2150',
+    surfaceMuted: '#262C5E',
   }),
-  morning: day('morning', { skyTop: '#C9E2F6', skyBottom: '#F4F9FD', sun: '#F0CF86' }),
-  midday: day('midday', { skyTop: '#BCDCF5', skyBottom: '#F7FAFD', sun: '#F4D98F' }),
-  afternoon: day('afternoon', { skyTop: '#CBE0F2', skyBottom: '#F8F9FB', sun: '#EFCB7C' }),
+  sunrise: day('sunrise', {
+    skyTop: '#F7C6A3',
+    skyBottom: '#FCEFE6',
+    sun: '#F5A960',
+    surfaceMuted: '#F7E4D6',
+  }),
+  morning: day('morning', { skyTop: '#A9D3F5', skyBottom: '#EFF6FC', sun: '#F6D58A' }),
+  midday: day('midday', { skyTop: '#9CCBF3', skyBottom: '#F2F8FD', sun: '#FBE3A0' }),
+  afternoon: day('afternoon', { skyTop: '#B5D6F1', skyBottom: '#F5F7FA', sun: '#F3CF80' }),
   goldenHour: day('goldenHour', {
-    skyTop: '#F3DCB8',
-    skyBottom: '#FCF5EA',
-    sun: '#EDB760',
-    surfaceMuted: '#F6EBDA',
+    skyTop: '#F4CF9C',
+    skyBottom: '#FCF2E3',
+    sun: '#F0A648',
+    surfaceMuted: '#F7E7CF',
   }),
   sunset: day('sunset', {
-    skyTop: '#EBC3B0',
-    skyBottom: '#FAF0EA',
-    sun: '#E99A63',
-    surfaceMuted: '#F4E4DB',
+    skyTop: '#EDB49F',
+    skyBottom: '#FAEDE7',
+    sun: '#EB8A55',
+    surfaceMuted: '#F5E0D6',
   }),
   eveningTwilight: night('eveningTwilight', {
-    skyTop: '#2A2A57',
-    skyBottom: '#1A2347',
+    skyTop: '#1E1A4A',
+    skyBottom: '#30265A',
     sun: '#E9C77B',
+    surface: '#2A2456',
+    surfaceMuted: '#352D62',
   }),
-  night: night('night', { skyTop: '#0A1428', skyBottom: '#0F1B38', sun: '#E9C77B' }),
-  lastThird: night('lastThird', { skyTop: '#050B1A', skyBottom: '#0B1630', sun: '#E9C77B' }),
+  night: night('night', { skyTop: '#070C24', skyBottom: '#121B3F', sun: '#E9C77B' }),
+  lastThird: night('lastThird', { skyTop: '#03051A', skyBottom: '#0E1434', sun: '#E9C77B' }),
 };

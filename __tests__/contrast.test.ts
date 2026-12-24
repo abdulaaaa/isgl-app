@@ -1,4 +1,4 @@
-import { contrastRatio, relativeLuminance } from '../src/ui/theme/contrast';
+import { compositeOver, contrastRatio, relativeLuminance } from '../src/ui/theme/contrast';
 import { dark, light, skyPalettes, type Palette } from '../src/ui/theme/palettes';
 
 describe('contrast math', () => {
@@ -52,5 +52,45 @@ describe('palette WCAG AA contrast', () => {
       const lum = (c: string) => relativeLuminance(c);
       expect(lum(p.background) > 0.5).toBe(p.scheme === 'light');
     });
+  });
+});
+
+describe('glass compositing', () => {
+  it('composites translucent white over black to grey', () => {
+    expect(compositeOver('#FFFFFF80', '#000000')).toBe('#808080');
+    expect(compositeOver('#123456', '#FFFFFF')).toBe('#123456');
+  });
+});
+
+describe('ink on glass over the sky', () => {
+  describe.each(all.map((p) => [p.name, p] as const))('%s', (_n, p) => {
+    // Glass can sit over any part of the sky gradient, so check both ends.
+    it.each(['skyTop', 'skyBottom', 'background'] as const)(
+      'ink and inkMuted >= 4.5 on glass and strong glass over %s',
+      (under) => {
+        for (const fill of [p.glass, p.glassStrong]) {
+          const seen = compositeOver(fill, p[under]);
+          expect(contrastRatio(p.ink, seen)).toBeGreaterThanOrEqual(4.5);
+          expect(contrastRatio(p.inkMuted, seen)).toBeGreaterThanOrEqual(4.5);
+        }
+      },
+    );
+    it('accent >= 3 on strong glass (large countdown and markers)', () => {
+      expect(
+        contrastRatio(p.accent, compositeOver(p.glassStrong, p.skyBottom)),
+      ).toBeGreaterThanOrEqual(3);
+    });
+  });
+});
+
+describe('type scale', () => {
+  it('has thin numerals backed by loaded font weights', () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { type, fontMap, fontFamily } = require('../src/ui/theme/typography');
+    expect(type.numeral.fontFamily).toBe(fontFamily.extralight);
+    expect(type.numeralSmall.fontFamily).toBe(fontFamily.light);
+    expect(Object.keys(fontMap)).toEqual(
+      expect.arrayContaining([fontFamily.extralight, fontFamily.light]),
+    );
   });
 });
