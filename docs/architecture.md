@@ -8,8 +8,13 @@
    - "N/A" becomes `null`
    - Jumu'ah congregations only on Fridays
    - Hijri dates kept as the masjid gives them
-3. **`sync.ts`** merges the result into `schedules/{YYYY-MM}` and `meta/sync` in a single atomic batch, with a content hash so unchanged months aren't rewritten. `retryCount` is 0, so a failure never turns into repeated API calls.
-4. **The app** reads those documents. `firestore.rules` makes them public-read; clients can't write.
+3. **`khateebs.ts`** fetches the Khutbah schedule sheet's CSV export (URL in the `KHUTBAH_SHEET_CSV_URL` secret), once per run:
+   - Columns are found by header text: the last row containing "First Khutbah" and "Second Khutbah".
+   - Dates are `M/D/YYYY` or `M/D/YY`; only Fridays are kept, and a repeated date takes the later row.
+   - `sync.ts` sets `khateeb` on each Friday congregation by order (1st gets "First Khutbah", 2nd gets "Second Khutbah", later ones get null). A Friday with no row gets null, which the app shows as "Unknown".
+   - If the fetch or parse fails, a warning is logged, stored names are kept, and prayer times sync as usual.
+4. **`sync.ts`** merges the result into `schedules/{YYYY-MM}` and `meta/sync` in a single atomic batch, with a content hash so unchanged months aren't rewritten. `retryCount` is 0, so a failure never turns into repeated API calls.
+5. **The app** reads those documents. `firestore.rules` makes them public-read; clients can't write.
 
 Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 

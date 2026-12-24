@@ -62,9 +62,14 @@ function PrayerRow({ row, hideCongregations }: { row: TodayRow; hideCongregation
       ) : null}
       {!hideCongregations && row.congregations
         ? row.congregations.map((c) => (
-            <View key={c.label} style={{ flexDirection: 'row', paddingTop: tokens.spacing[1] }}>
-              <Text style={[type.callout, { flex: 1, color: palette.inkMuted }]}>{c.label}</Text>
-              <Text style={[type.callout, timeText, { color: ink }]}>{c.time}</Text>
+            <View key={c.label} style={{ paddingTop: tokens.spacing[1] }}>
+              <View style={{ flexDirection: 'row' }}>
+                <Text style={[type.callout, { flex: 1, color: palette.inkMuted }]}>{c.label}</Text>
+                <Text style={[type.callout, timeText, { color: ink }]}>{c.time}</Text>
+              </View>
+              <Text style={[type.caption, { color: palette.inkMuted }]}>
+                {`Khateeb: ${c.khateeb}`}
+              </Text>
             </View>
           ))
         : null}

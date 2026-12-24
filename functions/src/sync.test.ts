@@ -102,6 +102,81 @@ describe('syncSchedules', () => {
   });
 });
 
+describe('syncSchedules khateebs', () => {
+  const FRIDAY = '2026-12-25';
+  const kmap = () => new Map([[FRIDAY, { first: 'Sh. Test One', second: 'Sh. Test Two' }]]);
+  const run = (
+    store: MemoryStore,
+    fetchKhateebs?: () => Promise<Map<string, { first: string | null; second: string | null }>>,
+    now = NOW,
+  ) =>
+    syncSchedules({
+      now,
+      fetchTimings: (async (r: { start: string; end: string }) => fixtureForRange(r)) as never,
+      store,
+      log,
+      fetchKhateebs,
+    });
+  const day = (s: MemoryStore, d: string) =>
+    s.months.get('2026-12')!.days.find((x) => x.date === d)!;
+
+  it('sets khateeb by congregation order, null when missing', async () => {
+    const store = new MemoryStore();
+    const f = jest.fn(async () => kmap());
+    await run(store, f);
+    expect(f).toHaveBeenCalledTimes(1);
+    const j = day(store, FRIDAY).jumuah;
+    expect(j.length).toBeGreaterThan(0);
+    expect(j[0]!.khateeb).toBe('Sh. Test One');
+    if (j.length > 1) expect(j[1]!.khateeb).toBe('Sh. Test Two');
+    for (const c of j.slice(2)) expect(c.khateeb).toBeNull();
+    // Friday with no entry
+    for (const c of day(store, '2026-12-11').jumuah) expect(c.khateeb).toBeNull();
+    // Non-Friday has no jumuah khateeb to set
+    for (const c of day(store, '2026-12-23').jumuah) expect(c.khateeb).toBeUndefined();
+  });
+  it('a changed name rewrites the month', async () => {
+    const store = new MemoryStore();
+    await run(store, async () => kmap());
+    const h = store.months.get('2026-12')!.hash;
+    await run(
+      store,
+      async () => new Map([[FRIDAY, { first: 'Sh. New', second: null }]]),
+      new Date('2026-12-24T15:00:00Z'),
+    );
+    expect(store.months.get('2026-12')!.hash).not.toBe(h);
+    expect(day(store, FRIDAY).jumuah[0]!.khateeb).toBe('Sh. New');
+  });
+  it('on failure carries over stored names, warns, and still syncs', async () => {
+    const store = new MemoryStore();
+    await run(store, async () => kmap());
+    log.warn.mockClear();
+    await run(
+      store,
+      async () => {
+        throw new Error('sheet down');
+      },
+      new Date('2026-12-24T15:00:00Z'),
+    );
+    expect(log.warn).toHaveBeenCalled();
+    expect(day(store, FRIDAY).jumuah[0]!.khateeb).toBe('Sh. Test One');
+  });
+  it('on failure with nothing stored leaves the field absent but syncs', async () => {
+    const store = new MemoryStore();
+    await run(store, async () => {
+      throw new Error('sheet down');
+    });
+    expect(store.months.get('2026-12')!.days).toHaveLength(31);
+    expect(day(store, FRIDAY).jumuah[0]).not.toHaveProperty('khateeb');
+  });
+  it('without fetchKhateebs no khateeb field is added', async () => {
+    const store = new MemoryStore();
+    await run(store);
+    for (const d of store.months.get('2026-12')!.days)
+      for (const c of d.jumuah) expect(c).not.toHaveProperty('khateeb');
+  });
+});
+
 describe('fetchTimings', () => {
   it('sends headers, and errors never contain the key', async () => {
     const key = 'msj_sk_SECRET';

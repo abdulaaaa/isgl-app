@@ -70,8 +70,14 @@ function toDoc(r: RawDay, i: number): DayScheduleDoc {
     },
     jumuah: friday
       ? [r.iqamah.jummah1, r.iqamah.jummah2, r.iqamah.jummah3]
-          .map((t, k) => ({ label: LABELS[k]!, time: to24(t) }))
-          .filter((j): j is { label: string; time: string } => j.time !== null)
+          .map((t, k) => ({
+            label: LABELS[k]!,
+            time: to24(t),
+            khateeb: k === 0 ? 'Demo Khateeb' : null,
+          }))
+          .filter(
+            (j): j is { label: string; time: string; khateeb: string | null } => j.time !== null,
+          )
       : [],
   };
 }

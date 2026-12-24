@@ -64,20 +64,18 @@ function Congregations({ info, large }: { info: JumuahInfo; large: boolean }) {
         <View
           key={c.label}
           accessible
-          accessibilityLabel={`${c.label} at ${c.time}`}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'baseline',
-            paddingVertical: tokens.spacing[3],
-            paddingHorizontal: tokens.spacing[2],
-          }}
+          accessibilityLabel={`${c.label} at ${c.time}, khateeb ${c.khateeb}`}
+          style={{ paddingVertical: tokens.spacing[3], paddingHorizontal: tokens.spacing[2] }}
         >
-          <Text style={[large ? type.title : type.body, { flex: 1, color: palette.ink }]}>
-            {c.label}
-          </Text>
-          <Text style={[large ? type.title : type.body, timeText, { color: palette.ink }]}>
-            {c.time}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+            <Text style={[large ? type.title : type.body, { flex: 1, color: palette.ink }]}>
+              {c.label}
+            </Text>
+            <Text style={[large ? type.title : type.body, timeText, { color: palette.ink }]}>
+              {c.time}
+            </Text>
+          </View>
+          <Text style={[type.callout, { color: palette.inkMuted }]}>{`Khateeb: ${c.khateeb}`}</Text>
         </View>
       ))}
     </View>
