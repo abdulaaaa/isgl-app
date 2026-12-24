@@ -166,6 +166,14 @@ describe('SettingsScreen', () => {
     expect(screen.getByText(/No account, no tracking/)).toBeTruthy();
   });
 
+  it('says when ISGL\u2019s times were updated and when the app last checked', async () => {
+    await setup();
+    expect(await screen.findByText(/^Times updated Dec 22, 12:00 AM$/)).toHaveStyle({
+      textAlign: 'center',
+    });
+    expect(screen.getByText(/^Last checked \w{3} \d+, \d+:\d\d [AP]M$/)).toBeTruthy();
+  });
+
   it('centres every line of information in about', async () => {
     await setup();
     for (const text of [

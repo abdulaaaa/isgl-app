@@ -5,7 +5,6 @@ const PlusJakartaSans_300Light = require('@expo-google-fonts/plus-jakarta-sans/3
 const PlusJakartaSans_400Regular = require('@expo-google-fonts/plus-jakarta-sans/400Regular/PlusJakartaSans_400Regular.ttf');
 const PlusJakartaSans_500Medium = require('@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf');
 const PlusJakartaSans_600SemiBold = require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf');
-const PlusJakartaSans_700Bold = require('@expo-google-fonts/plus-jakarta-sans/700Bold/PlusJakartaSans_700Bold.ttf');
 
 /** Pass to expo-font's useFonts. */
 export const fontMap = {
@@ -14,7 +13,6 @@ export const fontMap = {
   PlusJakartaSans_400Regular,
   PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
-  PlusJakartaSans_700Bold,
 };
 
 export const fontFamily = {
@@ -23,7 +21,6 @@ export const fontFamily = {
   regular: 'PlusJakartaSans_400Regular',
   medium: 'PlusJakartaSans_500Medium',
   semibold: 'PlusJakartaSans_600SemiBold',
-  bold: 'PlusJakartaSans_700Bold',
 } as const;
 
 /** Only for dense table cells; everywhere else Dynamic Type scales freely. */
@@ -35,8 +32,6 @@ export const type = {
   /** Secondary large numbers (dial centre, Jumu'ah time). */
   numeralSmall: { fontFamily: fontFamily.light, fontSize: 34, lineHeight: 40, letterSpacing: -0.5 },
   display: { fontFamily: fontFamily.semibold, fontSize: 40, lineHeight: 44, letterSpacing: -0.8 },
-  /** Screen titles on Month, Calendar and Settings. */
-  largeTitle: { fontFamily: fontFamily.bold, fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
   title: { fontFamily: fontFamily.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
   headline: { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 26 },
   body: { fontFamily: fontFamily.regular, fontSize: 17, lineHeight: 24 },

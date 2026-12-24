@@ -7,7 +7,6 @@
  * Time zone: as reported by the Masjidal API (`data.timezone`).
  */
 export const MASJID = {
-  id: 'isgl',
   name: 'Islamic Society of Greater Lafayette',
   shortName: 'ISGL',
   address: '1022 1st Street, West Lafayette, IN 47906',
@@ -29,5 +28,3 @@ export const MASJID = {
   },
   sourceCode: 'https://github.com/abdulaaaa/isgl-app',
 } as const;
-
-export type MasjidConfig = typeof MASJID;

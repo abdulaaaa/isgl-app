@@ -53,7 +53,6 @@
     "jest": "~30.5.2",
     "jest-expo": "~58.0.18",
     "prettier": "^3.10.3",
-    "react-test-renderer": "19.3.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -69,7 +68,7 @@
     "web:setup": "setup-skia-web public",
     "web:demo": "npm run web:setup && EXPO_PUBLIC_DEMO_SCHEDULE=1 expo start --web",
     "build:web": "npm run web:setup && expo export -p web --output-dir dist && node scripts/check-web-bundle.js dist",
-    "deploy:web": "npm run build:web && npx --prefix functions firebase deploy --only functions:msaEvents,hosting --project isgl-community-portal"
+    "deploy:web": "npm run build:web && npx --prefix functions firebase deploy --only functions:msaEvents,functions:refreshKhateebs,hosting --project isgl-community-portal"
   },
   "private": true
 }
