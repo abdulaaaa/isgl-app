@@ -69,7 +69,8 @@ export function parseMsaEvents(json: unknown): MsaEvent[] {
     const r = RowSchema.safeParse(item);
     if (!r.success) continue;
     const row = r.data;
-    if (row.visibility && row.visibility !== 'Public') continue;
+    // Only events BoilerLink explicitly marks public; anything unlabelled stays out.
+    if (row.visibility !== 'Public') continue;
     const start = new Date(row.startsOn);
     const end = new Date(row.endsOn);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
