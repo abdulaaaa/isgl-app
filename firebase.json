@@ -22,6 +22,13 @@
         }
       },
       {
+        "source": "/api/refresh.json",
+        "function": {
+          "functionId": "refreshKhateebs",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "**/!(*.*)",
         "destination": "/index.html"
       }

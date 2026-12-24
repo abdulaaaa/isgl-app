@@ -19,7 +19,7 @@ describe('msaEventsReply', () => {
     const { description: _drop, ...kept } = row();
     expect(r).toEqual({
       status: 200,
-      cacheControl: 'public, max-age=300, s-maxage=3600',
+      cacheControl: 'public, max-age=60, s-maxage=300',
       body: { value: [kept] },
     });
     const url = new URL((fetch.mock.calls[0] as unknown as [string])[0]);
