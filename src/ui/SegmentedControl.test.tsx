@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { SegmentedControl } from './SegmentedControl';
 import { reanimatedSpies } from './sky/testMocks';
@@ -69,6 +70,10 @@ describe('SegmentedControl', () => {
       200,
       expect.objectContaining({ duration: 180 }),
     );
+    expect(StyleSheet.flatten(screen.getByTestId('view-thumb').props.style)).toMatchObject({
+      width: 100,
+      transform: [{ translateX: 200 }],
+    });
   });
 
   it('slides away from the first segment too', async () => {

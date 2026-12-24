@@ -70,6 +70,7 @@ export function SegmentedControl<T extends string>({
     >
       {segment > 0 ? (
         <Animated.View
+          testID={testIDPrefix ? `${testIDPrefix}-thumb` : undefined}
           pointerEvents="none"
           style={[
             {

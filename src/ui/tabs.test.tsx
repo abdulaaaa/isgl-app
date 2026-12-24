@@ -21,12 +21,23 @@ describe('tabs', () => {
     ]);
   });
 
-  it('renders the tab icon in the colour the tab bar gives it', async () => {
-    const Icon = tabBarIcon('calendar');
-    const { getByTestId } = await render(<Icon focused color="#ff8800" size={28} />);
-    const el = getByTestId('symbol', { includeHiddenElements: true });
-    expect(el.props.name).toEqual(ICONS.calendar);
-    expect(el.props.tintColor).toBe('#ff8800');
-    expect(el.props.size).toBe(TAB_ICON_SIZE);
-  });
+  it.each(TABS.map((t) => [t.title, t.icon] as const))(
+    'renders the %s icon in the active and inactive tint',
+    async (_title, icon) => {
+      const TabIcon = tabBarIcon(icon);
+      for (const [focused, color] of [
+        [true, '#ff8800'],
+        [false, '#778899'],
+      ] as const) {
+        const { getByTestId, unmount } = await render(
+          <TabIcon focused={focused} color={color} size={28} />,
+        );
+        const el = getByTestId('symbol', { includeHiddenElements: true });
+        expect(el.props.name).toEqual(ICONS[icon]);
+        expect(el.props.tintColor).toBe(color);
+        expect(el.props.size).toBe(TAB_ICON_SIZE);
+        await unmount();
+      }
+    },
+  );
 });
