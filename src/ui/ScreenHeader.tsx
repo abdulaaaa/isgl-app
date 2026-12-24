@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from './theme';
@@ -11,8 +11,13 @@ export function ScreenHeader({
   subtitle,
   accessory,
   inset = true,
+  onTitlePress,
+  titleAction,
 }: {
   title: string;
+  /** Makes the title a button (e.g. to open a picker); a small chevron shows it is tappable. */
+  onTitlePress?: () => void;
+  titleAction?: { label: string; expanded?: boolean };
   overline?: string;
   subtitle?: string;
   accessory?: ReactNode;
@@ -35,9 +40,31 @@ export function ScreenHeader({
         {overline ? (
           <Text style={[type.overline, { color: palette.inkMuted }]}>{overline}</Text>
         ) : null}
-        <Text accessibilityRole="header" style={[type.largeTitle, { color: palette.ink }]}>
-          {title}
-        </Text>
+        {onTitlePress ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={titleAction?.label ?? title}
+            accessibilityState={
+              titleAction?.expanded === undefined ? undefined : { expanded: titleAction.expanded }
+            }
+            onPress={onTitlePress}
+            style={{ minHeight: tokens.minTouchTarget, justifyContent: 'center' }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: tokens.spacing[2] }}>
+              <Text style={[type.largeTitle, { color: palette.ink }]}>{title}</Text>
+              <Text
+                importantForAccessibility="no"
+                style={[type.headline, { color: palette.inkMuted }]}
+              >
+                {titleAction?.expanded ? '\u25B4' : '\u25BE'}
+              </Text>
+            </View>
+          </Pressable>
+        ) : (
+          <Text accessibilityRole="header" style={[type.largeTitle, { color: palette.ink }]}>
+            {title}
+          </Text>
+        )}
         {subtitle ? (
           <Text style={[type.callout, { color: palette.accent }]}>{subtitle}</Text>
         ) : null}

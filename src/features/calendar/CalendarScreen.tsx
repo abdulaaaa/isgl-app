@@ -299,6 +299,8 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         <ScreenHeader
           title={title}
           subtitle={subtitle || undefined}
+          onTitlePress={openPicker}
+          titleAction={{ label: 'Choose month and year', expanded: pickerOpen }}
           accessory={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {!isCurrent ? (
@@ -325,22 +327,11 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           }
         />
         <View style={{ paddingHorizontal: 20, gap: 4 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Choose month and year"
-            accessibilityState={{ expanded: pickerOpen }}
-            onPress={openPicker}
-            style={{ minHeight: 44, justifyContent: 'center' }}
-          >
-            <Text style={[type.callout, { color: palette.inkMuted }]}>
-              {pickerOpen ? 'Hide month picker \u25B4' : 'Pick month and year \u25BE'}
+          {mode === 'hijri' ? (
+            <Text style={[type.caption, { color: palette.inkMuted }]}>
+              Month start calculated (Umm al-Qura); ISGL may announce it differently
             </Text>
-            {mode === 'hijri' ? (
-              <Text style={[type.caption, { color: palette.inkMuted }]}>
-                Month start calculated (Umm al-Qura); ISGL may announce it differently
-              </Text>
-            ) : null}
-          </Pressable>
+          ) : null}
           <SegmentedControl options={MODES} value={mode} onChange={changeMode} />
         </View>
 
