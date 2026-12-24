@@ -140,337 +140,360 @@ export function SettingsScreen() {
 
   const n = s.notifications;
   const jl = n.jumuah.leadMinutes;
+  const supported = remindersSupported();
 
+  const reminders = (
+    <Section title="Prayer reminders" name="reminders">
+      {!supported ? (
+        <Text
+          style={[
+            type.callout,
+            { color: palette.inkMuted, paddingHorizontal: 16, paddingVertical: 10 },
+          ]}
+        >
+          Prayer reminders are available in the ISGL app for iPhone and Android.
+        </Text>
+      ) : (
+        <>
+          <SwitchRow
+            label="Prayer reminders"
+            value={n.enabled}
+            onValueChange={(v) => void onToggleReminders(v)}
+            testID="switch-reminders"
+          />
+          {denied ? (
+            <View style={{ padding: 16, gap: 8 }}>
+              <Text style={[type.callout, { color: palette.danger }]}>
+                Notifications are turned off for ISGL in your device settings. Allow them there to
+                get prayer reminders.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Open Settings"
+                onPress={() => void Linking.openSettings()}
+                style={{ minHeight: 44, justifyContent: 'center' }}
+              >
+                <Text style={[type.callout, { color: palette.accent }]}>Open Settings</Text>
+              </Pressable>
+            </View>
+          ) : null}
+          {n.enabled ? (
+            <>
+              {PRAYERS.map((p) => (
+                <PrayerRows key={p} prayer={p} />
+              ))}
+
+              <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+                <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
+                  {'Jumu\u2019ah'}
+                </Text>
+              </View>
+              <SwitchRow
+                indent={32}
+                label={'Jumu\u2019ah reminder'}
+                value={n.jumuah.enabled}
+                onValueChange={(v) => s.updateJumuah({ enabled: v })}
+                testID="switch-jumuah"
+              />
+              {n.jumuah.enabled ? (
+                <>
+                  <StepperRow
+                    indent={48}
+                    label={'Jumu\u2019ah reminder lead time'}
+                    testID="lead-jumuah"
+                    valueText={leadText(jl)}
+                    canDecrement={JUMUAH_LEADS.indexOf(jl) > 0}
+                    canIncrement={JUMUAH_LEADS.indexOf(jl) < JUMUAH_LEADS.length - 1}
+                    onDecrement={() => s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, -1) })}
+                    onIncrement={() => s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, 1) })}
+                  />
+                  <SwitchRow
+                    indent={48}
+                    label="Each congregation"
+                    detail={'Remind for every Jumu\u2019ah, not just the first'}
+                    value={n.jumuah.perCongregation}
+                    onValueChange={(v) => s.updateJumuah({ perCongregation: v })}
+                    testID="switch-jumuah-each"
+                  />
+                </>
+              ) : null}
+
+              <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+                <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
+                  Time changes
+                </Text>
+              </View>
+              <SwitchRow
+                indent={32}
+                label="When times change"
+                detail={
+                  'The evening before an Iqamah or Jumu\u2019ah time moves, and whenever ' +
+                  'ISGL updates an upcoming time'
+                }
+                value={n.timeChanges}
+                onValueChange={s.setTimeChanges}
+                testID="switch-time-changes"
+              />
+
+              <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+                <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
+                  Extras
+                </Text>
+              </View>
+              <SwitchRow
+                indent={32}
+                label="Sunrise"
+                value={n.extras.sunrise}
+                onValueChange={(v) => s.updateExtras({ sunrise: v })}
+                testID="switch-sunrise"
+              />
+              <SwitchRow
+                indent={32}
+                label="Duha"
+                detail="Calculated"
+                value={n.extras.duha}
+                onValueChange={(v) => s.updateExtras({ duha: v })}
+                testID="switch-duha"
+              />
+              <SwitchRow
+                indent={32}
+                label="Last third of the night"
+                detail="Calculated"
+                value={n.extras.lastThird}
+                onValueChange={(v) => s.updateExtras({ lastThird: v })}
+                testID="switch-lastThird"
+              />
+
+              <View style={{ paddingTop: 12 }}>
+                <Text style={[type.callout, { color: palette.ink, paddingHorizontal: 16 }]}>
+                  Sound
+                </Text>
+                <Segmented<SettingsData['notifications']['sound']>
+                  label="Sound"
+                  testIDPrefix="sound"
+                  value={n.sound}
+                  onChange={s.setSound}
+                  options={[
+                    { key: 'default', label: 'Default' },
+                    { key: 'silent', label: 'Silent' },
+                  ]}
+                />
+              </View>
+            </>
+          ) : null}
+        </>
+      )}
+    </Section>
+  );
+
+  const prayerTimes = (
+    <Section title="Prayer times" name="times">
+      <StepperRow
+        label="Hijri date adjustment"
+        detail={`Today: ${hijriToday}`}
+        testID="stepper-hijri"
+        valueText={s.hijriOffsetDays > 0 ? `+${s.hijriOffsetDays} d` : `${s.hijriOffsetDays} d`}
+        canDecrement={s.hijriOffsetDays > -2}
+        canIncrement={s.hijriOffsetDays < 2}
+        onDecrement={() => s.setHijriOffset(s.hijriOffsetDays - 1)}
+        onIncrement={() => s.setHijriOffset(s.hijriOffsetDays + 1)}
+      />
+      <Text style={[type.callout, { color: palette.ink, padding: 16, paddingBottom: 0 }]}>
+        Islamic midnight
+      </Text>
+      <Segmented<SettingsData['nightConvention']>
+        label="Islamic midnight convention"
+        testIDPrefix="night"
+        value={s.nightConvention}
+        onChange={s.setNightConvention}
+        options={[
+          { key: 'maghrib-fajr', label: 'Maghrib \u2192 Fajr' },
+          { key: 'sunset-sunrise', label: 'Sunset \u2192 Sunrise' },
+        ]}
+      />
+      <Text
+        style={[
+          type.caption,
+          {
+            color: palette.inkMuted,
+            paddingHorizontal: 16,
+            paddingBottom: 12,
+            borderBottomWidth: tokens.hairline,
+            borderBottomColor: palette.glassBorder,
+          },
+        ]}
+      >
+        {s.nightConvention === 'maghrib-fajr'
+          ? 'The night runs from Maghrib to Fajr. The last third of the night is counted from that.'
+          : 'The night runs from sunset to sunrise. The last third of the night is counted from that.'}
+      </Text>
+      <StepperRow
+        label="Duha"
+        detail="after sunrise"
+        testID="stepper-duha"
+        valueText={`${s.duhaOffsetMinutes} min`}
+        canDecrement={s.duhaOffsetMinutes > 10}
+        canIncrement={s.duhaOffsetMinutes < 30}
+        onDecrement={() => s.setDuhaOffset(s.duhaOffsetMinutes - 5)}
+        onIncrement={() => s.setDuhaOffset(s.duhaOffsetMinutes + 5)}
+      />
+    </Section>
+  );
+
+  const appearance = (
+    <Section title="Appearance" name="appearance">
+      <Segmented<SettingsData['appearance']>
+        label="Appearance"
+        testIDPrefix="appearance"
+        value={s.appearance}
+        onChange={s.setAppearance}
+        options={[
+          { key: 'auto', label: 'Auto' },
+          { key: 'light', label: 'Light' },
+          { key: 'dark', label: 'Dark' },
+        ]}
+      />
+      <Text
+        style={[
+          type.caption,
+          { color: palette.inkMuted, paddingHorizontal: 16, paddingBottom: 12 },
+        ]}
+      >
+        Auto follows the sky at the masjid.
+      </Text>
+    </Section>
+  );
+
+  const contact = (
+    <Section title="Contact & community" name="contact">
+      <LinkRow
+        icon="globe"
+        label="Website"
+        detail="masjidisgl.org"
+        url={MASJID.contact.website}
+        accessibilityLabel="ISGL official website"
+      />
+      <LinkRow
+        icon="mail"
+        label="Email"
+        detail={MASJID.contact.email}
+        url={`mailto:${MASJID.contact.email}`}
+        accessibilityLabel="Email ISGL"
+      />
+      <LinkRow
+        icon="phone"
+        label="Phone"
+        detail={MASJID.contact.phoneDisplay}
+        url={`tel:${MASJID.contact.phoneE164}`}
+        accessibilityLabel="Call ISGL"
+      />
+      <LinkRow
+        icon="chat"
+        label="WhatsApp"
+        detail="Community group"
+        url={MASJID.contact.whatsappGroup}
+        accessibilityLabel="ISGL WhatsApp group"
+      />
+      <LinkRow
+        icon="group"
+        label="Facebook"
+        detail="Community group"
+        url={MASJID.contact.facebookGroup}
+        accessibilityLabel="ISGL Facebook group"
+      />
+      <LinkRow
+        icon="camera"
+        label="Instagram"
+        detail="@isgllafayette"
+        url={MASJID.contact.instagram}
+        accessibilityLabel="ISGL on Instagram"
+      />
+      <LinkRow
+        icon="video"
+        label="YouTube"
+        detail="@ISGL"
+        url={MASJID.contact.youtube}
+        accessibilityLabel="ISGL on YouTube"
+      />
+    </Section>
+  );
+
+  const about = (
+    <Section title="About" name="about">
+      <View
+        style={{
+          alignItems: 'center',
+          paddingTop: tokens.spacing[5],
+          paddingBottom: tokens.spacing[2],
+        }}
+      >
+        <LogoLink variant="full" height={88} testID="about-logo" />
+      </View>
+      <Row>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={[type.body, centered, { color: palette.ink }]}>{MASJID.name}</Text>
+          <Text style={[type.callout, centered, { color: palette.inkMuted }]}>
+            {MASJID.address}
+          </Text>
+        </View>
+      </Row>
+      <Row>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={[type.callout, centered, { color: palette.ink }]}>
+            Times from ISGL via Masjidal
+          </Text>
+          {lastSync ? (
+            <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
+              {`Times updated ${stamp(new Date(lastSync))}`}
+            </Text>
+          ) : null}
+          {checkedAt ? (
+            <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
+              {`Last checked ${stamp(new Date(checkedAt))}`}
+            </Text>
+          ) : null}
+        </View>
+      </Row>
+      <Row>
+        <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
+          Calculated values (Duha, last third of the night, calculated Hijri dates) are labelled.
+        </Text>
+      </Row>
+      <Row>
+        <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
+          No tracking. You only need an account for key fobs and visits. Settings stay on this
+          device.
+        </Text>
+      </Row>
+      <LinkRow
+        icon="code"
+        label="Source code"
+        detail="Open source (MIT). Students welcome to contribute."
+        url={MASJID.sourceCode}
+        accessibilityLabel="Source code on GitHub"
+      />
+      {version ? (
+        <Row>
+          <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
+            {`Version ${version}`}
+          </Text>
+        </Row>
+      ) : null}
+    </Section>
+  );
+
+  // Most important first. Reminders do nothing on the web, so there their note waits its turn.
   return (
     <ScreenBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: clearance + 16 }}>
         <ScreenHeader title="Settings" overline="Preferences" />
-
-        <Section title="Appearance" name="appearance">
-          <Segmented<SettingsData['appearance']>
-            label="Appearance"
-            testIDPrefix="appearance"
-            value={s.appearance}
-            onChange={s.setAppearance}
-            options={[
-              { key: 'auto', label: 'Auto' },
-              { key: 'light', label: 'Light' },
-              { key: 'dark', label: 'Dark' },
-            ]}
-          />
-          <Text style={[type.caption, { color: palette.inkMuted, paddingHorizontal: 16 }]}>
-            Auto follows the sky at the masjid.
-          </Text>
-        </Section>
-
-        <Section title="Prayer reminders" name="reminders">
-          {!remindersSupported() ? (
-            <Text
-              style={[
-                type.callout,
-                { color: palette.inkMuted, paddingHorizontal: 16, paddingVertical: 10 },
-              ]}
-            >
-              Prayer reminders are available in the ISGL app for iPhone and Android.
-            </Text>
-          ) : (
-            <>
-              <SwitchRow
-                label="Prayer reminders"
-                value={n.enabled}
-                onValueChange={(v) => void onToggleReminders(v)}
-                testID="switch-reminders"
-              />
-              {denied ? (
-                <View style={{ padding: 16, gap: 8 }}>
-                  <Text style={[type.callout, { color: palette.danger }]}>
-                    Notifications are turned off for ISGL in your device settings. Allow them there
-                    to get prayer reminders.
-                  </Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Open Settings"
-                    onPress={() => void Linking.openSettings()}
-                    style={{ minHeight: 44, justifyContent: 'center' }}
-                  >
-                    <Text style={[type.callout, { color: palette.accent }]}>Open Settings</Text>
-                  </Pressable>
-                </View>
-              ) : null}
-              {n.enabled ? (
-                <>
-                  {PRAYERS.map((p) => (
-                    <PrayerRows key={p} prayer={p} />
-                  ))}
-
-                  <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
-                    <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
-                      {'Jumu\u2019ah'}
-                    </Text>
-                  </View>
-                  <SwitchRow
-                    indent={32}
-                    label={'Jumu\u2019ah reminder'}
-                    value={n.jumuah.enabled}
-                    onValueChange={(v) => s.updateJumuah({ enabled: v })}
-                    testID="switch-jumuah"
-                  />
-                  {n.jumuah.enabled ? (
-                    <>
-                      <StepperRow
-                        indent={48}
-                        label={'Jumu\u2019ah reminder lead time'}
-                        testID="lead-jumuah"
-                        valueText={leadText(jl)}
-                        canDecrement={JUMUAH_LEADS.indexOf(jl) > 0}
-                        canIncrement={JUMUAH_LEADS.indexOf(jl) < JUMUAH_LEADS.length - 1}
-                        onDecrement={() =>
-                          s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, -1) })
-                        }
-                        onIncrement={() =>
-                          s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, 1) })
-                        }
-                      />
-                      <SwitchRow
-                        indent={48}
-                        label="Each congregation"
-                        detail={'Remind for every Jumu\u2019ah, not just the first'}
-                        value={n.jumuah.perCongregation}
-                        onValueChange={(v) => s.updateJumuah({ perCongregation: v })}
-                        testID="switch-jumuah-each"
-                      />
-                    </>
-                  ) : null}
-
-                  <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
-                    <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
-                      Time changes
-                    </Text>
-                  </View>
-                  <SwitchRow
-                    indent={32}
-                    label="When times change"
-                    detail={
-                      'The evening before an Iqamah or Jumu\u2019ah time moves, and whenever ' +
-                      'ISGL updates an upcoming time'
-                    }
-                    value={n.timeChanges}
-                    onValueChange={s.setTimeChanges}
-                    testID="switch-time-changes"
-                  />
-
-                  <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
-                    <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
-                      Extras
-                    </Text>
-                  </View>
-                  <SwitchRow
-                    indent={32}
-                    label="Sunrise"
-                    value={n.extras.sunrise}
-                    onValueChange={(v) => s.updateExtras({ sunrise: v })}
-                    testID="switch-sunrise"
-                  />
-                  <SwitchRow
-                    indent={32}
-                    label="Duha"
-                    detail="Calculated"
-                    value={n.extras.duha}
-                    onValueChange={(v) => s.updateExtras({ duha: v })}
-                    testID="switch-duha"
-                  />
-                  <SwitchRow
-                    indent={32}
-                    label="Last third of the night"
-                    detail="Calculated"
-                    value={n.extras.lastThird}
-                    onValueChange={(v) => s.updateExtras({ lastThird: v })}
-                    testID="switch-lastThird"
-                  />
-
-                  <View style={{ paddingTop: 12 }}>
-                    <Text style={[type.callout, { color: palette.ink, paddingHorizontal: 16 }]}>
-                      Sound
-                    </Text>
-                    <Segmented<SettingsData['notifications']['sound']>
-                      label="Sound"
-                      testIDPrefix="sound"
-                      value={n.sound}
-                      onChange={s.setSound}
-                      options={[
-                        { key: 'default', label: 'Default' },
-                        { key: 'silent', label: 'Silent' },
-                      ]}
-                    />
-                  </View>
-                </>
-              ) : null}
-            </>
-          )}
-        </Section>
-
+        {supported ? reminders : null}
+        {prayerTimes}
         <CalendarFeedSection />
-
-        <Section title="Times" name="times">
-          <StepperRow
-            label="Duha"
-            detail="after sunrise"
-            testID="stepper-duha"
-            valueText={`${s.duhaOffsetMinutes} min`}
-            canDecrement={s.duhaOffsetMinutes > 10}
-            canIncrement={s.duhaOffsetMinutes < 30}
-            onDecrement={() => s.setDuhaOffset(s.duhaOffsetMinutes - 5)}
-            onIncrement={() => s.setDuhaOffset(s.duhaOffsetMinutes + 5)}
-          />
-          <Text style={[type.callout, { color: palette.ink, padding: 16, paddingBottom: 0 }]}>
-            Islamic midnight
-          </Text>
-          <Segmented<SettingsData['nightConvention']>
-            label="Islamic midnight convention"
-            testIDPrefix="night"
-            value={s.nightConvention}
-            onChange={s.setNightConvention}
-            options={[
-              { key: 'maghrib-fajr', label: 'Maghrib \u2192 Fajr' },
-              { key: 'sunset-sunrise', label: 'Sunset \u2192 Sunrise' },
-            ]}
-          />
-          <Text
-            style={[
-              type.caption,
-              { color: palette.inkMuted, paddingHorizontal: 16, paddingBottom: 12 },
-            ]}
-          >
-            {s.nightConvention === 'maghrib-fajr'
-              ? 'The night runs from Maghrib to Fajr. The last third of the night is counted from that.'
-              : 'The night runs from sunset to sunrise. The last third of the night is counted from that.'}
-          </Text>
-          <StepperRow
-            label="Hijri date adjustment"
-            detail={`Today: ${hijriToday}`}
-            testID="stepper-hijri"
-            valueText={s.hijriOffsetDays > 0 ? `+${s.hijriOffsetDays} d` : `${s.hijriOffsetDays} d`}
-            canDecrement={s.hijriOffsetDays > -2}
-            canIncrement={s.hijriOffsetDays < 2}
-            onDecrement={() => s.setHijriOffset(s.hijriOffsetDays - 1)}
-            onIncrement={() => s.setHijriOffset(s.hijriOffsetDays + 1)}
-          />
-        </Section>
-
-        <Section title="Contact & community" name="contact">
-          <LinkRow
-            icon="globe"
-            label="Website"
-            detail="masjidisgl.org"
-            url={MASJID.contact.website}
-            accessibilityLabel="ISGL official website"
-          />
-          <LinkRow
-            icon="mail"
-            label="Email"
-            detail={MASJID.contact.email}
-            url={`mailto:${MASJID.contact.email}`}
-            accessibilityLabel="Email ISGL"
-          />
-          <LinkRow
-            icon="phone"
-            label="Phone"
-            detail={MASJID.contact.phoneDisplay}
-            url={`tel:${MASJID.contact.phoneE164}`}
-            accessibilityLabel="Call ISGL"
-          />
-          <LinkRow
-            icon="chat"
-            label="WhatsApp"
-            detail="Community group"
-            url={MASJID.contact.whatsappGroup}
-            accessibilityLabel="ISGL WhatsApp group"
-          />
-          <LinkRow
-            icon="group"
-            label="Facebook"
-            detail="Community group"
-            url={MASJID.contact.facebookGroup}
-            accessibilityLabel="ISGL Facebook group"
-          />
-          <LinkRow
-            icon="camera"
-            label="Instagram"
-            detail="@isgllafayette"
-            url={MASJID.contact.instagram}
-            accessibilityLabel="ISGL on Instagram"
-          />
-          <LinkRow
-            icon="video"
-            label="YouTube"
-            detail="@ISGL"
-            url={MASJID.contact.youtube}
-            accessibilityLabel="ISGL on YouTube"
-          />
-        </Section>
-
-        <Section title="About" name="about">
-          <View
-            style={{
-              alignItems: 'center',
-              paddingTop: tokens.spacing[5],
-              paddingBottom: tokens.spacing[2],
-            }}
-          >
-            <LogoLink variant="full" height={88} testID="about-logo" />
-          </View>
-          <Row>
-            <View style={{ flex: 1, alignItems: 'center' }}>
-              <Text style={[type.body, centered, { color: palette.ink }]}>{MASJID.name}</Text>
-              <Text style={[type.callout, centered, { color: palette.inkMuted }]}>
-                {MASJID.address}
-              </Text>
-            </View>
-          </Row>
-          <Row>
-            <View style={{ flex: 1, alignItems: 'center' }}>
-              <Text style={[type.callout, centered, { color: palette.ink }]}>
-                Times from ISGL via Masjidal
-              </Text>
-              {lastSync ? (
-                <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
-                  {`Times updated ${stamp(new Date(lastSync))}`}
-                </Text>
-              ) : null}
-              {checkedAt ? (
-                <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
-                  {`Last checked ${stamp(new Date(checkedAt))}`}
-                </Text>
-              ) : null}
-            </View>
-          </Row>
-          <Row>
-            <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
-              Calculated values (Duha, last third of the night, calculated Hijri dates) are
-              labelled.
-            </Text>
-          </Row>
-          <Row>
-            <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
-              No tracking. You only need an account for key fobs and visits. Settings stay on this
-              device.
-            </Text>
-          </Row>
-          <LinkRow
-            icon="code"
-            label="Source code"
-            detail="Open source (MIT). Students welcome to contribute."
-            url={MASJID.sourceCode}
-            accessibilityLabel="Source code on GitHub"
-          />
-          {version ? (
-            <Row>
-              <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
-                {`Version ${version}`}
-              </Text>
-            </Row>
-          ) : null}
-        </Section>
+        {supported ? null : reminders}
+        {appearance}
+        {contact}
+        {about}
       </ScrollView>
     </ScreenBackground>
   );
