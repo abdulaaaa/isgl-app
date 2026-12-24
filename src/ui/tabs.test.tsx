@@ -1,7 +1,15 @@
 import { render } from '@testing-library/react-native';
 
 import { ICONS } from './Icon';
-import { TAB_ICON_SIZE, TABS, tabBarIcon } from './tabs';
+import {
+  TAB_BAR_HEIGHT,
+  TAB_ICON_SIZE,
+  TABS,
+  tabBarClearance,
+  tabBarIcon,
+  tabBarScreenOptions,
+} from './tabs';
+import { light, tokens } from './theme';
 
 jest.mock('expo-symbols', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -40,4 +48,24 @@ describe('tabs', () => {
       }
     },
   );
+
+  it('floats as a glass pill above the bottom inset', () => {
+    const o = tabBarScreenOptions(light, tokens, 34);
+    expect(o.tabBarStyle).toMatchObject({
+      position: 'absolute',
+      bottom: 34,
+      height: TAB_BAR_HEIGHT,
+      borderRadius: tokens.radii.pill,
+      borderTopWidth: 0,
+      backgroundColor: light.glass,
+      borderColor: light.glassBorder,
+    });
+    expect(o.tabBarActiveTintColor).toBe(light.accent);
+    expect(o.tabBarInactiveTintColor).toBe(light.inkMuted);
+  });
+
+  it('keeps clearance above the bar even without a bottom inset', () => {
+    expect(tabBarClearance(0)).toBeGreaterThan(TAB_BAR_HEIGHT);
+    expect(tabBarClearance(34)).toBeGreaterThan(tabBarClearance(0));
+  });
 });
