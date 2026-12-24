@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { HomeReply } from '../../../shared/fobReplies';
 import type { RequestReason } from '../../../shared/fobs';
 import { Button, Notice } from '../../ui/form';
+import { useTheme } from '../../ui/theme';
 import { Field, type Focusable } from './fields';
 import { FormPage, useSubmit } from './FormPage';
 
@@ -17,6 +18,7 @@ const MESSAGES = {
 };
 
 function Form({ profile, reason }: { profile: HomeReply['profile']; reason: RequestReason }) {
+  const { palette, type } = useTheme();
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone);
   const [note, setNote] = useState('');
@@ -33,6 +35,11 @@ function Form({ profile, reason }: { profile: HomeReply['profile']; reason: Requ
   return (
     <>
       <View style={{ paddingHorizontal: 16, gap: 16 }}>
+        {reason === 'lost' ? (
+          <Text style={[type.body, { color: palette.ink }]}>
+            If you have an active fob, sending this reports it as lost.
+          </Text>
+        ) : null}
         <Field
           inputRef={nameRef}
           label="Name"
@@ -41,7 +48,7 @@ function Form({ profile, reason }: { profile: HomeReply['profile']; reason: Requ
           error={errors.name}
           autoComplete="name"
           maxLength={100}
-          onSubmitEditing={send}
+          onEnter={send}
         />
         <Field
           inputRef={phoneRef}
@@ -52,7 +59,7 @@ function Form({ profile, reason }: { profile: HomeReply['profile']; reason: Requ
           autoComplete="tel"
           keyboardType="phone-pad"
           maxLength={20}
-          onSubmitEditing={send}
+          onEnter={send}
         />
         <Field
           inputRef={noteRef}
