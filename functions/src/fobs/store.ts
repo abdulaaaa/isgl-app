@@ -1,5 +1,13 @@
+import { createHash } from 'node:crypto';
+
 import type { Firestore, Query, Transaction } from 'firebase-admin/firestore';
-import type { Fob, FobErrorCode, FobEvent, FobRequest } from '../../../shared/fobs';
+import {
+  normaliseEmail,
+  type Fob,
+  type FobErrorCode,
+  type FobEvent,
+  type FobRequest,
+} from '../../../shared/fobs';
 
 /** A refusal the app can explain. Anything else is a bug or an outage. */
 export class FobError extends Error {
@@ -9,7 +17,14 @@ export class FobError extends Error {
   }
 }
 
-/** Someone who may not get a visitor PIN. The document id is their uid. */
+/**
+ * Names a person by their email without storing it, so that a block or a visit allowance still
+ * applies after they delete their account and sign in again with a new uid.
+ */
+export const personKey = (email: string) =>
+  createHash('sha256').update(normaliseEmail(email)).digest('hex');
+
+/** Someone who may not get a visitor PIN. The document id is their personKey. */
 export interface FobBlock {
   by: string;
   at: number;
@@ -24,14 +39,14 @@ export interface FobTx {
   requestsByEmail(email: string): Promise<FobRequest[]>;
   /** The fob with this normalised number. */
   fob(key: string): Promise<Fob | null>;
-  block(uid: string): Promise<FobBlock | null>;
+  block(person: string): Promise<FobBlock | null>;
   state<T>(name: string): Promise<T | null>;
 
   putRequest(r: FobRequest): void;
   putFob(key: string, f: Fob): void;
   deleteFob(key: string): void;
-  putBlock(uid: string, b: FobBlock): void;
-  deleteBlock(uid: string): void;
+  putBlock(person: string, b: FobBlock): void;
+  deleteBlock(person: string): void;
   putState(name: string, value: object): void;
   addEvent(e: NewEvent): void;
 }
