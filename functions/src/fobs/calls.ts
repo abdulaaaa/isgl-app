@@ -1,0 +1,104 @@
+// The two callable functions, without Firebase itself so they can be tested: who is calling, is the
+// request well formed, and which errors the app may see.
+import type { z } from 'zod';
+
+import { adminActionSchema, memberActionSchema, type FobErrorCode } from '../../../shared/fobs';
+import { handleAdmin, type AdminDeps, type AdminReply } from './admin';
+import { handleMember, type MemberDeps, type MemberReply } from './member';
+import { FobError } from './store';
+
+/** The verified token behind a call, as Firebase hands it over. */
+export interface CallerToken {
+  uid: string;
+  token: { email?: string; email_verified?: boolean; name?: string };
+}
+
+export type CallErrorCode =
+  'unauthenticated' | 'invalid-argument' | 'failed-precondition' | 'internal';
+
+export class CallError extends Error {
+  constructor(
+    readonly code: CallErrorCode,
+    readonly reason?: FobErrorCode,
+  ) {
+    super(reason ?? code);
+  }
+}
+
+export interface CallDeps {
+  member: MemberDeps;
+  admin: AdminDeps;
+  /** Brings in what changed in the portal. Its failure must not stop anyone using the app. */
+  importPortal: () => Promise<unknown>;
+  /** Gets a short label only: errors can quote personal details. */
+  warn: (label: string) => void;
+}
+
+/** A name for the log that cannot contain anyone's data. */
+const label = (e: unknown) => {
+  const { name, code } = (e ?? {}) as { name?: unknown; code?: unknown };
+  return [name, code].filter((x) => typeof x === 'string' || typeof x === 'number').join(' ');
+};
+
+function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
+  const parsed = schema.safeParse(data);
+  if (!parsed.success) throw new CallError('invalid-argument');
+  return parsed.data;
+}
+
+async function answer<T>(deps: CallDeps, what: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (e) {
+    if (e instanceof CallError) throw e;
+    if (e instanceof FobError) throw new CallError('failed-precondition', e.code);
+    deps.warn(`${what} failed: ${label(e)}`);
+    throw new CallError('internal');
+  }
+}
+
+async function freshen(deps: CallDeps) {
+  try {
+    await deps.importPortal();
+  } catch (e) {
+    deps.warn(`portal import failed: ${label(e)}`);
+  }
+}
+
+export function memberCall(
+  deps: CallDeps,
+  auth: CallerToken | undefined,
+  data: unknown,
+): Promise<MemberReply> {
+  return answer(deps, 'fobMember', async () => {
+    if (!auth) throw new CallError('unauthenticated');
+    const action = parse(memberActionSchema, data);
+    const { email, email_verified, name } = auth.token;
+    if (action.action === 'home' && email_verified === true) await freshen(deps);
+    return handleMember(
+      deps.member,
+      {
+        uid: auth.uid,
+        email: email ?? '',
+        emailVerified: email_verified === true,
+        name: name ?? '',
+      },
+      action,
+    );
+  });
+}
+
+export function adminCall(
+  deps: CallDeps,
+  auth: CallerToken | undefined,
+  data: unknown,
+): Promise<AdminReply> {
+  return answer(deps, 'fobAdmin', async () => {
+    if (!auth) throw new CallError('unauthenticated');
+    const action = parse(adminActionSchema, data);
+    // handleAdmin checks this again; here it stops anyone else from setting off an import.
+    if (!(await deps.admin.manager(auth.uid))) throw new FobError('not-manager');
+    if (action.action === 'overview' || action.action === 'list') await freshen(deps);
+    return handleAdmin(deps.admin, auth.uid, action);
+  });
+}

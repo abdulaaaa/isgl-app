@@ -88,6 +88,6 @@ describe('getDb', () => {
     firebase.getDb();
     firebase.getDb();
     expect(mockConnect).toHaveBeenCalledTimes(1);
-    expect(mockConnect).toHaveBeenCalledWith(expect.anything(), '127.0.0.1', 8080);
+    expect(mockConnect).toHaveBeenCalledWith(expect.anything(), '127.0.0.1', 8085);
   });
 });

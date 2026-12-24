@@ -73,3 +73,5 @@ jobs:
         working-directory: .
       - run: npm ci
       - run: npm run test:rules
+      - name: Key fob functions end to end (emulators)
+        run: npm run test:fobs

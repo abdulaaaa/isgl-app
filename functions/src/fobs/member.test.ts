@@ -102,6 +102,7 @@ function setup(over: Partial<MemberDeps> = {}) {
     now: () => clock.now,
     readPinDirectory: jest.fn(async () => schedule()),
     isManager: jest.fn(async () => false),
+    hasPortalLogin: jest.fn(async () => false),
     deleteAuthUser: jest.fn(async () => {}),
     ...over,
   };
@@ -793,7 +794,7 @@ describe('deleteAccount', () => {
   });
 
   it('refuses a manager and changes nothing', async () => {
-    const t = withHistory({ isManager: async () => true });
+    const t = withHistory({ hasPortalLogin: async () => true });
     await expect(t.call(erase)).rejects.toMatchObject({ code: 'manager-account' });
     expect(t.mem.writes()).toBe(0);
     expect(t.deps.deleteAuthUser).not.toHaveBeenCalled();
