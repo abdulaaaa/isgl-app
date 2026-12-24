@@ -28,7 +28,7 @@ export function MonthRowView({
   onToggleJumuah: () => void;
   onOpen: () => void;
 }) {
-  const { palette, type } = useTheme();
+  const { palette, type, tokens } = useTheme();
   const muted = row.isPast ? palette.inkFaint : palette.inkMuted;
   const ink = row.isPast ? palette.inkMuted : palette.ink;
 
@@ -89,9 +89,9 @@ export function MonthRowView({
     <View
       testID={`row-${row.date}`}
       style={{
-        backgroundColor: row.isToday ? palette.surfaceMuted : 'transparent',
-        borderBottomWidth: 1,
-        borderBottomColor: palette.hairline,
+        backgroundColor: row.isToday ? `${palette.accent}22` : 'transparent',
+        borderBottomWidth: tokens.hairline,
+        borderBottomColor: palette.glassBorder,
       }}
     >
       {row.isToday ? (
@@ -100,10 +100,11 @@ export function MonthRowView({
           accessibilityLabel="Today"
           style={{
             position: 'absolute',
-            left: 0,
-            top: 0,
-            bottom: 0,
+            left: 6,
+            top: 10,
+            bottom: 10,
             width: 3,
+            borderRadius: 2,
             backgroundColor: palette.accent,
           }}
         />

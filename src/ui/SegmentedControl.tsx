@@ -29,7 +29,7 @@ export function SegmentedControl<T extends string>({
   testIDPrefix?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { palette, type } = useTheme();
+  const { palette, type, tokens } = useTheme();
   const reduceMotion = useReducedMotion();
   const [trackWidth, setTrackWidth] = useState(0);
   const index = Math.max(
@@ -61,8 +61,10 @@ export function SegmentedControl<T extends string>({
       style={[
         {
           flexDirection: 'row',
-          backgroundColor: palette.surfaceMuted,
-          borderRadius: 12,
+          backgroundColor: palette.glass,
+          borderWidth: tokens.hairline,
+          borderColor: palette.glassBorder,
+          borderRadius: tokens.radii.pill,
           padding: TRACK_PADDING,
         },
         style,
@@ -79,8 +81,8 @@ export function SegmentedControl<T extends string>({
               bottom: TRACK_PADDING,
               left: TRACK_PADDING,
               width: segment,
-              borderRadius: 10,
-              backgroundColor: palette.surface,
+              borderRadius: tokens.radii.pill,
+              backgroundColor: palette.glassStrong,
             },
             thumbStyle,
           ]}
@@ -100,10 +102,10 @@ export function SegmentedControl<T extends string>({
               minHeight: 44,
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: 10,
+              borderRadius: tokens.radii.pill,
               paddingHorizontal: 4,
               // Until the track is measured there is no thumb, so mark the selection in place.
-              backgroundColor: selected && segment === 0 ? palette.surface : 'transparent',
+              backgroundColor: selected && segment === 0 ? palette.glassStrong : 'transparent',
             }}
           >
             <Text
