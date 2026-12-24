@@ -53,6 +53,7 @@ export function ConfirmButton({
   confirmLabel = label,
   keepLabel = 'Keep it',
   busy = false,
+  kind = 'quiet',
   onConfirm,
 }: {
   label: string;
@@ -61,12 +62,13 @@ export function ConfirmButton({
   confirmLabel?: string;
   keepLabel?: string;
   busy?: boolean;
+  kind?: 'secondary' | 'quiet';
   onConfirm: () => void;
 }) {
   const { palette, type } = useTheme();
   const [asking, setAsking] = useState(false);
   if (!asking) {
-    return <Button kind="secondary" label={label} onPress={() => setAsking(true)} />;
+    return <Button kind={kind} label={label} onPress={() => setAsking(true)} />;
   }
   return (
     <View style={{ gap: 8 }}>

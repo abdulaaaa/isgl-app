@@ -4,7 +4,9 @@ import { memoryFobStore } from './memoryStore.testutil';
 function setup(over: Partial<CallDeps> = {}) {
   const { store, writes } = memoryFobStore();
   const now = () => 1_800_000_000_000;
-  const importPortal = jest.fn(async () => ({}));
+  const importPortal = jest.fn(async (): Promise<{ status: string; skipped?: number }> => ({
+    status: 'done',
+  }));
   const warn = jest.fn();
   const isBoss = async (uid: string) => uid === 'boss';
   const deps: CallDeps = {
@@ -69,6 +71,13 @@ it('turns a non-manager away before importing or writing anything', async () => 
   });
   expect(t.importPortal).not.toHaveBeenCalled();
   expect(t.writes()).toBe(0);
+});
+
+it('says how many portal records it could not read, without naming anyone', async () => {
+  const importPortal = jest.fn(async () => ({ status: 'done', skipped: 2 }));
+  const t = setup({ importPortal });
+  await memberCall(t.deps, amina, { action: 'home' });
+  expect(t.warn).toHaveBeenCalledWith('portal import skipped 2 records');
 });
 
 it('still answers when the portal cannot be read', async () => {

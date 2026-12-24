@@ -35,12 +35,12 @@ function fobWords(r: MemberRequest): Words {
   switch (r.status) {
     case 'pending':
       return {
-        heading: 'Waiting for approval',
+        heading: 'Key fob request',
         lines: ['A key fob manager will review it. You\u2019ll see the answer here.'],
       };
     case 'ready':
       return {
-        heading: 'Ready for pickup',
+        heading: 'Your key fob is ready',
         lines: ['Collect it from the key fob locker outside the office.', ...fromOffice(r)],
       };
     case 'active':
@@ -75,7 +75,7 @@ function visitWords(r: MemberRequest, pinToday: boolean, today: string): Words {
   switch (r.status) {
     case 'pending':
       return {
-        heading: 'Visit waiting for approval',
+        heading: 'Visit request',
         lines: [
           dates,
           start === today && end === today
@@ -85,7 +85,7 @@ function visitWords(r: MemberRequest, pinToday: boolean, today: string): Words {
       };
     case 'approved':
       return {
-        heading: 'Visit approved',
+        heading: 'Your visit',
         lines: [
           dates,
           ...fromOffice(r),
@@ -178,6 +178,7 @@ export function RequestCard({
         {permanent && r.status === 'active' ? (
           <ConfirmButton
             label="Report it lost"
+            kind="secondary"
             question="Report this fob as lost?"
             detail={
               'The fob keeps opening the door until a manager removes it from the door system, ' +

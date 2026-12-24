@@ -179,12 +179,12 @@ describe('loading the requests', () => {
       return homeReply([req()]);
     });
     await show();
-    await screen.findByText('Waiting for approval');
+    await screen.findByText('Key fob request');
     fail = true;
     await press('Cancel request');
     await press('Cancel request');
     expect(await screen.findByText(/couldn.t load your requests/)).toBeOnTheScreen();
-    expect(screen.getByText('Waiting for approval')).toBeOnTheScreen();
+    expect(screen.getByText('Key fob request')).toBeOnTheScreen();
   });
 
   it('says when the device is offline', async () => {
@@ -208,7 +208,7 @@ describe('a key fob', () => {
   };
 
   it('waiting for approval can be cancelled, not requested twice', async () => {
-    await card({}, 'Waiting for approval');
+    await card({}, 'Key fob request');
     expect(screen.getByText(/A key fob manager will review it/)).toBeOnTheScreen();
     expect(noButton('Request a key fob')).toBeNull();
     expect(button('I\u2019m visiting')).toBeOnTheScreen();
@@ -220,7 +220,7 @@ describe('a key fob', () => {
       confirmPickup: () => new Promise(() => undefined),
     });
     await show();
-    await screen.findByText('Ready for pickup');
+    await screen.findByText('Your key fob is ready');
     expect(screen.getByText(/key fob locker outside the office/)).toBeOnTheScreen();
     await press('I\u2019ve picked it up');
     await press('I\u2019ve picked it up');
@@ -259,7 +259,7 @@ describe('a key fob', () => {
       },
     });
     await show();
-    await screen.findByText('Waiting for approval');
+    await screen.findByText('Key fob request');
     await press('Cancel request');
     expect(screen.getByText('Cancel this request?')).toBeOnTheScreen();
     await press('Keep it');
@@ -319,7 +319,7 @@ describe('a visit', () => {
   ) => {
     serveVisit({}, { canViewPinToday: 'v1' }, others);
     await show();
-    await screen.findByText('Visit approved');
+    await screen.findByText('Your visit');
     await press('Show today\u2019s door PIN');
   };
 
