@@ -82,7 +82,7 @@ function Form({ profile }: { profile: HomeReply['profile'] }) {
           error={errors.name}
           autoComplete="name"
           maxLength={100}
-          onSubmitEditing={send}
+          onEnter={send}
         />
         <Field
           inputRef={phoneRef}
@@ -93,7 +93,7 @@ function Form({ profile }: { profile: HomeReply['profile'] }) {
           autoComplete="tel"
           keyboardType="phone-pad"
           maxLength={20}
-          onSubmitEditing={send}
+          onEnter={send}
         />
         <View style={{ gap: 6 }}>
           <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
@@ -148,11 +148,11 @@ function Form({ profile }: { profile: HomeReply['profile'] }) {
           onChangeText={setPurpose}
           error={errors.purpose}
           maxLength={200}
-          onSubmitEditing={send}
+          onEnter={send}
         />
         <Text style={[type.callout, { color: palette.inkMuted }]}>
           {start === today && end === today
-            ? 'You\u2019ll get the door PIN right away.'
+            ? 'You can usually see the door PIN right away.'
             : 'A manager approves longer or later visits.'}
         </Text>
         <Button label="Send" onPress={send} busy={busy} />

@@ -23,7 +23,7 @@ const PILLS: Record<MemberRequest['status'], [string, Tone]> = {
   lost: ['Lost', 'bad'],
   cancelled: ['Cancelled', 'neutral'],
   returned: ['Returned', 'neutral'],
-  revoked: ['Removed', 'neutral'],
+  revoked: ['Ended', 'neutral'],
 };
 
 type Words = { heading: string; lines: string[] };

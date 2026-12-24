@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { TextInput } from 'react-native';
+import { Platform, TextInput } from 'react-native';
 
 import type { AuthState } from '../../auth';
 import { appStorage } from '../../state/storage';
@@ -51,6 +51,7 @@ const type = (label: string, text: string) =>
 const day = (words: string) => screen.getByRole('button', { name: new RegExp(`^${words}`) });
 const wrap = () => ({ wrapper: makeWrap() });
 
+afterEach(() => jest.restoreAllMocks());
 beforeEach(() => {
   appStorage.clearAll();
   jest.useFakeTimers(FAKE_TIMER_OPTS);
@@ -108,8 +109,16 @@ describe('requesting a key fob', () => {
     ]);
   });
 
-  it('asks for a replacement when the old one was lost, and Enter sends', async () => {
+  it('does not send when return closes the keyboard on a phone', async () => {
+    await open();
+    await fireEvent(screen.getByLabelText('Name'), 'submitEditing');
+    expect(sent('requestFob')).toHaveLength(0);
+  });
+
+  it('warns that a replacement reports the old fob lost, and Enter sends on the web', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
     await open('lost');
+    expect(screen.getByText(/sending this reports it as lost/)).toBeOnTheScreen();
     await fireEvent(screen.getByLabelText('Phone'), 'submitEditing');
     await waitFor(() => expect(sent('requestFob')).toHaveLength(1));
     expect(sent('requestFob')[0].reason).toBe('lost');
@@ -158,7 +167,7 @@ describe('visiting', () => {
 
   it('sends today on the masjid calendar with the party size', async () => {
     await open();
-    expect(screen.getByText('You\u2019ll get the door PIN right away.')).toBeOnTheScreen();
+    expect(screen.getByText('You can usually see the door PIN right away.')).toBeOnTheScreen();
     await fill();
     await press('Increase Number of people');
     await press('Send');
