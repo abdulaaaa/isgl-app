@@ -55,8 +55,7 @@ type Action<A extends MemberAction['action']> = Extract<MemberAction, { action: 
 /** A caller who passed the email check; `email` is normalised. */
 type Caller = { uid: string; email: string; name: string };
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+const DAY = 86_400_000;
 const MAX_DAYS_AHEAD = 60;
 const OPEN: readonly RequestStatus[] = ['pending', 'ready', 'approved'];
 
@@ -402,12 +401,7 @@ async function viewPin(deps: MemberDeps, me: Caller, requestId: string): Promise
     const now = deps.now();
     const result = currentPin(directory, now);
     if (result.kind !== 'pin') throw new FobError('no-pin-now');
-    const events = await deps.store.events(r.id);
-    if (!events.some((e) => e.type === 'pinViewed' && now - e.at < HOUR)) {
-      // Rewritten unchanged so that simultaneous views conflict and only one is recorded.
-      tx.putRequest(r);
-      record(tx, 'pinViewed', r, now, byMember(me));
-    }
+    record(tx, 'pinViewed', r, now, byMember(me));
     return { pin: result.pin, validUntil: Math.min(result.end, endOfLocalDay(r.visitEnd!)) };
   });
 }

@@ -26,6 +26,18 @@ jobs:
       - name: Time-zone independence (device far from the masjid)
         run: TZ=Pacific/Kiritimati npx jest --ci src/domain src/notifications src/features
 
+  web:
+    name: Web build (first download under the size limit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:web
+
   functions:
     name: Cloud Functions (typecheck, unit tests, build)
     runs-on: ubuntu-latest
