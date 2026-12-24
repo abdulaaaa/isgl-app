@@ -1,0 +1,55 @@
+import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
+
+export type IconName =
+  | 'today'
+  | 'month'
+  | 'calendar'
+  | 'settings'
+  | 'chevron'
+  | 'external'
+  | 'mail'
+  | 'phone'
+  | 'chat'
+  | 'group'
+  | 'camera'
+  | 'code'
+  | 'directions'
+  | 'info';
+
+type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
+
+export const ICONS: Record<IconName, SymbolNames> = {
+  today: { ios: 'sun.max', android: 'wb_sunny', web: 'wb_sunny' },
+  month: { ios: 'tablecells', android: 'table_rows', web: 'table_rows' },
+  calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
+  settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  external: { ios: 'arrow.up.right', android: 'open_in_new', web: 'open_in_new' },
+  mail: { ios: 'envelope', android: 'mail', web: 'mail' },
+  phone: { ios: 'phone', android: 'call', web: 'call' },
+  chat: { ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' },
+  group: { ios: 'person.3', android: 'groups', web: 'groups' },
+  camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  code: {
+    ios: 'chevron.left.forwardslash.chevron.right',
+    android: 'code',
+    web: 'code',
+  },
+  directions: { ios: 'map', android: 'directions', web: 'directions' },
+  info: { ios: 'info.circle', android: 'info', web: 'info' },
+};
+
+// Decorative icon: hidden from screen readers; the fixed size box keeps layout
+// stable while the web font loads.
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color: string }) {
+  return (
+    <SymbolView
+      name={ICONS[name]}
+      size={size}
+      tintColor={color}
+      style={{ width: size, height: size }}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    />
+  );
+}
