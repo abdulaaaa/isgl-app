@@ -30,6 +30,8 @@ const PRAYER_NAMES: Record<PrayerKey, string> = {
   isha: 'Isha',
 };
 
+const stamp = (at: Date) => formatInTimeZone(at, MASJID.timeZone, 'MMM d, h:mm a');
+
 const leadText = (m: number) => (m === 0 ? 'At the time' : `${m} min before`);
 
 function step<T extends number>(values: readonly T[], current: T, dir: 1 | -1): T {
@@ -101,6 +103,7 @@ export function SettingsScreen() {
   const month = useMonthSchedule(monthOf(today), { prefetchNext: false });
   const doc = month.status === 'ready' ? month.month : null;
   const lastSync = month.status === 'ready' ? month.lastSyncedAt : null;
+  const checkedAt = month.status === 'ready' ? month.checkedAt : null;
   const hijriToday = formatHijri(hijriFor(today, null, s.hijriOffsetDays));
   const version = Constants.expoConfig?.version;
 
@@ -405,7 +408,12 @@ export function SettingsScreen() {
               </Text>
               {lastSync ? (
                 <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
-                  {`Last synced ${formatInTimeZone(new Date(lastSync), MASJID.timeZone, 'MMM d, h:mm a')}`}
+                  {`Times updated ${stamp(new Date(lastSync))}`}
+                </Text>
+              ) : null}
+              {checkedAt ? (
+                <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
+                  {`Last checked ${stamp(new Date(checkedAt))}`}
                 </Text>
               ) : null}
             </View>
