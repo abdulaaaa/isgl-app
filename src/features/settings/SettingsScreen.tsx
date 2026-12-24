@@ -312,8 +312,8 @@ export function SettingsScreen() {
             ]}
           >
             {s.nightConvention === 'maghrib-fajr'
-              ? 'The night runs from Maghrib to Fajr; the last third is counted from that.'
-              : 'The night runs from sunset to sunrise; the last third is counted from that.'}
+              ? 'The night runs from Maghrib to Fajr. The last third of the night is counted from that.'
+              : 'The night runs from sunset to sunrise. The last third of the night is counted from that.'}
           </Text>
           <StepperRow
             label="Hijri date adjustment"
