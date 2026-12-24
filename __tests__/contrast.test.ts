@@ -107,13 +107,8 @@ describe('weather-adjusted palettes keep contrast', () => {
     'snow',
     'thunder',
   ] as const;
-  // clear / partlyCloudy return the palette untouched. A few base day palettes (midday, sunset)
-  // have inkMuted just under 4.5 on the bare skyTop; the base palettes are not changed here.
-  const knownBase = new Set(['midday', 'sunset']);
   const cases = Object.values(skyPalettes).flatMap((p) =>
-    conditions
-      .filter((c) => !(knownBase.has(p.name) && (c === 'clear' || c === 'partlyCloudy')))
-      .map((c) => [`${p.name} ${c}`, p, c] as const),
+    conditions.map((c) => [`${p.name} ${c}`, p, c] as const),
   );
   it.each(cases)('%s', (_n, base, condition) => {
     const p = applyWeatherToPalette(base, {
