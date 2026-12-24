@@ -58,7 +58,7 @@ export function LogoLink(props: Parameters<typeof Logo>[0]) {
     <View
       {...link}
       accessibilityLabel={`${MASJID.name} website`}
-      style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+      style={{ minHeight: 44, justifyContent: 'center' }}
     >
       <Logo {...props} />
     </View>
