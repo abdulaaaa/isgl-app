@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Logo } from './Logo';
+import { LogoLink } from './Logo';
 
 /**
  * The row at the very top of every page: the masjid logo on the left and the page's actions
@@ -11,7 +11,7 @@ export function TopBar({ right }: { right?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
       <View style={{ flex: 1 }}>
-        <Logo height={34} testID="top-logo" />
+        <LogoLink height={34} testID="top-logo" />
       </View>
       {right}
     </View>

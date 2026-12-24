@@ -1,4 +1,4 @@
-import { Image } from 'react-native';
+import { Image, Platform, View, type ViewProps } from 'react-native';
 
 import { MASJID } from '../config/masjid';
 import { useTheme } from './theme';
@@ -40,5 +40,27 @@ export function Logo({
       resizeMode="contain"
       style={{ height, width: height * LOGO_ASPECT[variant] }}
     />
+  );
+}
+
+/**
+ * The logo; on the web it is also a link to ISGL's website. The phone apps show a plain image,
+ * where a tap that leaves the app would be a surprise.
+ */
+export function LogoLink(props: Parameters<typeof Logo>[0]) {
+  if (Platform.OS !== 'web') return <Logo {...props} />;
+  // react-native-web turns a View with href into a real <a>; React Native's types don't list it.
+  const link = {
+    href: MASJID.contact.website,
+    hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' },
+  } as ViewProps;
+  return (
+    <View
+      {...link}
+      accessibilityLabel={`${MASJID.name} website`}
+      style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+    >
+      <Logo {...props} />
+    </View>
   );
 }

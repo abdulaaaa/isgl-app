@@ -327,6 +327,22 @@ describe('TodayScreen', () => {
     expect(screen.queryByText(/Showing saved times/)).toBeNull();
   });
 
+  it('shows placeholder rows and no times while nothing is saved yet', async () => {
+    const source = fakeSource({});
+    source.getMonth.mockReturnValue(new Promise(() => {}));
+    await renderToday(undefined, source);
+    expect(screen.getByLabelText('Loading prayer times')).toBeTruthy();
+    expect(screen.queryByText(/ AM| PM/)).toBeNull();
+  });
+
+  it('shows saved times at once, with no placeholder, while checking for newer ones', async () => {
+    const { client, source } = cachedOnly(SYNC_META.lastSyncedAt);
+    source.getMonth.mockReturnValue(new Promise(() => {}));
+    await renderToday(client, source);
+    expect(screen.getByLabelText(/^Dhuhr\. Athan 12:47 PM/)).toBeTruthy();
+    expect(screen.queryByLabelText('Loading prayer times')).toBeNull();
+  });
+
   it('says so, with no times, when the month is not published', async () => {
     await renderToday(undefined, fakeSource({}));
     expect(

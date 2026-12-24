@@ -166,6 +166,19 @@ describe('SettingsScreen', () => {
     expect(screen.getByText(/No account, no tracking/)).toBeTruthy();
   });
 
+  it('centres every line of information in about', async () => {
+    await setup();
+    for (const text of [
+      MASJID.name,
+      MASJID.address,
+      'Times from ISGL via Masjidal',
+      /^Calculated values/,
+      /^No account, no tracking/,
+    ]) {
+      expect(screen.getByText(text)).toHaveStyle({ textAlign: 'center' });
+    }
+  });
+
   it.each(['appearance', 'reminders', 'times', 'contact', 'about'])(
     'renders the %s section in a grouped card',
     async (name) => {
