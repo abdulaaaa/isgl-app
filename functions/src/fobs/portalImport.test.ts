@@ -447,7 +447,7 @@ describe('one fob, several records', () => {
     const expected = await all(once);
     expect(expected.requests).toEqual([
       ['portal-a', null, true],
-      ['portal-b', null, true],
+      ['portal-b', null, false], // handed back, so its number is not missed
       ['portal-c', '42', false],
     ]);
     for (const r of results) expect(r).toEqual(expected);
