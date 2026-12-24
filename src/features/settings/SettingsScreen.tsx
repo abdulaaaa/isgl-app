@@ -329,6 +329,13 @@ export function SettingsScreen() {
 
         <Section title="Contact & community" name="contact">
           <LinkRow
+            icon="globe"
+            label="Official website"
+            detail="masjidisgl.org"
+            url={MASJID.contact.website}
+            accessibilityLabel="ISGL official website"
+          />
+          <LinkRow
             icon="mail"
             label="Email"
             detail={MASJID.contact.email}
@@ -359,6 +366,13 @@ export function SettingsScreen() {
             label="Instagram"
             url={MASJID.contact.instagram}
             accessibilityLabel="ISGL on Instagram"
+          />
+          <LinkRow
+            icon="video"
+            label="YouTube"
+            detail="@ISGL"
+            url={MASJID.contact.youtube}
+            accessibilityLabel="ISGL on YouTube"
           />
         </Section>
 

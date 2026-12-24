@@ -13,6 +13,8 @@ export type IconName =
   | 'chat'
   | 'group'
   | 'camera'
+  | 'video'
+  | 'globe'
   | 'code'
   | 'directions'
   | 'info'
@@ -41,6 +43,8 @@ export const ICONS: Record<IconName, SymbolNames> = {
   chat: { ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' },
   group: { ios: 'person.3', android: 'groups', web: 'groups' },
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  video: { ios: 'play.rectangle', android: 'smart_display', web: 'smart_display' },
+  globe: { ios: 'globe', android: 'language', web: 'language' },
   code: {
     ios: 'chevron.left.forwardslash.chevron.right',
     android: 'code',
