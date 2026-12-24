@@ -6,6 +6,7 @@ import {
   type Fob,
   type FobErrorCode,
   type FobEvent,
+  type FobManagerRecord,
   type FobRequest,
 } from '../../../shared/fobs';
 
@@ -40,6 +41,8 @@ export interface FobTx {
   /** The fob with this normalised number. */
   fob(key: string): Promise<Fob | null>;
   block(person: string): Promise<FobBlock | null>;
+  /** Someone on the app's list of managers, by personKey. */
+  manager(person: string): Promise<FobManagerRecord | null>;
   state<T>(name: string): Promise<T | null>;
 
   putRequest(r: FobRequest): void;
@@ -47,6 +50,8 @@ export interface FobTx {
   deleteFob(key: string): void;
   putBlock(person: string, b: FobBlock): void;
   deleteBlock(person: string): void;
+  putManager(person: string, m: FobManagerRecord): void;
+  deleteManager(person: string): void;
   putState(name: string, value: object): void;
   addEvent(e: NewEvent): void;
 }
@@ -57,13 +62,14 @@ export interface FobStore {
   run<T>(fn: (tx: FobTx) => Promise<T>): Promise<T>;
   allRequests(): Promise<FobRequest[]>;
   allFobs(): Promise<{ key: string; fob: Fob }[]>;
+  allManagers(): Promise<{ key: string; manager: FobManagerRecord }[]>;
   /** Oldest first. */
   events(requestId: string): Promise<FobEvent[]>;
 }
 
 const LIST_LIMIT = 2000;
 
-/** Collections: fobRequests, fobs, fobEvents, fobBlocks, fobState. */
+/** Collections: fobRequests, fobs, fobEvents, fobBlocks, fobManagers, fobState. */
 export function firestoreFobStore(db: Firestore): FobStore {
   const col = (name: string) => db.collection(name);
   const wrap = (t: Transaction): FobTx => {
@@ -76,12 +82,15 @@ export function firestoreFobStore(db: Firestore): FobStore {
       requestsByEmail: (email) => many(col('fobRequests').where('email', '==', email)),
       fob: (key) => doc('fobs', key),
       block: (uid) => doc('fobBlocks', uid),
+      manager: (person) => doc('fobManagers', person),
       state: (name) => doc('fobState', name),
       putRequest: (r) => void t.set(col('fobRequests').doc(r.id), r),
       putFob: (key, f) => void t.set(col('fobs').doc(key), f),
       deleteFob: (key) => void t.delete(col('fobs').doc(key)),
       putBlock: (uid, b) => void t.set(col('fobBlocks').doc(uid), b),
       deleteBlock: (uid) => void t.delete(col('fobBlocks').doc(uid)),
+      putManager: (person, m) => void t.set(col('fobManagers').doc(person), m),
+      deleteManager: (person) => void t.delete(col('fobManagers').doc(person)),
       putState: (name, value) => void t.set(col('fobState').doc(name), value),
       addEvent: (e) => {
         const ref = col('fobEvents').doc();
@@ -98,6 +107,11 @@ export function firestoreFobStore(db: Firestore): FobStore {
       (await col('fobs').limit(LIST_LIMIT).get()).docs.map((d) => ({
         key: d.id,
         fob: d.data() as Fob,
+      })),
+    allManagers: async () =>
+      (await col('fobManagers').limit(LIST_LIMIT).get()).docs.map((d) => ({
+        key: d.id,
+        manager: d.data() as FobManagerRecord,
       })),
     // Sorted here so no composite index is needed.
     events: async (requestId) =>

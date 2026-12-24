@@ -35,6 +35,7 @@ import {
   scrubRequest,
 } from './changes';
 import { currentPin } from './doorPin';
+import { findManager, type PortalAccess } from './roles';
 import { FobError, personKey, type FobStore, type FobTx } from './store';
 
 /** From the verified token only. */
@@ -44,10 +45,8 @@ export type MemberDeps = {
   store: FobStore;
   now: () => number;
   readPinDirectory: () => Promise<unknown>;
-  /** May manage key fobs. */
-  isManager: (uid: string) => Promise<boolean>;
-  /** Has any role in the portal, whose sign-in this account also is. */
-  hasPortalLogin: (uid: string) => Promise<boolean>;
+  /** Any record there, of whatever role, means this account is also a portal sign-in. */
+  portalAccess: PortalAccess;
   deleteAuthUser: (uid: string) => Promise<void>;
 };
 
@@ -190,8 +189,9 @@ function pinRefusal(r: FobRequest, now: number) {
 }
 
 async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
-  const isManager = await deps.isManager(me.uid);
   return deps.store.run(async (tx) => {
+    const caller = { uid: me.uid, email: me.email, emailVerified: true };
+    const isManager = (await findManager(tx, deps.portalAccess, caller)) !== null;
     const now = deps.now();
     const own = await tx.requestsByUid(me.uid);
     const old = (await unlinked(tx, me.email)).filter((r) => !r.isTest);
@@ -407,15 +407,18 @@ async function viewPin(deps: MemberDeps, me: Caller, requestId: string): Promise
 }
 
 async function deleteAccount(deps: MemberDeps, me: Caller): Promise<DeleteAccountReply> {
-  if (await deps.hasPortalLogin(me.uid)) throw new FobError('manager-account');
+  if ((await deps.portalAccess(me.uid)) != null) throw new FobError('manager-account');
   await deps.store.run(async (tx) => {
+    const listed = await tx.manager(personKey(me.email));
+    if (listed?.active) throw new FobError('manager-account');
     const now = deps.now();
     // Both lists are empty of anything already dealt with, so a retry writes nothing.
     const mine = [...(await tx.requestsByUid(me.uid)), ...(await unlinked(tx, me.email))];
     const rows: { r: FobRequest; held: { key: string; fob: Fob } | null }[] = [];
     for (const r of mine) rows.push({ r, held: await fobOf(tx, r) });
 
-    // The block, if any, stays.
+    // A former manager's name and email go too. The block, if any, stays.
+    if (listed) tx.deleteManager(personKey(me.email));
     for (const { r, held } of rows) {
       if (r.status === 'active') {
         tx.putRequest(changeRequest(r, { accountDeleted: true, uid: null }, now));

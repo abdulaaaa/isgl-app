@@ -472,7 +472,7 @@ describe('manager and account', () => {
     await screen.findByRole('button', { name: 'Request a key fob' });
     await press('Delete my account');
     await press('Delete my account');
-    expect(await screen.findByText(/also a portal manager login/)).toBeOnTheScreen();
+    expect(await screen.findByText(/a manager.s account/)).toBeOnTheScreen();
     expect(mockSignOut).not.toHaveBeenCalled();
   });
 });

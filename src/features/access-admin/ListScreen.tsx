@@ -104,12 +104,22 @@ export default function ListScreen() {
           value={view}
           onChange={(next) => router.setParams({ view: next })}
         />
-        <Button
-          kind="secondary"
-          icon="add"
-          label="Hand over a fob"
-          onPress={() => router.push('/access/manage/new')}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <Button
+            kind="secondary"
+            icon="add"
+            label="Hand over a fob"
+            onPress={() => router.push('/access/manage/new')}
+            style={{ flexGrow: 1 }}
+          />
+          <Button
+            kind="secondary"
+            icon="group"
+            label="Managers"
+            onPress={() => router.push('/access/manage/managers')}
+            style={{ flexGrow: 1 }}
+          />
+        </View>
         <TextField
           label="Search"
           hint="Name, email, phone or fob number"

@@ -6,6 +6,7 @@ import { adminActionSchema, memberActionSchema, type FobErrorCode } from '../../
 import type { AdminReply, MemberReply } from '../../../shared/fobReplies';
 import { handleAdmin, type AdminDeps } from './admin';
 import { handleMember, type MemberDeps } from './member';
+import { requireManager } from './roles';
 import { FobError } from './store';
 
 /** The verified token behind a call, as Firebase hands it over. */
@@ -99,9 +100,13 @@ export function adminCall(
   return answer(deps, 'fobAdmin', async () => {
     if (!auth) throw new CallError('unauthenticated');
     const action = parse(adminActionSchema, data);
-    // handleAdmin checks this again; here it stops anyone else from setting off an import.
-    if (!(await deps.admin.manager(auth.uid))) throw new FobError('not-manager');
-    if (action.action === 'overview' || action.action === 'list') await freshen(deps);
-    return handleAdmin(deps.admin, auth.uid, action);
+    const { email, email_verified } = auth.token;
+    const caller = { uid: auth.uid, email: email ?? '', emailVerified: email_verified === true };
+    if (action.action === 'overview' || action.action === 'list') {
+      // handleAdmin checks this again; here it stops anyone else from setting off an import.
+      await deps.admin.store.run((tx) => requireManager(tx, deps.admin.portalAccess, caller));
+      await freshen(deps);
+    }
+    return handleAdmin(deps.admin, caller, action);
   });
 }

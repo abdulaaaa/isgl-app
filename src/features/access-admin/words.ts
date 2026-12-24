@@ -110,6 +110,12 @@ export function eventSentence({ type, actorName }: FobEvent): string {
       return `${who} allowed the door PIN again`;
     case 'deletedMember':
       return 'The member deleted their account';
+    case 'managerAdded':
+      return `${who} added a manager`;
+    case 'managerRemoved':
+      return `${who} removed a manager`;
+    case 'managerRoleChanged':
+      return `${who} changed a manager`;
     case 'emailFailed':
       return 'The email could not be sent';
   }

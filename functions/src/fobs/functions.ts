@@ -7,7 +7,6 @@ import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/
 import { adminCall, CallError, memberCall, type CallDeps, type CallerToken } from './calls';
 import { queueEmail } from './email';
 import { importPortalFobs } from './portalImport';
-import { fobManager } from './roles';
 import { firestoreFobStore } from './store';
 
 const EMULATED = process.env.FUNCTIONS_EMULATOR === 'true';
@@ -32,9 +31,7 @@ function callDeps(): CallDeps {
   if (deps) return deps;
   const store = firestoreFobStore(getFirestore());
   const now = () => Date.now();
-  const access = (uid: string) => read(`managerAccess/${uid}`);
-  const manager = async (uid: string) => fobManager(await access(uid), uid);
-  const hasPortalLogin = async (uid: string) => (await access(uid)) !== null;
+  const portalAccess = (uid: string) => read(`managerAccess/${uid}`);
   deps = {
     member: {
       store,
@@ -42,8 +39,7 @@ function callDeps(): CallDeps {
       readPinDirectory: async () => ({
         schedules: await read('travellerAdminDirectory/schedules'),
       }),
-      isManager: async (uid) => (await manager(uid)) !== null,
-      hasPortalLogin,
+      portalAccess,
       deleteAuthUser: async (uid) => {
         try {
           await getAuth().deleteUser(uid);
@@ -55,8 +51,8 @@ function callDeps(): CallDeps {
     admin: {
       store,
       now,
-      manager,
-      isManager: hasPortalLogin,
+      portalAccess,
+      allPortalAccess: () => read('managerAccess'),
       uidForEmail: async (email) => {
         try {
           const user = await getAuth().getUserByEmail(email);

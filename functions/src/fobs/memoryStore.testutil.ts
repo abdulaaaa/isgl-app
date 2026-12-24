@@ -1,9 +1,11 @@
 import {
   FobEventSchema,
+  FobManagerRecordSchema,
   FobRequestSchema,
   FobSchema,
   type Fob,
   type FobEvent,
+  type FobManagerRecord,
   type FobRequest,
 } from '../../../shared/fobs';
 import type { FobBlock, FobStore, FobTx } from './store';
@@ -58,6 +60,7 @@ export function memoryFobStore() {
           requestsByEmail: (email) => query((r) => r.email === email),
           fob: (key) => read(`fobs/${key}`),
           block: (uid) => read(`fobBlocks/${uid}`),
+          manager: (person) => read(`fobManagers/${person}`),
           state: (name) => read(`fobState/${name}`),
           putRequest: (r) => {
             FobRequestSchema.strict().parse(r);
@@ -70,6 +73,11 @@ export function memoryFobStore() {
           deleteFob: (key) => pending.push(() => docs.delete(`fobs/${key}`)),
           putBlock: (uid, b) => pending.push(() => put(`fobBlocks/${uid}`, b)),
           deleteBlock: (uid) => pending.push(() => docs.delete(`fobBlocks/${uid}`)),
+          putManager: (person, m) => {
+            FobManagerRecordSchema.strict().parse(m);
+            pending.push(() => put(`fobManagers/${person}`, m));
+          },
+          deleteManager: (person) => pending.push(() => docs.delete(`fobManagers/${person}`)),
           putState: (name, value) => pending.push(() => put(`fobState/${name}`, value)),
           addEvent: (e) => {
             const event = { ...e, id: `ev${++ids}` };
@@ -90,6 +98,11 @@ export function memoryFobStore() {
     allRequests: async () => all<FobRequest>('fobRequests').map(([, d]) => copy(d.data)),
     allFobs: async () =>
       all<Fob>('fobs').map(([k, d]) => ({ key: k.slice('fobs/'.length), fob: copy(d.data) })),
+    allManagers: async () =>
+      all<FobManagerRecord>('fobManagers').map(([k, d]) => ({
+        key: k.slice('fobManagers/'.length),
+        manager: copy(d.data),
+      })),
     events: async (requestId) =>
       all<FobEvent>('fobEvents')
         .map(([, d]) => copy(d.data))

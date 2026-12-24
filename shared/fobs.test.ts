@@ -268,6 +268,9 @@ const adminActions = [
   { action: 'confirmDoorUpdate', ...id },
   { action: 'addNote', ...id, note: 'Called' },
   { action: 'linkMember', ...id, email: 'sam@example.com' },
+  { action: 'managers' },
+  { action: 'saveManager', email: 'sam@example.com', name: 'Sam Rivera', role: 'lead' },
+  { action: 'removeManager', email: 'sam@example.com' },
   { action: 'setBlocked', ...id, blocked: true },
 ];
 
@@ -378,6 +381,8 @@ describe('constants', () => {
       'not-today',
       'limit',
       'manager-account',
+      'not-lead',
+      'own-access',
       'unverified-email',
     ]);
     expect(MAX_SAME_DAY_VISITS).toBe(3);

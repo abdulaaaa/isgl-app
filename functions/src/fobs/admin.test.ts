@@ -13,12 +13,12 @@ import type {
 } from '../../../shared/fobReplies';
 import { handleAdmin, type AdminDeps } from './admin';
 import { memoryFobStore } from './memoryStore.testutil';
-import { fobManager } from './roles';
 import { personKey } from './store';
 
 const NOW = Date.parse('2026-03-10T17:00:00Z');
 const TODAY = '2026-03-10';
 const BOSS = 'boss';
+const boss = { uid: BOSS, email: 'boss@example.com', emailVerified: true };
 
 const request = (id: string, patch: Partial<FobRequest> = {}): FobRequest => ({
   id,
@@ -79,14 +79,19 @@ function setup(over: Partial<AdminDeps> = {}) {
   const deps: AdminDeps = {
     store: mem.store,
     now: () => NOW,
-    manager: async (uid) => (uid === BOSS ? { uid, name: 'Amina Example' } : null),
+    portalAccess: async (uid) =>
+      uid === BOSS
+        ? { active: true, keyFob: true, role: 'Manager', name: 'Amina Example' }
+        : uid === 'uid-staff'
+          ? { active: true, role: 'Manager' }
+          : null,
+    allPortalAccess: async () => null,
     uidForEmail: async (email) => (email === 'member@example.com' ? 'uid-member' : null),
-    isManager: async (uid) => uid === 'uid-staff',
     notify,
     ...over,
   };
   const run = <T = DetailReply>(action: AdminAction) =>
-    handleAdmin(deps, BOSS, adminActionSchema.parse(action)) as Promise<T>;
+    handleAdmin(deps, boss, adminActionSchema.parse(action)) as Promise<T>;
   const addRequest = (r: FobRequest) => mem.seed(`fobRequests/${r.id}`, r);
   /** A request holding fob `key`, both in the given status. */
   const holding = (
@@ -125,6 +130,14 @@ const samples: Record<AdminAction['action'], AdminAction> = {
   setExpiry: { action: 'setExpiry', requestId: 'r1', expiresAt: null },
   confirmDoorUpdate: { action: 'confirmDoorUpdate', requestId: 'r1' },
   addNote: { action: 'addNote', requestId: 'r1', note: 'Called' },
+  managers: { action: 'managers' },
+  saveManager: {
+    action: 'saveManager',
+    email: 'new@example.com',
+    name: 'New Example',
+    role: 'manager',
+  },
+  removeManager: { action: 'removeManager', email: 'new@example.com' },
   linkMember: { action: 'linkMember', requestId: 'r1', email: 'member@example.com' },
   setBlocked: { action: 'setBlocked', requestId: 'r1', blocked: true },
 };
@@ -145,7 +158,7 @@ describe('who may act', () => {
 
   it('lets in an active manager whose service end has passed', async () => {
     const access = { ...manager, serviceEnd: '2020-01-01' };
-    const t = setup({ manager: async (uid) => fobManager(access, uid) });
+    const t = setup({ portalAccess: async () => access });
     await expect(t.run({ action: 'overview' })).resolves.toMatchObject({
       manager: { name: 'Amina Example' },
     });
@@ -154,12 +167,12 @@ describe('who may act', () => {
   describe.each(refused)('%s', (_label, access) => {
     it.each(actions)('cannot %s', async (action) => {
       const uidForEmail = jest.fn(async () => 'uid-member');
-      const t = setup({ manager: async (uid) => fobManager(access, uid), uidForEmail });
+      const t = setup({ portalAccess: async () => access, uidForEmail });
       t.addRequest(request('r1'));
-      const spies = (['newId', 'run', 'allRequests', 'allFobs', 'events'] as const).map((m) =>
-        jest.spyOn(t.store, m),
+      const spies = (['newId', 'allRequests', 'allFobs', 'allManagers', 'events'] as const).map(
+        (m) => jest.spyOn(t.store, m),
       );
-      await expect(handleAdmin(t.deps, BOSS, samples[action])).rejects.toMatchObject({
+      await expect(handleAdmin(t.deps, boss, samples[action])).rejects.toMatchObject({
         code: 'not-manager',
       });
       spies.forEach((s) => expect(s).not.toHaveBeenCalled());
@@ -182,7 +195,7 @@ describe('reads', () => {
     t.holding('ltest', 'lost', '3', { isTest: true });
     t.holding('expired', 'active', '4', {}, { expiresAt: '2026-03-09' });
     expect(await t.run<OverviewReply>({ action: 'overview' })).toEqual({
-      manager: { name: 'Amina Example' },
+      manager: { name: 'Amina Example', role: 'manager' },
       counts: { pending: 1, ready: 1, doorUpdates: 2, visitsPending: 1 },
     });
   });

@@ -5,6 +5,7 @@ import type {
   FobEvent,
   FobRequest,
   FobStatus,
+  ManagerRole,
   RequestKind,
   RequestReason,
   RequestStatus,
@@ -58,7 +59,7 @@ export type MemberReply = MemberReplies[keyof MemberReplies];
 // Managers.
 
 export type OverviewReply = {
-  manager: { name: string };
+  manager: { name: string; role: ManagerRole };
   counts: { pending: number; ready: number; doorUpdates: number; visitsPending: number };
 };
 
@@ -91,4 +92,16 @@ export type DetailReply = {
   heldFobs: { key: string; number: string }[];
 };
 
-export type AdminReply = OverviewReply | RequestsReply | FobsReply | VisitorsReply | DetailReply;
+export type ManagerRow = {
+  email: string;
+  name: string;
+  role: ManagerRole;
+  /** Who added them here, or null when their access still comes from the portal. */
+  by: string | null;
+  at: number | null;
+  isYou: boolean;
+};
+export type ManagersReply = { managers: ManagerRow[]; canEdit: boolean };
+
+export type AdminReply =
+  OverviewReply | RequestsReply | FobsReply | VisitorsReply | DetailReply | ManagersReply;
