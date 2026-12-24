@@ -1,0 +1,198 @@
+{
+  "recorded": "2026-12-24",
+  "source": "https://boilerlink.purdue.edu/organization/msa/events",
+  "value": [
+    {
+      "id": "12616428",
+      "name": "Meet a Muslim",
+      "startsOn": "2026-08-27T15:00:00+00:00",
+      "endsOn": "2026-08-27T20:30:00+00:00",
+      "location": "CL50",
+      "visibility": "Public"
+    },
+    {
+      "id": "12604762",
+      "name": "MSA Fall Callout",
+      "startsOn": "2026-08-28T22:30:00+00:00",
+      "endsOn": "2026-08-29T00:30:00+00:00",
+      "location": "WALC B093",
+      "visibility": "Public"
+    },
+    {
+      "id": "12676173",
+      "name": "BBQ Kickoff",
+      "startsOn": "2026-08-31T21:00:00+00:00",
+      "endsOn": "2026-09-01T01:00:00+00:00",
+      "location": "Purdue Mall",
+      "visibility": "Public"
+    },
+    {
+      "id": "12604745",
+      "name": "Scavenger Hunt",
+      "startsOn": "2026-09-01T22:30:00+00:00",
+      "endsOn": "2026-09-02T00:00:00+00:00",
+      "location": "Purdue Mall / Engineering Fountain",
+      "visibility": "Public"
+    },
+    {
+      "id": "12671260",
+      "name": "Professional Night",
+      "startsOn": "2026-09-02T22:30:00+00:00",
+      "endsOn": "2026-09-03T00:00:00+00:00",
+      "location": "WALC B091 (or B093)",
+      "visibility": "Public"
+    },
+    {
+      "id": "12671276",
+      "name": "Masjid Open House",
+      "startsOn": "2026-09-03T22:30:00+00:00",
+      "endsOn": "2026-09-04T01:30:00+00:00",
+      "location": "Islamic Society of Greater Lafayette",
+      "visibility": "Public"
+    },
+    {
+      "id": "12745594",
+      "name": "MangoMango Social",
+      "startsOn": "2026-09-11T22:00:00+00:00",
+      "endsOn": "2026-09-12T00:00:00+00:00",
+      "location": "MangoMango",
+      "visibility": "Public"
+    },
+    {
+      "id": "12669949",
+      "name": "Meet a Muslim",
+      "startsOn": "2026-09-17T14:00:00+00:00",
+      "endsOn": "2026-09-17T19:30:00+00:00",
+      "location": "Engineering Fountain",
+      "visibility": "Public"
+    },
+    {
+      "id": "12819888",
+      "name": "MSA Bake Sale",
+      "startsOn": "2026-09-28T16:00:00+00:00",
+      "endsOn": "2026-09-28T19:00:00+00:00",
+      "location": "ISGL Masjid",
+      "visibility": "Public"
+    },
+    {
+      "id": "12681237",
+      "name": "Meet a Muslim",
+      "startsOn": "2026-10-01T14:00:00+00:00",
+      "endsOn": "2026-10-01T19:30:00+00:00",
+      "location": "Engineering Fountain",
+      "visibility": "Public"
+    },
+    {
+      "id": "12747958",
+      "name": "Game Night",
+      "startsOn": "2026-10-06T00:30:00+00:00",
+      "endsOn": "2026-10-06T02:00:00+00:00",
+      "location": "WALC 2121, 3121",
+      "visibility": "Public"
+    },
+    {
+      "id": "12821139",
+      "name": "Sisters Arts & Crafts",
+      "startsOn": "2026-10-07T22:00:00+00:00",
+      "endsOn": "2026-10-08T00:00:00+00:00",
+      "location": "UNIV 201",
+      "visibility": "Public"
+    },
+    {
+      "id": "12821191",
+      "name": "Bake Sale",
+      "startsOn": "2026-10-09T15:00:00+00:00",
+      "endsOn": "2026-10-09T19:00:00+00:00",
+      "location": "ISGL Masjid",
+      "visibility": "Public"
+    },
+    {
+      "id": "12669954",
+      "name": "Meet a Muslim",
+      "startsOn": "2026-10-15T14:00:00+00:00",
+      "endsOn": "2026-10-15T19:30:00+00:00",
+      "location": "Outside CL50",
+      "visibility": "Public"
+    },
+    {
+      "id": "12897955",
+      "name": "MSA x PSA x PAS Exploration Acres",
+      "startsOn": "2026-10-17T19:00:00+00:00",
+      "endsOn": "2026-10-17T23:00:00+00:00",
+      "location": "Exploration Acres",
+      "visibility": "Public"
+    },
+    {
+      "id": "12885835",
+      "name": "MangoMango Social",
+      "startsOn": "2026-10-22T23:30:00+00:00",
+      "endsOn": "2026-10-23T01:30:00+00:00",
+      "location": "Mango Mango Dessert",
+      "visibility": "Public"
+    },
+    {
+      "id": "12913241",
+      "name": "MSA Indiana Beach Trip",
+      "startsOn": "2026-10-24T16:00:00+00:00",
+      "endsOn": "2026-10-24T22:00:00+00:00",
+      "location": "Indiana Beach Amusement & Water Park",
+      "visibility": "Public"
+    },
+    {
+      "id": "12914182",
+      "name": "MSA Postcard Writing Workshop",
+      "startsOn": "2026-10-27T22:00:00+00:00",
+      "endsOn": "2026-10-28T01:00:00+00:00",
+      "location": "UNIV 227",
+      "visibility": "Public"
+    },
+    {
+      "id": "12914133",
+      "name": "MSA Meet a Muslim",
+      "startsOn": "2026-11-03T15:00:00+00:00",
+      "endsOn": "2026-11-03T20:30:00+00:00",
+      "location": "Outside CL50",
+      "visibility": "Public"
+    },
+    {
+      "id": "12961265",
+      "name": "MSA Turkey Run",
+      "startsOn": "2026-11-07T12:30:00+00:00",
+      "endsOn": "2026-11-07T21:00:00+00:00",
+      "location": "Turkey Run State Park",
+      "visibility": "Public"
+    },
+    {
+      "id": "12914134",
+      "name": "MSA Meet a Muslim",
+      "startsOn": "2026-11-12T16:00:00+00:00",
+      "endsOn": "2026-11-12T20:30:00+00:00",
+      "location": "3rd & Waldron",
+      "visibility": "Public"
+    },
+    {
+      "id": "12978007",
+      "name": "Benefit Banquet",
+      "startsOn": "2026-11-13T20:00:00+00:00",
+      "endsOn": "2026-11-14T03:00:00+00:00",
+      "location": "Honors Hall, Honors College and Residences North (HCRN 1066)",
+      "visibility": "Public"
+    },
+    {
+      "id": "12981790",
+      "name": "MSA x Wesley Student Center",
+      "startsOn": "2026-11-18T00:00:00+00:00",
+      "endsOn": "2026-11-18T02:00:00+00:00",
+      "location": "Wesley Student Center",
+      "visibility": "Public"
+    },
+    {
+      "id": "12546828",
+      "name": "Meet a Muslim",
+      "startsOn": "2027-02-03T16:00:00+00:00",
+      "endsOn": "2027-02-03T21:30:00+00:00",
+      "location": "CL50",
+      "visibility": "Public"
+    }
+  ]
+}
