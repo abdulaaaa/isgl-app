@@ -45,6 +45,19 @@ describe('schema', () => {
     }
   });
 
+  it("accepts an optional khateeb on each Jumu'ah congregation, but not an empty one", () => {
+    const withK = (khateeb: unknown) =>
+      DayScheduleDocSchema.safeParse(
+        day('2026-12-25', { jumuah: [{ label: "1st Jumu'ah", time: '12:45', khateeb }] }),
+      );
+    expect(withK('Sohail').success).toBe(true);
+    expect(withK(null).success).toBe(true);
+    expect(withK(undefined).success).toBe(true);
+    expect(withK('').success).toBe(false);
+    const parsed = withK('Sohail');
+    expect(parsed.success && parsed.data.jumuah[0]!.khateeb).toBe('Sohail');
+  });
+
   it('accepts a valid day and month, including hijri null and no jumuah', () => {
     expect(DayScheduleDocSchema.safeParse(day('2026-12-25')).success).toBe(true);
     expect(
