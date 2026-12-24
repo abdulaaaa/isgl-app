@@ -619,17 +619,13 @@ describe('viewPin', () => {
     expect((await t.call(view)).validUntil).toBe(NOW + HOUR);
   });
 
-  it('records a view at most once an hour', async () => {
+  it('records every view, and never the PIN', async () => {
     const t = setup();
     t.put(visit('r1'));
     await Promise.all([t.call(view), t.call(view)]);
-    expect(t.mem.allEvents()).toHaveLength(1);
-    t.clock.now = NOW + HOUR - 1;
+    t.clock.now = NOW + 1000;
     await t.call(view);
-    expect(t.mem.allEvents()).toHaveLength(1);
-    t.clock.now = NOW + HOUR;
-    await t.call(view);
-    expect(t.mem.allEvents()).toHaveLength(2);
+    expect(t.mem.allEvents()).toHaveLength(3);
     expect(await t.dump()).not.toContain(PIN);
   });
 
