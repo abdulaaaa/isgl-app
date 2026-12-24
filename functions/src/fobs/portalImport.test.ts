@@ -559,3 +559,47 @@ describe('a corrected number', () => {
     expect(t.fob('7')!.requestId).toBe('portal-b');
   });
 });
+
+describe('records that should not be flagged or imported', () => {
+  const row = (over: object) => ({
+    requestType: 'Key Fob',
+    name: 'Amina Example',
+    email: 'amina@example.com',
+    phone: '765-555-0101',
+    fobNumber: '42',
+    submittedAt: 1_000,
+    lastUpdated: 2_000,
+    ...over,
+  });
+  const run = async (portal: object) => {
+    const m = memoryFobStore();
+    const result = await importPortalFobs({
+      store: m.store,
+      readPortal: async () => portal,
+      now: () => 1_800_000_000_000,
+    });
+    return { m, result };
+  };
+
+  it('does not ask for the number of a fob that was handed back and given to someone else', async () => {
+    const { m } = await run({
+      A: row({ requestId: 'A', status: 'Returned' }),
+      B: row({
+        requestId: 'B',
+        status: 'Completed',
+        name: 'Sam Example',
+        email: 'sam@example.com',
+      }),
+    });
+    expect(m.get('fobs/42')).toMatchObject({ requestId: 'portal-B', otherRequestIds: [] });
+    expect(m.get('fobRequests/portal-A')).toMatchObject({ fobKey: null, numberMissing: false });
+  });
+
+  it('skips a record of another request type', async () => {
+    const { m, result } = await run({
+      A: row({ requestId: 'A', status: 'Completed', requestType: 'Room Booking' }),
+    });
+    expect(result).toEqual({ status: 'done', written: 0, skipped: 1 });
+    expect(m.get('fobs/42')).toBeNull();
+  });
+});
