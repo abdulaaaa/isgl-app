@@ -102,9 +102,10 @@ function notPast(date: string | null | undefined, now: number) {
   ensure(!date || !isExpired(date, new Date(now)), 'wrong-status');
 }
 
-function newFob(key: string, r: FobRequest, patch: Partial<Fob>, now: number): Fob {
+/** `typed` is kept as printed on the fob, zeros included; the document's key has none. */
+function newFob(typed: string, r: FobRequest, patch: Partial<Fob>, now: number): Fob {
   return {
-    number: key,
+    number: typed.trim(),
     status: 'ready',
     uid: r.uid,
     holderName: r.name,
@@ -173,7 +174,10 @@ async function apply(
       const key = await freeKey(tx, action.fobNumber);
       notPast(action.expiresAt, now);
       const next = save({ status: 'ready', fobKey: key, numberMissing: false, message });
-      tx.putFob(key, newFob(key, next, { expiresAt: action.expiresAt ?? null }, now));
+      tx.putFob(
+        key,
+        newFob(action.fobNumber ?? key, next, { expiresAt: action.expiresAt ?? null }, now),
+      );
       log('approved', null, next);
       return { request: next, email: 'ready' };
     }
@@ -221,7 +225,7 @@ async function apply(
       tx.putFob(
         key,
         newFob(
-          key,
+          action.fobNumber,
           next,
           {
             status,
@@ -357,7 +361,7 @@ async function createForPerson(
     };
     tx.putRequest(r);
     const patch = { status: 'active' as const, issuedAt: now, expiresAt: action.expiresAt ?? null };
-    tx.putFob(key, newFob(key, r, patch, now));
+    tx.putFob(key, newFob(action.fobNumber, r, patch, now));
     addEvent(tx, by, r, 'handedOver', now, action.note || null);
   });
   return id;

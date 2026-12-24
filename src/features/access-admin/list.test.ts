@@ -106,6 +106,11 @@ it.each([
   expect(matches(item[0]!, query)).toBe(found);
 });
 
+it.each(['0732', '732', '73'])('finds a fob printed with a zero by %s', (query) => {
+  const [item] = itemsFor('requests', { requests: [row({ createdAt: ago(1) })] }, NOW);
+  expect(matches({ ...item!, fobNumber: '0732' }, query)).toBe(true);
+});
+
 it('says what an empty list means', () => {
   expect(emptyText('requests', 'todo')).toBe('Nothing waiting.');
   expect(emptyText('fobs', 'door')).toBe('Nothing to remove from the door system.');

@@ -163,5 +163,5 @@ export function matches(item: ListItem, query: string): boolean {
   const digits = q.replace(/\D/g, '');
   if (digits.length >= 3 && item.phone.replace(/\D/g, '').includes(digits)) return true;
   const number = normaliseFobNumber(digits);
-  return number !== null && item.fobNumber.startsWith(number);
+  return number !== null && (normaliseFobNumber(item.fobNumber) ?? '').startsWith(number);
 }
