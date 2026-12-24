@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import { ScreenFocusContext } from '../hooks/useScreenFocusRefetch';
 import { FocusedOnly } from './FocusedOnly';
 
 const mockFocused = { current: true };
@@ -31,5 +32,28 @@ describe('FocusedOnly', () => {
       </FocusedOnly>,
     );
     expect(display()).toBe('none');
+  });
+
+  it('reports each time the tab becomes focused', async () => {
+    const onFocus = jest.fn();
+    const tab = () => (
+      <ScreenFocusContext.Provider value={onFocus}>
+        <FocusedOnly>
+          <Text>page</Text>
+        </FocusedOnly>
+      </ScreenFocusContext.Provider>
+    );
+    mockFocused.current = false;
+    const view = await render(tab());
+    expect(onFocus).not.toHaveBeenCalled();
+    mockFocused.current = true;
+    await view.rerender(tab());
+    await view.rerender(tab());
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    mockFocused.current = false;
+    await view.rerender(tab());
+    mockFocused.current = true;
+    await view.rerender(tab());
+    expect(onFocus).toHaveBeenCalledTimes(2);
   });
 });
