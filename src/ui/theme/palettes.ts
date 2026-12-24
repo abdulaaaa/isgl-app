@@ -45,7 +45,7 @@ export const light: Palette = {
   surface: '#FFFFFF',
   surfaceMuted: '#EDF2F8',
   ink: '#0B1B3A',
-  inkMuted: '#475569',
+  inkMuted: '#3D4A5E',
   inkFaint: '#78859A',
   accent: '#B04A28',
   accentInk: '#FFFFFF',

@@ -1,5 +1,6 @@
 import { compositeOver, contrastRatio, relativeLuminance } from '../src/ui/theme/contrast';
 import { dark, light, skyPalettes, type Palette } from '../src/ui/theme/palettes';
+import { applyWeatherToPalette } from '../src/ui/sky/weatherLook';
 
 describe('contrast math', () => {
   it('computes luminance extremes', () => {
@@ -92,5 +93,43 @@ describe('type scale', () => {
     expect(Object.keys(fontMap)).toEqual(
       expect.arrayContaining([fontFamily.extralight, fontFamily.light]),
     );
+  });
+});
+
+describe('weather-adjusted palettes keep contrast', () => {
+  const conditions = [
+    'clear',
+    'partlyCloudy',
+    'overcast',
+    'fog',
+    'drizzle',
+    'rain',
+    'snow',
+    'thunder',
+  ] as const;
+  const cases = Object.values(skyPalettes).flatMap((p) =>
+    conditions.map((c) => [`${p.name} ${c}`, p, c] as const),
+  );
+  it.each(cases)('%s', (_n, base, condition) => {
+    const p = applyWeatherToPalette(base, {
+      condition,
+      intensity: 'heavy',
+      freezing: false,
+      cloudCover: 1,
+      temperatureF: 30,
+      isDay: true,
+      observedAt: new Date(0),
+    });
+    for (const under of ['background', 'skyTop', 'skyBottom'] as const) {
+      expect(contrastRatio(p.ink, p[under])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(p.inkMuted, p[under])).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const under of ['skyTop', 'skyBottom'] as const) {
+      for (const fill of [p.glass, p.glassStrong]) {
+        const seen = compositeOver(fill, p[under]);
+        expect(contrastRatio(p.ink, seen)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(p.inkMuted, seen)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });
