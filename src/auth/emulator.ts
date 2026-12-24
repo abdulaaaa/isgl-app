@@ -1,6 +1,9 @@
 import { Platform } from 'react-native';
 
-/** The local Firebase emulators' address. */
+/**
+ * The local Firebase emulators' address. On an Android device or emulator, forward the ports first:
+ * `adb reverse tcp:9099 tcp:9099`, and the same for 5001 and 8080.
+ */
 export const EMULATOR_HOST = '127.0.0.1';
 
 const LOCAL_HOSTNAMES = ['localhost', '127.0.0.1'];
