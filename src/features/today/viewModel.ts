@@ -5,9 +5,13 @@ import type { ResolvedDay } from '../../domain/types';
 
 export type RowState = 'passed' | 'current' | 'next' | 'future' | 'none';
 
+/** Shown when the masjid has not published a khateeb for a Jumu'ah. */
+export const UNKNOWN_KHATEEB = 'Unknown';
+
 export interface Congregation {
   label: string;
   time: string;
+  khateeb: string;
 }
 
 export interface TodayRow {
@@ -143,7 +147,11 @@ export function buildTodayRows(
   }
 
   if (day.isFriday && day.jumuah.length > 0) {
-    const congregations = day.jumuah.map((j) => ({ label: j.label, time: fmt(j.at) }));
+    const congregations = day.jumuah.map((j) => ({
+      label: j.label,
+      time: fmt(j.at),
+      khateeb: j.khateeb ?? UNKNOWN_KHATEEB,
+    }));
     // In winter the first congregation can precede the Dhuhr athan.
     const starts = [day.athan.dhuhr, ...day.jumuah.map((j) => j.at)].filter(
       (d): d is Date => d !== null,
@@ -158,7 +166,7 @@ export function buildTodayRows(
       start,
       isPrayer: true,
       spoken: `Jumu'ah. Dhuhr Athan ${fmt(day.athan.dhuhr)}. Congregations: ${congregations
-        .map((c) => `${c.label} ${c.time}`)
+        .map((c) => `${c.label} ${c.time}, khateeb ${c.khateeb}`)
         .join(', ')}.`,
     });
   } else {
@@ -255,6 +263,7 @@ export function upcomingJumuah(
     congregations: state.day.jumuah.map((j) => ({
       label: j.label,
       time: formatTime(j.at, timeZone),
+      khateeb: j.khateeb ?? UNKNOWN_KHATEEB,
     })),
   };
 }
