@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   Text,
   TextInput,
@@ -61,6 +62,8 @@ export function TextField({
             backgroundColor: palette.surface,
             textAlignVertical: input.multiline ? 'top' : 'center',
           },
+          // The border above already shows focus, so browsers needn't add their own ring.
+          Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null,
         ]}
       />
       {error ? (

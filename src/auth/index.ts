@@ -143,7 +143,8 @@ export async function callFunction<T>(name: string, data: unknown): Promise<T> {
   const auth = await load();
   await auth.ready();
   const { call } = await importFunctions();
-  return call<T>(name, data);
+  // Firebase sends an undefined field as null, which the server refuses; JSON leaves it out.
+  return call<T>(name, JSON.parse(JSON.stringify(data ?? null)));
 }
 
 /** For tests against the Auth emulator, which accepts an unsigned JSON id token. */
