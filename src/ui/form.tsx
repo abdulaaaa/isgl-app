@@ -88,7 +88,8 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary' | 'danger';
+  /** `quiet` is for things people rarely want: underlined text, with a full-size touch area. */
+  kind?: 'primary' | 'secondary' | 'danger' | 'quiet';
   busy?: boolean;
   disabled?: boolean;
   icon?: IconName;
@@ -99,7 +100,14 @@ export function Button({
   const { palette, type } = useTheme();
   const off = busy || disabled;
   const color =
-    kind === 'primary' ? palette.accentInk : kind === 'danger' ? palette.danger : palette.accent;
+    kind === 'primary'
+      ? palette.accentInk
+      : kind === 'danger'
+        ? palette.danger
+        : kind === 'quiet'
+          ? palette.ink
+          : palette.accent;
+  const quiet = kind === 'quiet';
   return (
     <Pressable
       testID={testID}
@@ -111,7 +119,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          minHeight: 52,
+          minHeight: quiet ? tokens.minTouchTarget : 52,
           paddingHorizontal: 20,
           paddingVertical: 12,
           borderRadius: tokens.radii.pill,
@@ -119,8 +127,9 @@ export function Button({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          backgroundColor: kind === 'primary' ? palette.accent : palette.surface,
-          borderWidth: kind === 'primary' ? 0 : 1,
+          backgroundColor:
+            kind === 'primary' ? palette.accent : quiet ? 'transparent' : palette.surface,
+          borderWidth: kind === 'primary' || quiet ? 0 : 1,
           borderColor: color,
           opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
         },
@@ -134,8 +143,9 @@ export function Button({
       ) : null}
       <Text
         style={[
-          type.body,
-          { color, fontFamily: fontFamily.semibold, flexShrink: 1, textAlign: 'center' },
+          quiet ? type.callout : type.body,
+          { color, flexShrink: 1, textAlign: 'center' },
+          quiet ? { textDecorationLine: 'underline' } : { fontFamily: fontFamily.semibold },
         ]}
       >
         {label}
