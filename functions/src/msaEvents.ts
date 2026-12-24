@@ -29,8 +29,8 @@ export async function msaEventsReply(
     if (!res.ok) throw new Error(`BoilerLink responded ${res.status}`);
     return {
       status: 200,
-      // Hosting's CDN keeps each month for an hour, so BoilerLink sees few requests.
-      cacheControl: 'public, max-age=300, s-maxage=3600',
+      // Hosting's CDN keeps each month for five minutes, so BoilerLink sees few requests.
+      cacheControl: 'public, max-age=60, s-maxage=300',
       body: { value: publicMsaRows(await res.json()) },
     };
   } catch (e) {

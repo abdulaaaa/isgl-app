@@ -33,6 +33,15 @@ describe('hosting rewrites', () => {
     });
   });
 
+  it('sends the khateeb refresh path to its function, ahead of the app shell', () => {
+    const at = (source: string) => hosting.rewrites.findIndex((r) => r.source === source);
+    expect(hosting.rewrites[at('/api/refresh.json')]).toEqual({
+      source: '/api/refresh.json',
+      function: { functionId: 'refreshKhateebs', region: 'us-central1' },
+    });
+    expect(at('/api/refresh.json')).toBeLessThan(at('**/!(*.*)'));
+  });
+
   it('deploys that function together with the site, so the path never points at nothing', () => {
     const pkg = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8')) as {
       scripts: Record<string, string>;

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import {
   MonthScheduleDocSchema,
   SyncMetaDocSchema,
@@ -13,10 +14,27 @@ import type { KhateebMap } from './khateebs';
 
 export const MASJID_TIME_ZONE = 'America/Indiana/Indianapolis';
 
-export interface ScheduleStore {
+/** meta/khateebs: when the refresh slot was last claimed and when the sheet was last read. */
+const KhateebStateSchema = z.object({
+  slotAt: z.string().optional(),
+  readAt: z.string().optional(),
+});
+export type KhateebState = z.infer<typeof KhateebStateSchema>;
+
+/** All reads must come before the first write (a Firestore transaction rule). */
+export interface ScheduleTx {
   getMonth(month: string): Promise<MonthScheduleDoc | null>;
   getMeta(): Promise<SyncMetaDoc | null>;
-  commit(writes: { months: MonthScheduleDoc[]; meta: SyncMetaDoc }): Promise<void>;
+  getKhateebState(): Promise<KhateebState | null>;
+  setMonth(month: MonthScheduleDoc): void;
+  setMeta(meta: SyncMetaDoc): void;
+  setKhateebState(state: KhateebState): void;
+}
+
+export interface ScheduleStore {
+  getMonth(month: string): Promise<MonthScheduleDoc | null>;
+  /** Atomic. `fn` runs again if what it read changed, so it must have no other side effects. */
+  transaction<T>(fn: (tx: ScheduleTx) => Promise<T>): Promise<T>;
 }
 
 export interface Logger {
@@ -24,7 +42,7 @@ export interface Logger {
   warn(msg: string): void;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+export const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Masjid-local calendar date of an instant, as {y, m, d}. */
 export function localDate(now: Date, timeZone: string = MASJID_TIME_ZONE) {
@@ -99,8 +117,15 @@ export function mergeMonth(
 
 const isFriday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 5;
 
+/** A sheet with no Friday rows is treated as unreadable, so it never wipes stored names. */
+export async function readKhateebs(fetchKhateebs: () => Promise<KhateebMap>): Promise<KhateebMap> {
+  const map = await fetchKhateebs();
+  if (map.size === 0) throw new Error('Khutbah sheet has no Friday rows');
+  return map;
+}
+
 /** Sets khateeb on each congregation of a Friday by order: 1st, 2nd, null after. */
-function attachKhateebs(days: DayScheduleDoc[], map: KhateebMap): DayScheduleDoc[] {
+export function attachKhateebs(days: DayScheduleDoc[], map: KhateebMap): DayScheduleDoc[] {
   return days.map((day) => {
     if (!isFriday(day.date)) return day;
     const k = map.get(day.date);
@@ -136,8 +161,9 @@ export async function syncSchedules(deps: {
   store: ScheduleStore;
   log: Logger;
   fetchKhateebs?: () => Promise<KhateebMap>;
+  clock?: () => Date;
 }): Promise<{ changedMonths: string[] }> {
-  const { now, store, log } = deps;
+  const { now, store, log, clock = () => new Date() } = deps;
   const nowIso = now.toISOString();
   const { y, m } = localDate(now);
   const currentMonth = `${y}-${pad(m)}`;
@@ -148,95 +174,140 @@ export async function syncSchedules(deps: {
   }
   const { timezone, months } = normalize(raw, nowIso, (m) => log.warn(m));
   let khateebs: KhateebMap | null = null;
+  let sheetReadAt: string | null = null;
   if (deps.fetchKhateebs) {
+    const startedAt = clock().toISOString();
     try {
-      khateebs = await deps.fetchKhateebs();
+      khateebs = await readKhateebs(deps.fetchKhateebs);
+      sheetReadAt = startedAt;
     } catch (e) {
       log.warn(`Khutbah sheet fetch failed, keeping stored khateebs: ${(e as Error).message}`);
     }
   }
-  const meta = (await store.getMeta()) ?? {
-    lastSyncedAt: nowIso,
-    months: {},
-    schemaVersion: SCHEMA_VERSION,
-  };
-  const metaMonths: SyncMetaDoc['months'] = { ...meta.months };
-  const changed: MonthScheduleDoc[] = [];
-  for (const [month, days] of [...months.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const existing = await store.getMonth(month);
-    let incoming = days;
-    if (deps.fetchKhateebs) {
-      incoming = khateebs ? attachKhateebs(days, khateebs) : carryOverKhateebs(days, existing);
-    }
-    const merged = MonthScheduleDocSchema.parse(
-      mergeMonth(existing, incoming, { month, timezone, fetchedAt: nowIso }),
+  const fetched = [...months.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const changedMonths = await store.transaction(async (tx) => {
+    const state = await tx.getKhateebState();
+    const meta = await tx.getMeta();
+    const stored = await Promise.all(fetched.map(([month]) => tx.getMonth(month)));
+    // A refresh that read the sheet after this run did has newer names than ours.
+    const outdated = sheetReadAt !== null && (state?.readAt ?? '') > sheetReadAt;
+    const metaMonths: SyncMetaDoc['months'] = { ...meta?.months };
+    const changed: MonthScheduleDoc[] = [];
+    fetched.forEach(([month, days], i) => {
+      const existing = stored[i]!;
+      let incoming = days;
+      if (deps.fetchKhateebs) {
+        if (khateebs) incoming = attachKhateebs(incoming, khateebs);
+        if (!khateebs || outdated) incoming = carryOverKhateebs(incoming, existing);
+      }
+      const merged = MonthScheduleDocSchema.parse(
+        mergeMonth(existing, incoming, { month, timezone, fetchedAt: nowIso }),
+      );
+      if (existing?.hash !== merged.hash) {
+        changed.push(merged);
+        metaMonths[month] = { hash: merged.hash };
+      }
+    });
+    changed.forEach((doc) => tx.setMonth(doc));
+    tx.setMeta(
+      SyncMetaDocSchema.parse({
+        lastSyncedAt: nowIso,
+        months: metaMonths,
+        schemaVersion: SCHEMA_VERSION,
+      }),
     );
-    if (existing?.hash !== merged.hash) {
-      changed.push(merged);
-      metaMonths[month] = { hash: merged.hash };
-    }
-  }
-  const newMeta = SyncMetaDocSchema.parse({
-    lastSyncedAt: nowIso,
-    months: metaMonths,
-    schemaVersion: SCHEMA_VERSION,
+    if (sheetReadAt && !outdated) tx.setKhateebState({ ...state, readAt: sheetReadAt });
+    return changed.map((c) => c.month);
   });
-  await store.commit({ months: changed, meta: newMeta });
   log.info(
-    `Sync ok: range ${range.start}..${range.end}, changed months: ${changed.map((m) => m.month).join(',') || 'none'}`,
+    `Sync ok: range ${range.start}..${range.end}, changed months: ${changedMonths.join(',') || 'none'}`,
   );
-  return { changedMonths: changed.map((m) => m.month) };
+  return { changedMonths };
 }
 
 /** In-memory store for tests. */
 export class MemoryStore implements ScheduleStore {
   months = new Map<string, MonthScheduleDoc>();
   meta: SyncMetaDoc | null = null;
+  khateebState: KhateebState | null = null;
   commits = 0;
   failNextCommit = false;
+  /** Runs once, between a transaction's work and its commit, to stage a competing write. */
+  beforeCommit: (() => Promise<void>) | null = null;
+  private version = 0;
   async getMonth(month: string) {
     return this.months.get(month) ?? null;
   }
-  async getMeta() {
-    return this.meta;
-  }
-  async commit(w: { months: MonthScheduleDoc[]; meta: SyncMetaDoc }) {
-    if (this.failNextCommit) {
-      this.failNextCommit = false;
-      throw new Error('injected commit failure');
+  async transaction<T>(fn: (tx: ScheduleTx) => Promise<T>): Promise<T> {
+    for (;;) {
+      const version = this.version;
+      const writes: (() => void)[] = [];
+      const read = async <V>(value: V) => {
+        if (writes.length > 0) throw new Error('read after write in a transaction');
+        return value;
+      };
+      const result = await fn({
+        getMonth: (month) => read(this.months.get(month) ?? null),
+        getMeta: () => read(this.meta),
+        getKhateebState: () => read(this.khateebState),
+        setMonth: (doc) => writes.push(() => this.months.set(doc.month, doc)),
+        setMeta: (meta) => writes.push(() => (this.meta = meta)),
+        setKhateebState: (state) => writes.push(() => (this.khateebState = state)),
+      });
+      const hook = this.beforeCommit;
+      this.beforeCommit = null;
+      await hook?.();
+      if (this.version !== version) continue;
+      if (writes.length === 0) return result;
+      if (this.failNextCommit) {
+        this.failNextCommit = false;
+        throw new Error('injected commit failure');
+      }
+      writes.forEach((write) => write());
+      this.commits++;
+      this.version++;
+      return result;
     }
-    this.commits++;
-    for (const m of w.months) this.months.set(m.month, m);
-    this.meta = w.meta;
   }
 }
 
 /** Minimal structural type of the firebase-admin Firestore bits we use. */
+interface Snapshot {
+  exists: boolean;
+  data(): unknown;
+}
 interface FirestoreLike {
   collection(name: string): { doc(id: string): unknown };
   doc(path: string): unknown;
-  batch(): { set(ref: never, data: unknown): unknown; commit(): Promise<unknown> };
+  runTransaction<T>(
+    fn: (t: {
+      get(ref: never): Promise<Snapshot>;
+      set(ref: never, data: unknown): unknown;
+    }) => Promise<T>,
+  ): Promise<T>;
 }
 
 export function firestoreStore(db: FirestoreLike): ScheduleStore {
-  type Ref = { get(): Promise<{ exists: boolean; data(): unknown }> };
-  const monthRef = (m: string) => db.collection('schedules').doc(m) as Ref;
-  const metaRef = () => db.doc('meta/sync') as Ref;
+  const monthRef = (m: string) => db.collection('schedules').doc(m) as never;
+  const metaRef = () => db.doc('meta/sync') as never;
+  const khateebRef = () => db.doc('meta/khateebs') as never;
+  const parse = <T>(schema: { parse(data: unknown): T }, s: Snapshot) =>
+    s.exists ? schema.parse(s.data()) : null;
   return {
     async getMonth(month) {
-      const s = await monthRef(month).get();
-      return s.exists ? MonthScheduleDocSchema.parse(s.data()) : null;
+      const ref = monthRef(month) as { get(): Promise<Snapshot> };
+      return parse(MonthScheduleDocSchema, await ref.get());
     },
-    async getMeta() {
-      const s = await metaRef().get();
-      return s.exists ? SyncMetaDocSchema.parse(s.data()) : null;
-    },
-    async commit({ months, meta }) {
-      const batch = db.batch();
-      for (const m of months)
-        batch.set(monthRef(m.month) as never, MonthScheduleDocSchema.parse(m));
-      batch.set(metaRef() as never, SyncMetaDocSchema.parse(meta));
-      await batch.commit();
-    },
+    transaction: (fn) =>
+      db.runTransaction((t) =>
+        fn({
+          getMonth: async (m) => parse(MonthScheduleDocSchema, await t.get(monthRef(m))),
+          getMeta: async () => parse(SyncMetaDocSchema, await t.get(metaRef())),
+          getKhateebState: async () => parse(KhateebStateSchema, await t.get(khateebRef())),
+          setMonth: (doc) => void t.set(monthRef(doc.month), MonthScheduleDocSchema.parse(doc)),
+          setMeta: (meta) => void t.set(metaRef(), SyncMetaDocSchema.parse(meta)),
+          setKhateebState: (state) => void t.set(khateebRef(), KhateebStateSchema.parse(state)),
+        }),
+      ),
   };
 }
