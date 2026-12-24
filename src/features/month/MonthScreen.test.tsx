@@ -1,3 +1,4 @@
+import { FlatList } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -61,6 +62,19 @@ jest.setTimeout(15_000);
 const rowCount = () => screen.queryAllByTestId(/^row-\d{4}-\d{2}-\d{2}$/).length;
 
 describe('MonthScreen', () => {
+  it('scrolls to today on the current month only', async () => {
+    const spy = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
+    await setup({ '2026-12': DEC(), '2027-01': makeMonth('2027-01', days(31)) });
+    await waitFor(() => expect(rowCount()).toBe(31));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]![0]).toMatchObject({ index: 22 });
+    spy.mockClear();
+    fireEvent.press(screen.getByLabelText('Next month'));
+    await waitFor(() => expect(screen.queryByTestId('row-2027-01-05')).toBeTruthy());
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
   it('labels weekdays with two letters so Tuesday/Thursday and Saturday/Sunday differ', async () => {
     await setup({ '2026-12': DEC() });
     await waitFor(() => expect(rowCount()).toBe(31));
@@ -141,14 +155,14 @@ describe('MonthScreen', () => {
   it('highlights and labels today, and the Today pill returns to the current month', async () => {
     await setup({ '2026-12': DEC(), '2027-01': makeMonth('2027-01', days(31)) });
     await screen.findByTestId('row-2026-12-23');
-    expect(screen.getAllByTestId('today-accent')).toHaveLength(1);
+    expect(screen.getAllByTestId('today-row')).toHaveLength(1);
     expect(screen.getByLabelText(/^Today\. Wednesday, December 23\./)).toBeTruthy();
     expect(screen.queryByLabelText('Go to current month')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Next month'));
     expect(await screen.findByText('January 2027')).toBeTruthy();
     await waitFor(() => expect(rowCount()).toBe(31));
-    expect(screen.queryByTestId('today-accent')).toBeNull();
+    expect(screen.queryByTestId('today-row')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Go to current month'));
     expect(await screen.findByText('December 2026')).toBeTruthy();
