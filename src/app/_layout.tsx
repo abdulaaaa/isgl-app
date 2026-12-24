@@ -1,4 +1,5 @@
 import '../notifications/backgroundTask'; // defines the top-up task at cold start; no registration here
+import '../notifications/foreground'; // show reminders that arrive while the app is open
 
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';

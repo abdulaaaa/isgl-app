@@ -1,12 +1,27 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { z } from 'zod';
+import {
+  calendarFeedOptionsSchema,
+  defaultCalendarFeedOptions,
+  type CalendarFeedOptions,
+} from '../domain/calendarFeed';
 import { zustandStorage } from './storage';
 
 export const PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 export type PrayerKey = (typeof PRAYERS)[number];
 
-const lead = z.union([z.literal(0), z.literal(5), z.literal(10), z.literal(15), z.literal(30)]);
+export const LEAD_MINUTES = [0, 5, 10, 15, 20, 30, 45, 60] as const;
+const lead = z.union([
+  z.literal(0),
+  z.literal(5),
+  z.literal(10),
+  z.literal(15),
+  z.literal(20),
+  z.literal(30),
+  z.literal(45),
+  z.literal(60),
+]);
 const jumuahLead = z.union([
   z.literal(0),
   z.literal(5),
@@ -44,7 +59,11 @@ export const settingsSchema = z.object({
     }),
     extras: z.object({ sunrise: z.boolean(), duha: z.boolean(), lastThird: z.boolean() }),
     sound: z.enum(['default', 'silent']),
+    /** Heads-up the evening before an Iqamah/Jumu'ah time changes, and when ISGL revises one. */
+    timeChanges: z.boolean().default(true),
   }),
+  /** Options for the subscribable prayer-times calendar (see src/domain/calendarFeed.ts). */
+  calendarFeed: calendarFeedOptionsSchema.default(defaultCalendarFeedOptions),
 });
 
 export type SettingsData = z.infer<typeof settingsSchema>;
@@ -74,7 +93,9 @@ export const getDefaults = (): SettingsData => ({
     jumuah: { enabled: true, leadMinutes: 60, perCongregation: false },
     extras: { sunrise: false, duha: false, lastThird: false },
     sound: 'default',
+    timeChanges: true,
   },
+  calendarFeed: defaultCalendarFeedOptions(),
 });
 
 export const defaults: SettingsData = getDefaults();
@@ -89,6 +110,8 @@ export interface SettingsActions {
   updateJumuah: (partial: Partial<SettingsData['notifications']['jumuah']>) => void;
   updateExtras: (partial: Partial<SettingsData['notifications']['extras']>) => void;
   setSound: (v: SettingsData['notifications']['sound']) => void;
+  setTimeChanges: (v: boolean) => void;
+  updateCalendarFeed: (partial: Partial<CalendarFeedOptions>) => void;
   resetAll: () => void;
 }
 
@@ -99,7 +122,8 @@ const clamp = (v: number, min: number, max: number) => {
   return Math.min(max, Math.max(min, n));
 };
 
-export const SETTINGS_VERSION = 1;
+/** 2: adds notifications.timeChanges and calendarFeed (filled with defaults by the schema). */
+export const SETTINGS_VERSION = 2;
 
 /** Versioned migration. Anything unusable falls back to defaults; never throws. */
 export function migrateSettings(persisted: unknown, version: number): SettingsData {
@@ -159,6 +183,10 @@ export const useSettings = create<SettingsState>()(
           },
         })),
       setSound: (sound) => set((s) => ({ notifications: { ...s.notifications, sound } })),
+      setTimeChanges: (timeChanges) =>
+        set((s) => ({ notifications: { ...s.notifications, timeChanges } })),
+      updateCalendarFeed: (partial) =>
+        set((s) => ({ calendarFeed: { ...s.calendarFeed, ...partial } })),
       resetAll: () => set(getDefaults()),
     }),
     {
@@ -171,6 +199,7 @@ export const useSettings = create<SettingsState>()(
         duhaOffsetMinutes: s.duhaOffsetMinutes,
         nightConvention: s.nightConvention,
         notifications: s.notifications,
+        calendarFeed: s.calendarFeed,
       }),
       migrate: (persisted, version) => migrateSettings(persisted, version),
       merge: (persisted, current) => {

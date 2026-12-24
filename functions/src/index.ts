@@ -8,6 +8,7 @@ import { createKhateebRefresh, refreshReply } from './khateebRefresh';
 import { fetchKhateebs } from './khateebs';
 import { fetchTimings } from './masjidal';
 import { msaEventsReply } from './msaEvents';
+import { prayerCalendarReply } from './prayerCalendar';
 import { firestoreStore, syncSchedules } from './sync';
 
 initializeApp();
@@ -70,5 +71,26 @@ export const refreshKhateebs = onRequest(
   async (req, res) => {
     const reply = await refreshReply(req.method, refresh);
     res.status(reply.status).set('Cache-Control', reply.cacheControl).json(reply.body);
+  },
+);
+
+// Served at /api/prayer-times.ics by a Hosting rewrite: a calendar feed people subscribe to from
+// Google, Apple or Outlook Calendar. Built from Firestore only, never Masjidal; the CDN caches each
+// set of options for an hour, so calendar apps polling it cost almost nothing.
+const calendarStore = firestoreStore(getFirestore() as never);
+export const prayerCalendar = onRequest(
+  { region: 'us-central1', memory: '256MiB', timeoutSeconds: 20, maxInstances: 2 },
+  async (req, res) => {
+    const reply = await prayerCalendarReply(
+      req.query as Record<string, unknown>,
+      calendarStore,
+      new Date(),
+      (m) => logger.warn(`Prayer calendar: ${m}`),
+    );
+    res
+      .status(reply.status)
+      .set('Cache-Control', reply.cacheControl)
+      .set('Content-Type', reply.contentType)
+      .send(reply.body);
   },
 );
