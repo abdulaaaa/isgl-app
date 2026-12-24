@@ -64,7 +64,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "web:setup": "setup-skia-web public",
-    "web:demo": "npm run web:setup && EXPO_PUBLIC_DEMO_SCHEDULE=1 expo start --web"
+    "web:demo": "npm run web:setup && EXPO_PUBLIC_DEMO_SCHEDULE=1 expo start --web",
+    "build:web": "npm run web:setup && expo export -p web --output-dir dist",
+    "deploy:web": "npm run build:web && npx --prefix functions firebase deploy --only hosting --project isgl-community-portal"
   },
   "private": true
 }

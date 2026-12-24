@@ -62,6 +62,15 @@ The function and Firestore live in ISGL's Firebase project (`.firebaserc`).
 
 `functions/scripts/probe.sh` makes a single Masjidal request for inspecting the API. Masjidal blocks repeated calls, so use it sparingly.
 
+## Web version
+
+A web build is live at **https://isgl-prayer.web.app** (a separate Firebase Hosting site; the portal's site is untouched). Prayer reminders need the phone app.
+
+```bash
+npm run build:web     # static export to dist/
+npm run deploy:web    # build, then deploy only the isgl-prayer hosting site
+```
+
 ## Builds
 
 `eas.json` has three profiles: `development` (dev client, internal), `preview` (internal; APK on Android) and `production`.
