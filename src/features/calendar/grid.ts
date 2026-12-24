@@ -151,7 +151,11 @@ export function hijriMonthOf(date: string, offset: number): { year: number; mont
   return { year: h.year, month: h.month };
 }
 
-export function cellA11yLabel(cell: CalendarCell, occasionCount: number): string {
+export function cellA11yLabel(
+  cell: CalendarCell,
+  occasionCount: number,
+  extras: readonly string[] = [],
+): string {
   const [y, m, d] = cell.date.split('-').map(Number) as [number, number, number];
   const parts = [
     `${WEEKDAY_NAMES[weekdayOf(cell.date)]} ${d} ${GREGORIAN_MONTHS[m - 1]} ${y}`,
@@ -160,5 +164,6 @@ export function cellA11yLabel(cell: CalendarCell, occasionCount: number): string
   if (cell.isToday) parts.push('Today');
   if (occasionCount > 0)
     parts.push(`${occasionCount} ${occasionCount === 1 ? 'occasion' : 'occasions'}`);
+  parts.push(...extras);
   return parts.join(', ');
 }

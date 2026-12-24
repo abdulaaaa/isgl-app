@@ -1,13 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MASJID } from '../../config/masjid';
+import {
+  PURDUE_CALENDAR,
+  purdueEventsBetween,
+  type AcademicEvent,
+} from '../../config/purdueCalendar';
 import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { HIJRI_MONTHS, hijriToGregorian } from '../../domain/hijri';
 import { occasionsBetween, type DatedOccasion } from '../../domain/occasions';
 import { localDateOf, monthOf } from '../../domain/time';
+import { isWhiteDay, whiteDayRanges } from '../../domain/whiteDays';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
 import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
@@ -40,6 +46,18 @@ const occasionDate = (date: string) => {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return `${d} ${GREGORIAN_MONTHS[m - 1]} ${y}`;
 };
+
+/** "25 December", "28–30 December" or "30 November – 2 December", without the year. */
+export function rangeLabel(start: string, end: string): string {
+  const [, sm, sd] = start.split('-').map(Number) as [number, number, number];
+  const [, em, ed] = end.split('-').map(Number) as [number, number, number];
+  if (start === end) return `${sd} ${GREGORIAN_MONTHS[sm - 1]}`;
+  if (sm === em) return `${sd}\u2013${ed} ${GREGORIAN_MONTHS[sm - 1]}`;
+  return `${sd} ${GREGORIAN_MONTHS[sm - 1]} \u2013 ${ed} ${GREGORIAN_MONTHS[em - 1]}`;
+}
+
+// Purdue's marker colour: an old-gold tone with enough contrast on each background.
+const purdueColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#D9BE7C' : '#8A6A14');
 
 export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   const { palette, type } = useTheme();
@@ -101,6 +119,16 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
     for (const o of occasions) m.set(o.date, [...(m.get(o.date) ?? []), o]);
     return m;
   }, [occasions]);
+
+  const whiteRanges = useMemo(() => whiteDayRanges(cells), [cells]);
+  const purdueEvents = useMemo(() => {
+    const first = cells[0]?.date;
+    const last = cells[cells.length - 1]?.date;
+    return first && last ? purdueEventsBetween(first, last) : [];
+  }, [cells]);
+  const purdueOn = (date: string): AcademicEvent[] =>
+    purdueEvents.filter((e) => e.start <= date && e.end >= date);
+  const pColor = purdueColor(palette.scheme);
 
   const title =
     mode === 'gregorian' ? gregorianMonthTitle(gMonth) : hijriMonthTitle(hMonth.year, hMonth.month);
@@ -168,6 +196,48 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
 
   const selectedCell = selected ? cells.find((c) => c.date === selected) : undefined;
   const selectedOccasions = selected ? (byDate.get(selected) ?? []) : [];
+  const selectedWhite = selectedCell ? isWhiteDay(selectedCell.hijri) : false;
+  const selectedPurdue = selected ? purdueOn(selected) : [];
+
+  const dot = (testID: string, color: string, hollow = false) => (
+    <View
+      testID={testID}
+      style={{
+        width: 6,
+        height: 6,
+        borderRadius: 3,
+        marginHorizontal: 1,
+        backgroundColor: hollow ? 'transparent' : color,
+        borderWidth: hollow ? 1.5 : 0,
+        borderColor: color,
+      }}
+    />
+  );
+
+  const sectionHeader = (label: string, color: string, hollow = false) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+      {dot(`legend-${label}`, color, hollow)}
+      <Text
+        accessibilityRole="header"
+        style={[type.headline, { color: palette.ink, marginLeft: 8 }]}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+
+  const purdueRow = (e: AcademicEvent, showDate: boolean) => (
+    <View key={`${e.name}-${e.start}`} style={{ paddingVertical: 4 }}>
+      <Text style={[type.body, { color: palette.ink }]}>{e.name}</Text>
+      {showDate ? (
+        <Text style={[type.caption, { color: palette.inkMuted }]}>
+          {rangeLabel(e.start, e.end)}
+        </Text>
+      ) : (
+        <Text style={[type.caption, { color: palette.inkMuted }]}>Purdue academic calendar</Text>
+      )}
+    </View>
+  );
 
   const occasionRow = (o: DatedOccasion, showDate: boolean) => (
     <View key={`${o.id}-${o.date}`} style={{ paddingVertical: 4 }}>
@@ -328,8 +398,14 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         {weeks.map((week, wi) => (
           <View key={wi} style={{ flexDirection: 'row' }}>
             {week.map((cell) => {
-              if (!cell.inMonth) return <View key={cell.date} style={{ flex: 1, height: 56 }} />;
+              if (!cell.inMonth) return <View key={cell.date} style={{ flex: 1, height: 60 }} />;
               const occ = byDate.get(cell.date) ?? [];
+              const white = isWhiteDay(cell.hijri);
+              const purdue = purdueOn(cell.date);
+              const extras = [
+                ...(white ? ['White day'] : []),
+                ...purdue.map((e) => `Purdue: ${e.name}`),
+              ];
               const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
               const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
               const isSel = selected === cell.date;
@@ -338,12 +414,13 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                   key={cell.date}
                   testID={`cell-${cell.date}`}
                   accessibilityRole="button"
-                  accessibilityLabel={cellA11yLabel(cell, occ.length)}
+                  accessibilityLabel={cellA11yLabel(cell, occ.length, extras)}
                   accessibilityState={{ selected: isSel }}
                   onPress={() => onCellPress(cell)}
                   style={{
                     flex: 1,
-                    height: 56,
+                    height: 60,
+                    paddingBottom: 8,
                     minWidth: 44,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -365,19 +442,21 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                   >
                     {small}
                   </Text>
-                  {occ.length > 0 ? (
+                  {occ.length > 0 || white || purdue.length > 0 ? (
                     <View
-                      testID={`dot-${cell.date}`}
                       style={{
                         position: 'absolute',
-                        top: 4,
-                        right: 6,
-                        width: 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: palette.accent,
+                        bottom: 3,
+                        left: 0,
+                        right: 0,
+                        flexDirection: 'row',
+                        justifyContent: 'center',
                       }}
-                    />
+                    >
+                      {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
+                      {white ? dot(`dot-white-${cell.date}`, palette.ink, true) : null}
+                      {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
+                    </View>
                   ) : null}
                 </Pressable>
               );
@@ -402,13 +481,22 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           <Text style={[type.callout, { color: palette.accent }]}>
             {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
           </Text>
-          {selectedOccasions.length === 0 ? (
+          {selectedOccasions.length === 0 && !selectedWhite && selectedPurdue.length === 0 ? (
             <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
               No occasions
             </Text>
           ) : (
             <View style={{ marginTop: 6 }}>
               {selectedOccasions.map((o) => occasionRow(o, false))}
+              {selectedWhite ? (
+                <View style={{ paddingVertical: 4 }}>
+                  <Text style={[type.body, { color: palette.ink }]}>White day (Ayyam al-Bid)</Text>
+                  <Text style={[type.caption, { color: palette.inkMuted }]}>
+                    Recommended voluntary fast
+                  </Text>
+                </View>
+              ) : null}
+              {selectedPurdue.map((e) => purdueRow(e, false))}
             </View>
           )}
           <Pressable
@@ -429,10 +517,8 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         </View>
       ) : null}
 
-      <View testID="occasion-list" style={{ marginTop: 20 }}>
-        <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
-          Upcoming in this month
-        </Text>
+      <View testID="occasion-list" style={{ marginTop: 4 }}>
+        {sectionHeader('Islamic occasions', palette.accent)}
         {occasions.length === 0 ? (
           <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
             No occasions this month
@@ -440,6 +526,49 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         ) : (
           occasions.map((o) => occasionRow(o, true))
         )}
+      </View>
+
+      <View testID="white-days-list">
+        {sectionHeader('White days', palette.ink, true)}
+        <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+          Ayyam al-Bid, the 13th, 14th and 15th of the Hijri month: a recommended voluntary fast.
+          Not marked in Ramadan, or on 13 Dhul-Hijjah (a day of Tashreeq).
+        </Text>
+        {whiteRanges.length === 0 ? (
+          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+            No white days this month
+          </Text>
+        ) : (
+          whiteRanges.map((r) => (
+            <Text key={r.start} style={[type.body, { color: palette.ink, paddingVertical: 4 }]}>
+              {rangeLabel(r.start, r.end)}
+            </Text>
+          ))
+        )}
+      </View>
+
+      <View testID="purdue-list">
+        {sectionHeader('Purdue calendar', pColor)}
+        {purdueEvents.length === 0 ? (
+          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+            No Purdue dates this month
+          </Text>
+        ) : (
+          purdueEvents.map((e) => purdueRow(e, true))
+        )}
+        <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
+          {PURDUE_CALENDAR.note}
+        </Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Purdue Registrar academic calendar"
+          onPress={() => Linking.openURL(PURDUE_CALENDAR.sourceUrl).catch(() => undefined)}
+          style={{ minHeight: 44, justifyContent: 'center' }}
+        >
+          <Text style={[type.callout, { color: palette.accent }]}>
+            Check the Purdue Registrar calendar
+          </Text>
+        </Pressable>
       </View>
     </ScrollView>
   );
