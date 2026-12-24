@@ -15,6 +15,7 @@ import {
 } from './admin';
 import { memoryFobStore } from './memoryStore.testutil';
 import { fobManager } from './roles';
+import { personKey } from './store';
 
 const NOW = Date.parse('2026-03-10T17:00:00Z');
 const TODAY = '2026-03-10';
@@ -510,13 +511,14 @@ describe('the other changes', () => {
     ]);
   });
 
-  it('does not list a request as its own other request after a move', async () => {
+  it('moves every record of a shared fob to the new number', async () => {
     const t = setup();
     t.holding('r1', 'active', '100', {}, { otherRequestIds: ['r2'] });
     t.addRequest(request('r2', { status: 'active', fobKey: '100' }));
     await t.run({ action: 'setFobNumber', requestId: 'r2', fobNumber: '200' });
-    expect(t.getFob('200')).toMatchObject({ requestId: 'r2', otherRequestIds: [] });
-    expect(t.getFob('100')).toMatchObject({ requestId: 'r1' });
+    expect(t.getFob('200')).toMatchObject({ requestId: 'r1', otherRequestIds: ['r2'] });
+    expect(t.getFob('100')).toBeNull();
+    expect([t.req('r1').fobKey, t.req('r2').fobKey]).toEqual(['200', '200']);
   });
 
   it('adds a missing number, and a lost fob still needs a door update', async () => {
@@ -580,8 +582,24 @@ describe('the other changes', () => {
     const t = setup();
     t.holding('r1', 'active', '100', {}, { otherRequestIds: ['r2'] });
     t.addRequest(request('r2', { status: 'active', fobKey: '100' }));
-    await t.run({ action: 'changeFob', requestId: 'r2', to: 'revoked' });
+    const { requests } = await t.run<RequestsReply>({ action: 'list', view: 'requests' });
+    expect(requests.map((x) => x.request.id)).toEqual(['r1']);
+    const reply = await t.run({ action: 'changeFob', requestId: 'r2', to: 'revoked' });
     expect(t.getFob('100')).toMatchObject({ status: 'revoked', requestId: 'r1' });
+    expect([t.req('r1').status, t.req('r2').status]).toEqual(['revoked', 'revoked']);
+    expect(reply.row.request.id).toBe('r1');
+    expect(t.types()).toEqual(['revoked']);
+  });
+
+  it('says to add a found fob back when it was already off the door', async () => {
+    const t = setup();
+    const doorUpdate = { state: 'done', by: 'A', at: 1 } as const;
+    t.holding('r1', 'lost', '100', {}, { doorUpdate });
+    const reply = await t.run({ action: 'changeFob', requestId: 'r1', to: 'active' });
+    expect(reply.events[0]).toMatchObject({
+      type: 'found',
+      note: 'It had been removed from the door system, so add it back there.',
+    });
   });
 
   it('scrubs a deleted member when the fob comes back', async () => {
@@ -607,8 +625,8 @@ describe('the other changes', () => {
   });
 
   it.each([
-    [null, 'No end date'],
-    ['2026-04-01', '2026-04-01'],
+    [null, 'No end date. It had been removed from the door system, so add it back there.'],
+    ['2026-04-01', '2026-04-01. It had been removed from the door system, so add it back there.'],
   ])('sets the expiry to %p', async (expiresAt, note) => {
     const t = setup();
     t.holding(
@@ -692,16 +710,16 @@ describe('the other changes', () => {
     expect(t.writes()).toBe(0);
     await set(true);
     await set(true);
-    expect(t.blocks()).toEqual(['uid-r1']);
+    expect(t.blocks()).toEqual([personKey('r1@example.com')]);
     await set(false);
     expect(t.blocks()).toEqual([]);
     expect(t.types()).toEqual(['blocked', 'unblocked']);
   });
 
-  it('cannot block a manager or a request without an account', async () => {
+  it('cannot block a manager or a request without an email', async () => {
     const t = setup();
     t.addRequest(request('staff', { uid: 'uid-staff' }));
-    t.addRequest(request('anon', { uid: null }));
+    t.addRequest(request('anon', { uid: null, email: '' }));
     const block = (requestId: string) => t.run({ action: 'setBlocked', requestId, blocked: true });
     await expect(block('staff')).rejects.toMatchObject({ code: 'manager-account' });
     await expect(block('anon')).rejects.toMatchObject({ code: 'not-found' });

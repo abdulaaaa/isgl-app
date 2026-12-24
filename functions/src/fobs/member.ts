@@ -16,7 +16,14 @@ import {
   type RequestReason,
   type RequestStatus,
 } from '../../../shared/fobs';
-import { changeFobStatus, changeRequest, scrubFob, scrubRequest } from './changes';
+import {
+  changeFobStatus,
+  changeRequest,
+  moveRepeats,
+  repeatsOf,
+  scrubFob,
+  scrubRequest,
+} from './changes';
 import { currentPin } from './doorPin';
 import { FobError, personKey, type FobStore, type FobTx } from './store';
 
@@ -271,6 +278,15 @@ function requestFob(
       throw new FobError('already-open');
     }
 
+    // Only one fob is being replaced: the newest one still in date.
+    const [lost] =
+      action.reason === 'lost'
+        ? active.sort(
+            (a, b) => Number(a.expired) - Number(b.expired) || b.r.createdAt - a.r.createdAt,
+          )
+        : [];
+    const repeats = await repeatsOf(tx, lost?.held?.fob);
+
     const created = newRequest(me, id, now, {
       kind: 'permanent',
       status: 'pending',
@@ -282,18 +298,12 @@ function requestFob(
     tx.putRequest(created);
     record(tx, 'created', created, now, byMember(me));
 
-    // Only one fob is being replaced: the newest one still in date.
-    const [lost] =
-      action.reason === 'lost'
-        ? active.sort(
-            (a, b) => Number(a.expired) - Number(b.expired) || b.r.createdAt - a.r.createdAt,
-          )
-        : [];
     if (lost) {
       tx.putRequest(changeRequest(lost.r, { status: 'lost' }, now));
       if (lost.held) {
         tx.putFob(lost.held.key, changeFobStatus(lost.held.fob, 'lost', lost.r, now));
       }
+      moveRepeats(tx, repeats, 'lost', now);
       record(tx, 'lost', lost.r, now, byMember(me));
     }
     return { request: view(created, null, now) };
@@ -386,10 +396,12 @@ function moveFob(
     const r = await ownRequest(tx, me, requestId);
     if (r.kind !== 'permanent' || !from.includes(r.status)) throw new FobError('wrong-status');
     const held = await fobOf(tx, r);
+    const repeats = await repeatsOf(tx, held?.fob);
     const next = changeRequest(r, { status: to }, now);
     const fob = held && changeFobStatus(held.fob, to, r, now);
     tx.putRequest(next);
     if (held && fob) tx.putFob(held.key, fob);
+    moveRepeats(tx, repeats, to, now);
     record(tx, event, r, now, byMember(me));
     return { request: view(next, fob, now) };
   });

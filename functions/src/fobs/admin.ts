@@ -15,10 +15,10 @@ import {
   type RequestKind,
   type RequestStatus,
 } from '../../../shared/fobs';
-import { changeFobStatus, changeRequest } from './changes';
+import { changeFobStatus, changeRequest, moveRepeats, repeatsOf } from './changes';
 import type { EmailedChange } from './email';
 import type { FobManager } from './roles';
-import { FobError, type FobStore, type FobTx } from './store';
+import { FobError, personKey, type FobStore, type FobTx } from './store';
 
 export type AdminDeps = {
   store: FobStore;
@@ -93,6 +93,15 @@ async function fobOf(tx: FobTx, r: FobRequest): Promise<{ key: string; fob: Fob 
   return fob && belongs(fob, r) ? { key: r.fobKey, fob } : null;
 }
 
+/** A repeat portal record of a fob stands for the request that holds it, so both act as one. */
+async function loadMain(tx: FobTx, id: string): Promise<FobRequest> {
+  const r = await load(tx, id);
+  const held = await fobOf(tx, r);
+  return held && held.fob.requestId !== r.id ? load(tx, held.fob.requestId) : r;
+}
+
+const ADD_BACK = 'It had been removed from the door system, so add it back there.';
+
 /** A change to a fob that leaves its status, issue date and door update as they were. */
 function touchFob(f: Fob, r: FobRequest, patch: Partial<Fob>, now: number): Fob {
   return {
@@ -166,7 +175,7 @@ async function apply(
   linkUid: string | null,
 ): Promise<Done> {
   const now = deps.now();
-  const r = await load(tx, action.requestId);
+  const r = await loadMain(tx, action.requestId);
   const allow = (to: RequestStatus) => refuse(canTransition(r.kind, r.status, to), 'wrong-status');
   const save = (patch: Partial<FobRequest>) => {
     const next = changeRequest(r, patch, now);
@@ -205,8 +214,10 @@ async function apply(
       // The table also lets pending go straight to active; this action does not.
       refuse(r.kind === 'permanent' && r.status === 'ready', 'wrong-status');
       const held = await fobOf(tx, r);
+      const repeats = await repeatsOf(tx, held?.fob);
       const next = save({ status: 'active' });
       if (held) tx.putFob(held.key, changeFobStatus(held.fob, 'active', r, now));
+      moveRepeats(tx, repeats, 'active', now);
       log('handedOver');
       return { request: next };
     }
@@ -228,7 +239,9 @@ async function apply(
       refuse(typed === null || typed !== r.fobKey, 'wrong-status');
       const held = await fobOf(tx, r);
       const key = await freeKey(tx, action.fobNumber);
+      const repeats = await repeatsOf(tx, held?.fob);
       const next = save({ fobKey: key, numberMissing: false });
+      for (const other of repeats) tx.putRequest(changeRequest(other, { fobKey: key }, now));
       const old = held?.fob;
       tx.putFob(
         key,
@@ -255,10 +268,16 @@ async function apply(
       refuse(r.kind === 'permanent' && (to !== 'active' || r.status === 'lost'), 'wrong-status');
       allow(to);
       const held = await fobOf(tx, r);
+      const repeats = await repeatsOf(tx, held?.fob);
       // An earlier approval message must not go out with the revocation email.
       const next = save({ status: to, ...(to === 'revoked' && { message: null }) });
       if (held) tx.putFob(held.key, changeFobStatus(held.fob, to, r, now));
-      log(to === 'active' ? 'found' : to, action.note || null);
+      moveRepeats(tx, repeats, to, now);
+      const addBack = to === 'active' && held?.fob.doorUpdate.state === 'done' ? ADD_BACK : '';
+      log(
+        to === 'active' ? 'found' : to,
+        [action.note, addBack].filter(Boolean).join('\n') || null,
+      );
       return { request: next, email: to === 'revoked' ? 'revoked' : undefined };
     }
     case 'revokeVisit': {
@@ -283,7 +302,8 @@ async function apply(
           now,
         ),
       );
-      log('expiryChanged', action.expiresAt ?? 'No end date');
+      const addBack = held.fob.doorUpdate.state === 'done' ? `. ${ADD_BACK}` : '';
+      log('expiryChanged', `${action.expiresAt ?? 'No end date'}${addBack}`);
       return { request: next };
     }
     case 'confirmDoorUpdate': {
@@ -298,7 +318,7 @@ async function apply(
       log('note', action.note);
       return { request: r };
     case 'linkMember': {
-      refuse(r.uid === null, 'wrong-status');
+      refuse(r.uid === null && !r.accountDeleted, 'wrong-status');
       refuse(linkUid !== null, 'not-found');
       const held = await fobOf(tx, r);
       const next = save({ uid: linkUid, email: r.email || action.email });
@@ -310,12 +330,12 @@ async function apply(
       return { request: next };
     }
     case 'setBlocked': {
-      const { uid } = r;
-      refuse(uid !== null, 'not-found');
-      if (action.blocked) refuse(!(await deps.isManager(uid)), 'manager-account');
-      if (((await tx.block(uid)) !== null) === action.blocked) return { request: r };
-      if (action.blocked) tx.putBlock(uid, { by: by.uid, at: now });
-      else tx.deleteBlock(uid);
+      refuse(r.email !== '', 'not-found');
+      const person = personKey(r.email);
+      if (action.blocked && r.uid) refuse(!(await deps.isManager(r.uid)), 'manager-account');
+      if (((await tx.block(person)) !== null) === action.blocked) return { request: r };
+      if (action.blocked) tx.putBlock(person, { by: by.uid, at: now });
+      else tx.deleteBlock(person);
       log(action.blocked ? 'blocked' : 'unblocked', action.note || null);
       return { request: r };
     }
@@ -447,8 +467,9 @@ async function list(
     };
   }
   const kind: RequestKind = view === 'requests' ? 'permanent' : 'visit';
+  const repeats = new Set(fobs.flatMap((f) => f.fob.otherRequestIds));
   const rows = requests
-    .filter((r) => r.kind === kind)
+    .filter((r) => r.kind === kind && !repeats.has(r.id))
     .sort(inListOrder)
     .map((r) => row(r, r.fobKey ? byKey.get(r.fobKey) : null, now));
   return view === 'requests' ? { requests: rows } : { visitors: rows };
@@ -456,7 +477,7 @@ async function list(
 
 async function detail(deps: AdminDeps, requestId: string): Promise<DetailReply> {
   const found = await deps.store.run(async (tx) => {
-    const r = await load(tx, requestId);
+    const r = await loadMain(tx, requestId);
     const byUid = r.uid ? await tx.requestsByUid(r.uid) : [];
     const byEmail = r.email ? await tx.requestsByEmail(r.email) : [];
     const others = new Map([...byUid, ...byEmail].map((o) => [o.id, o]));
@@ -464,12 +485,15 @@ async function detail(deps: AdminDeps, requestId: string): Promise<DetailReply> 
     return {
       request: r,
       others: [...others.values()],
-      blocked: r.uid ? (await tx.block(r.uid)) !== null : false,
+      blocked: r.email ? (await tx.block(personKey(r.email))) !== null : false,
     };
   });
   const { request } = found;
-  const [fobs, events] = await Promise.all([deps.store.allFobs(), deps.store.events(requestId)]);
+  const fobs = await deps.store.allFobs();
   const byKey = new Map(fobs.map((f) => [f.key, f.fob]));
+  const held = request.fobKey ? byKey.get(request.fobKey) : undefined;
+  const repeats = held && belongs(held, request) ? held.otherRequestIds : [];
+  const histories = await Promise.all([request.id, ...repeats].map((id) => deps.store.events(id)));
   const fobFor = (r: FobRequest) => (r.fobKey ? byKey.get(r.fobKey) : null);
   const now = new Date(deps.now());
   const email = normaliseEmail(request.email);
@@ -479,7 +503,10 @@ async function detail(deps: AdminDeps, requestId: string): Promise<DetailReply> 
     (email !== '' && normaliseEmail(f.holderEmail) === email);
   return {
     row: row(request, fobFor(request), now),
-    events: events.reverse(),
+    events: histories
+      .flat()
+      .reverse()
+      .sort((a, b) => b.at - a.at),
     others: found.others
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((o) => ({
@@ -489,7 +516,7 @@ async function detail(deps: AdminDeps, requestId: string): Promise<DetailReply> 
         createdAt: o.createdAt,
       })),
     blocked: found.blocked,
-    canLink: request.uid === null,
+    canLink: request.uid === null && !request.accountDeleted,
     heldFobs: fobs
       .filter(({ fob }) => fob.status === 'ready' || fob.status === 'active')
       .filter(({ fob }) => !belongs(fob, request) && samePerson(fob))
