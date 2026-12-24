@@ -57,6 +57,16 @@ beforeEach(() => {
 const rowCount = () => screen.queryAllByTestId(/^row-\d{4}-\d{2}-\d{2}$/).length;
 
 describe('MonthScreen', () => {
+  it('labels weekdays with two letters so Tuesday/Thursday and Saturday/Sunday differ', async () => {
+    await setup({ '2026-12': DEC() });
+    await waitFor(() => expect(rowCount()).toBe(31));
+    const row = (d: string) => screen.getByTestId(`row-${d}`);
+    expect(within(row('2026-12-01')).getByText(/^Tu/)).toBeTruthy();
+    expect(within(row('2026-12-03')).getByText(/^Th/)).toBeTruthy();
+    expect(within(row('2026-12-05')).getByText(/^Sa/)).toBeTruthy();
+    expect(within(row('2026-12-06')).getByText(/^Su/)).toBeTruthy();
+  });
+
   it.each([
     ['2027-02', 28, '2027-02-10'],
     ['2028-02', 29, '2028-02-10'],

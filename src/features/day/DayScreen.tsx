@@ -1,7 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { formatHijri, hijriFor } from '../../domain/hijri';
@@ -9,6 +8,7 @@ import { occasionsBetween } from '../../domain/occasions';
 import { addLocalDays } from '../../domain/time';
 import { useExtraTimes, useStableDay } from '../../hooks/useExtraTimes';
 import { useSettings } from '../../state/settings';
+import { BackBar } from '../../ui/BackBar';
 import { useTheme } from '../../ui/theme';
 import { PrayerList } from '../today/components/PrayerList';
 import { useToday } from '../today/hooks';
@@ -21,15 +21,9 @@ export function isValidDate(date: string | undefined): date is string {
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
 }
 
-function goBack() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/');
-}
-
 export default function DayScreen({ date }: { date: string | undefined }) {
   const { palette, type, tokens } = useTheme();
   const target = tokens.minTouchTarget;
-  const insets = useSafeAreaInsets();
   const valid = isValidDate(date);
   const shownDate = valid ? date : '1970-01-01';
   const { today, now } = useToday();
@@ -136,15 +130,20 @@ export default function DayScreen({ date }: { date: string | undefined }) {
       style={{ flex: 1, backgroundColor: palette.background }}
       contentContainerStyle={{ paddingBottom: tokens.spacing[8] }}
     >
+      <BackBar />
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: tokens.spacing[2],
-          paddingTop: insets.top + tokens.spacing[2],
+          paddingBottom: tokens.spacing[3],
         }}
       >
-        {iconButton('Back', '\u2039', goBack)}
+        {valid ? (
+          iconButton('Previous day', '\u2039', () => goTo(addLocalDays(shownDate, -1)))
+        ) : (
+          <View style={{ width: target }} />
+        )}
         <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
           <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
             {valid ? formatDateHeading(shownDate) : 'Day'}
@@ -159,10 +158,7 @@ export default function DayScreen({ date }: { date: string | undefined }) {
           ) : null}
         </View>
         {valid ? (
-          <View style={{ flexDirection: 'row' }}>
-            {iconButton('Previous day', '\u2039', () => goTo(addLocalDays(shownDate, -1)))}
-            {iconButton('Next day', '\u203a', () => goTo(addLocalDays(shownDate, 1)))}
-          </View>
+          iconButton('Next day', '\u203a', () => goTo(addLocalDays(shownDate, 1)))
         ) : (
           <View style={{ width: target }} />
         )}

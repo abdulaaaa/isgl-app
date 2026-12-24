@@ -7,6 +7,7 @@ import { addLocalDays } from '../../domain/time';
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
+import { BackBar } from '../../ui/BackBar';
 import { timeText, useTheme } from '../../ui/theme';
 import { useToday } from '../today/hooks';
 import {
@@ -111,12 +112,10 @@ export default function JumuahScreen() {
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: palette.background }}
-      contentContainerStyle={{
-        paddingVertical: tokens.spacing[4],
-        paddingBottom: tokens.spacing[8],
-      }}
+      contentContainerStyle={{ paddingBottom: tokens.spacing[8] }}
     >
-      <View style={{ paddingHorizontal: tokens.spacing[6], gap: 2 }}>
+      <BackBar title={'Jumu\u2019ah'} />
+      <View style={{ paddingHorizontal: tokens.spacing[6], paddingTop: tokens.spacing[4], gap: 2 }}>
         <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
           {formatDateHeading(friday)}
         </Text>

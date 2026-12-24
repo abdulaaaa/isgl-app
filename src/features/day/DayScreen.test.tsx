@@ -87,6 +87,8 @@ describe('DayScreen', () => {
 
   it('back button goes back, or home when there is no history', async () => {
     await renderDay('2026-12-23');
+    // Back is a labelled text control, so it can't be confused with the previous-day chevron.
+    expect(screen.getByText('Back')).toBeTruthy();
     (router.canGoBack as jest.Mock).mockReturnValue(true);
     await fireEvent.press(screen.getByLabelText('Back'));
     expect(router.back).toHaveBeenCalled();

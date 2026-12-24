@@ -125,7 +125,7 @@ export function MonthRowView({
             maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={[type.callout, { color: ink, fontFamily: fontFamily.semibold }]}
           >
-            {weekdayName(row.date)[0]}
+            {weekdayName(row.date).slice(0, 2)}
             <Text style={timeText}>{` ${row.dayOfMonth}`}</Text>
           </Text>
           <Text

@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 
 import { fakeSource } from '../../data/testUtils';
 import { appStorage } from '../../state/storage';
@@ -10,7 +11,12 @@ jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
 /* eslint-enable @typescript-eslint/no-require-imports */
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
+}));
 
 beforeEach(() => {
   appStorage.clearAll();
@@ -33,5 +39,13 @@ describe('JumuahScreen', () => {
     jest.setSystemTime(new Date('2027-02-08T17:00:00Z'));
     await render(<JumuahScreen />, { wrapper: makeWrap(fakeSource({})) });
     expect(await screen.findByText(/hasn.t published times for this Friday yet/)).toBeTruthy();
+  });
+
+  it('has its own Back control (the app hides the default header)', async () => {
+    await render(<JumuahScreen />, { wrapper: makeWrap() });
+    await screen.findByRole('header', { name: 'Friday 25 December' });
+    expect(screen.getByRole('header', { name: 'Jumu\u2019ah' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(router.back).toHaveBeenCalled();
   });
 });
