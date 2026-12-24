@@ -40,7 +40,7 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 - **Two callable functions** do everything: `fobMember` for a person's own requests and `fobAdmin` for managers. Each checks the caller's token and validates the action. The app never reads or writes the fob collections; `firestore.rules` denies them to every client.
 - **Managers** are looked up in the portal's own access list on every admin call, so removing someone there takes effect at once. The app has no role of its own to edit.
 - **Collections:** `fobRequests` (one per request), `fobs` (one per fob number, which is what stops a number being given out twice), `fobEvents` (append-only history), `fobBlocks` and `fobState`.
-- **Portal records** are read from the Realtime Database and copied into Firestore when a manager opens the list. Once someone changes a record in the app, the copy leaves it alone. The app never writes to portal records.
+- **Portal records** are read from the Realtime Database and copied into Firestore when someone opens Access, at most once a minute. Once someone changes a record in the app, the copy leaves it alone. The app never writes to portal records.
 - **Emails** go into the queue that the portal's script sends from. The app can't tell whether one was delivered, so it never says so.
 - **The door system isn't connected.** Marking a fob lost or revoked doesn't switch it off. The record stays flagged until a manager confirms they removed the number at the door.
 - **Visitor PIN:** the server returns today's PIN only for a visit that covers today and is approved, or for a same-day visit within the limits. The app holds it in memory while it is on screen.
