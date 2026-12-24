@@ -72,6 +72,18 @@ export function monthQueryOptions(source: ScheduleSource, month: string) {
   };
 }
 
+/** Re-reads a month held here once if it is not the version the server lists. */
+async function matchHash(client: QueryClient, month: string, hash: string): Promise<void> {
+  const queryKey = monthKey(month);
+  // A read already under way may have started before the change, so judge what it brings back.
+  await client
+    .getQueryCache()
+    .find({ queryKey })
+    ?.promise?.catch(() => {});
+  const held = client.getQueryData<MonthScheduleDoc | null>(queryKey);
+  if (held !== undefined && held?.hash !== hash) await client.invalidateQueries({ queryKey });
+}
+
 /**
  * Another person's refresh may have changed a month while the refresh reply we got was a cached
  * "nothing changed", so each read of syncMeta re-reads the months whose hash differs from it. This
@@ -83,10 +95,7 @@ export function syncMetaQueryOptions(source: ScheduleSource) {
     queryFn: async ({ client }: { client: QueryClient }) => {
       const meta = await source.getSyncMeta();
       for (const [month, { hash }] of Object.entries(meta?.months ?? {})) {
-        const cached = client.getQueryData<MonthScheduleDoc | null>(monthKey(month));
-        if (cached !== undefined && cached?.hash !== hash) {
-          void client.invalidateQueries({ queryKey: monthKey(month) }, { cancelRefetch: false });
-        }
+        void matchHash(client, month, hash);
       }
       return meta;
     },

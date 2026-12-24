@@ -83,3 +83,17 @@ Baseline (live site, 2026-12-24, compressed): JS 853 KB + CanvasKit 2,512 KB, al
 - `expo-splash-screen` is native, so phones need a new build. The web gets everything on deploy.
 - `firestore/lite` has no offline cache; the app already keeps its own saved copy.
 - Deploying is not part of this plan and needs a separate go-ahead.
+
+## Results (T8, 2026-12-24)
+
+Median of 3 runs, production builds of `main` and this branch, Chrome at 390×844, 10 Mbps, 60 ms latency, 4× CPU slowdown:
+
+|                                         | Before   | After  |
+| --------------------------------------- | -------- | ------ |
+| Something on screen                     | 4.9 s    | 0.1 s  |
+| App usable                              | 4.9 s    | 1.6 s  |
+| Downloaded before usable                | 4.5 MB   | 0.9 MB |
+| JavaScript in the first download (gzip) | 1,044 KB | 666 KB |
+| Frame rate scrolling Settings           | 60 fps   | 60 fps |
+
+With ISGL's real data on an unthrottled connection, times showed 1.2 s after a first open and 0.65 s after a second, with one read each for the current month, next month and sync status. Not tested on a phone: this machine has no Xcode.
