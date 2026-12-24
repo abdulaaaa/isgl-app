@@ -92,6 +92,25 @@ describe('weather layers', () => {
     expect(still.toJSON()).toBeNull();
   });
 
+  it('Lightning flash strength scales with storm intensity', async () => {
+    const { lightningAlpha } = jest.requireActual('./particles') as typeof import('./particles');
+    // Find a clock value mid-flash for the default seed.
+    let at = 0;
+    for (let c = 0; c < 1; c += 0.0004)
+      if (lightningAlpha(c, 3) > 0.5) {
+        at = c;
+        break;
+      }
+    clock.value = at;
+    const faint = await render(<Lightning {...base} intensity={0.35} />);
+    const heavy = await render(<Lightning {...base} intensity={1} />);
+    const a = findAll(faint.toJSON(), 'SkiaRect')[0]!.props.opacity.value;
+    const b = findAll(heavy.toJSON(), 'SkiaRect')[0]!.props.opacity.value;
+    clock.value = 0.2;
+    expect(b).toBeGreaterThan(0);
+    expect(a).toBeCloseTo(b * 0.35, 5);
+  });
+
   it('CloudDeck grows with cover and renders nothing at none', async () => {
     const light = makeClouds(0.2);
     const heavy = makeClouds(1);
