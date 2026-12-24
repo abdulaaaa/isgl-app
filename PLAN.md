@@ -36,7 +36,8 @@ The sky moves from a 40% header to a full-bleed backdrop behind the Today scroll
 - Test: the new glass surface colours keep ink on glass at ≥4.5:1 contrast for every sky phase. Installing `expo-glass-effect` with `npx @expo/agent-cli install` and running `status` are part of this task. Glass renders its fallback when the glass effect is unavailable. The new type styles (numeral, display) exist and load the 200/300 weights.
 - Depends on: none
 
-### T5: Sky Dial
+### T5: Sky Dial (built, then replaced at the user's request)
+- Outcome: the user found the dial over-complicated. It was removed and replaced by a time rail in the prayer card (solid to now, a glowing dot in the current period) and a simpler hero (prayer name, large rolling countdown, moon chip). See commit "Today: replace the 24-hour dial…".
 - Files: src/ui/dial/dialGeometry.ts, src/ui/dial/dialGeometry.test.ts, src/ui/dial/SkyDial.tsx, src/ui/dial/SkyDial.test.tsx
 - Test: instant→angle covers 24h with midnight at the bottom and noon at the top. The segments come from sun times (sunrise, sunset, civil/astronomical twilight) and are ordered without gaps. The passed fraction is correct before Fajr, between prayers and after Isha. The accessibility label names the passed and next prayers. Null or missing prayer times are skipped as markers and never counted as passed, and a fully empty schedule renders only the sun segments.
 - Depends on: T4
