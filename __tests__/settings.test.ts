@@ -1,5 +1,5 @@
 import { appStorage } from '../src/state/storage';
-import { defaults, migrateSettings, useSettings } from '../src/state/settings';
+import { defaults, migrateSettings, SETTINGS_VERSION, useSettings } from '../src/state/settings';
 
 const KEY = 'settings';
 const s = () => useSettings.getState();
@@ -98,7 +98,7 @@ describe('persistence', () => {
     s().updateExtras({ sunrise: true });
     const raw = appStorage.getString(KEY);
     expect(raw).toBeDefined();
-    expect(JSON.parse(raw as string).version).toBe(1);
+    expect(JSON.parse(raw as string).version).toBe(SETTINGS_VERSION);
 
     useSettings.setState({ ...defaults });
     appStorage.set(KEY, raw as string); // simulate a fresh app launch reading old storage

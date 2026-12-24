@@ -27,6 +27,8 @@ export interface NotificationsApi {
   cancel(identifier: string): Promise<void>;
   schedule(request: ScheduledRequest): Promise<void>;
   ensureChannels(): Promise<void>;
+  /** Show a notification now (not part of the plan, so applyPlan never cancels it). */
+  present?(content: { title: string; body: string; sound: boolean }): Promise<void>;
 }
 
 let channelsReady = false;
@@ -63,6 +65,12 @@ export const defaultNotificationsApi: NotificationsApi = {
         date: req.trigger.date,
         channelId: req.trigger.channelId,
       },
+    });
+  },
+  async present(c) {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: c.title, body: c.body, sound: c.sound ? 'default' : false },
+      trigger: { channelId: c.sound ? CHANNEL_SOUND : CHANNEL_SILENT },
     });
   },
   async ensureChannels() {

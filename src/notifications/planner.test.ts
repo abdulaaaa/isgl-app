@@ -112,6 +112,7 @@ describe('planNotifications', () => {
       s.prayers[k].athan = false;
     }
     s.extras.sunrise = true;
+    s.timeChanges = false;
     const kinds = new Set(plan(NOW, s).map((x) => x.kind));
     expect(kinds).toEqual(new Set(['sunrise', 'jumuah', 'keepAlive']));
   });
@@ -134,5 +135,28 @@ describe('planNotifications', () => {
 
   it('returns no keepAlive when there is nothing to remind about', () => {
     expect(planNotifications({ now: NOW, days: [], extras: {}, settings: allOn() })).toEqual([]);
+  });
+
+  it('schedules a heads-up the evening before an Iqamah moves', () => {
+    const s = notif();
+    const p = plan(at('2026-12-10', '00:00'), s);
+    const h = p.find((x) => x.id === 'timeChange:2026-12-15')!;
+    expect(h.kind).toBe('timeChange');
+    expect(h.fireAt).toEqual(at('2026-12-14', '20:00'));
+    expect(h.title).toBe('Fajr Iqamah changes tomorrow');
+    expect(p.filter((x) => x.kind === 'timeChange').every((x) => !x.body.includes('Maghrib'))).toBe(
+      true,
+    );
+  });
+
+  it('leaves heads-ups out when time-change alerts are off or the evening has passed', () => {
+    expect(
+      plan(at('2026-12-10', '00:00'), notif({ timeChanges: false })).some(
+        (x) => x.kind === 'timeChange',
+      ),
+    ).toBe(false);
+    expect(
+      plan(at('2026-12-14', '20:01'), notif()).some((x) => x.id === 'timeChange:2026-12-15'),
+    ).toBe(false);
   });
 });
