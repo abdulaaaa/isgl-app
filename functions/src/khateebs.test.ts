@@ -1,0 +1,68 @@
+import { fetchKhateebs, parseKhateebCsv } from './khateebs';
+
+const HDR_OLD = 'Date,Speaker,Topic';
+const HDR = 'Date,First Khutbah (1:45 pm),,,,,Second Khutbah (2:30 pm),Topic';
+const long = 'A'.repeat(100);
+
+const CSV = [
+  HDR_OLD,
+  '1/1/2027,Old Name,x',
+  '',
+  HDR,
+  '1/1/2027,  Sam   Example  ,,,,,Lee Sample ,Patience',
+  '1/8/27,"Doe, Jan",,,,,,',
+  ',,,,,,,',
+  '1/9/2027,Saturday Person,,,,,,',
+  '5/27/26 Eid,Eid Person,,,,,,',
+  '1/15/2027,First One,,,,,Second One,',
+  '1/15/2027,Later Row,,,,,,',
+  '2/30/2027,Bad Date,,,,,,',
+  'TBD,Nobody,,,,,,',
+  `1/22/2027,${long},,,,,"Quo""te",`,
+].join('\r\n');
+
+describe('parseKhateebCsv', () => {
+  const m = parseKhateebCsv(CSV);
+  it('keeps Fridays only, using the last header block columns', () => {
+    expect([...m.keys()]).toEqual(['2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22']);
+    expect(m.get('2027-01-01')).toEqual({ first: 'Sam Example', second: 'Lee Sample' });
+  });
+  it('handles quoted commas, two-digit years, empty -> null', () => {
+    expect(m.get('2027-01-08')).toEqual({ first: 'Doe, Jan', second: null });
+  });
+  it('skips non-Fridays and a Eid row on a non-Friday', () => {
+    expect(m.has('2027-01-09')).toBe(false);
+    expect(m.has('2026-05-27')).toBe(false);
+  });
+  it('accepts a Friday with trailing text after the date', () => {
+    const r = parseKhateebCsv(`${HDR}\n5/29/26 Eid,Eid Person,,,,,,`);
+    expect(r.get('2026-05-29')).toEqual({ first: 'Eid Person', second: null });
+  });
+  it('later duplicate wins', () => {
+    expect(m.get('2027-01-15')).toEqual({ first: 'Later Row', second: null });
+  });
+  it('cuts names to 80 chars and unescapes quotes', () => {
+    expect(m.get('2027-01-22')).toEqual({ first: 'A'.repeat(80), second: 'Quo"te' });
+  });
+  it('throws without both headers', () => {
+    expect(() => parseKhateebCsv('Date,Name\n1/1/2027,x')).toThrow();
+    expect(() => parseKhateebCsv('Date,First Khutbah\n1/1/2027,x')).toThrow();
+    expect(() => parseKhateebCsv('Date,Second Khutbah\n1/1/2027,x')).toThrow();
+  });
+});
+
+describe('fetchKhateebs', () => {
+  const resp = (status: number, type: string, body: string) =>
+    (async () =>
+      new Response(body, { status, headers: { 'content-type': type } })) as unknown as typeof fetch;
+  it('parses a csv response', async () => {
+    const m = await fetchKhateebs('u', resp(200, 'text/csv; charset=utf-8', CSV));
+    expect(m.size).toBe(4);
+  });
+  it('throws on non-200', async () => {
+    await expect(fetchKhateebs('u', resp(500, 'text/csv', CSV))).rejects.toThrow();
+  });
+  it('throws on html', async () => {
+    await expect(fetchKhateebs('u', resp(200, 'text/html', '<html>'))).rejects.toThrow();
+  });
+});
