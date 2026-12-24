@@ -1,0 +1,24 @@
+// https://docs.expo.dev/guides/customizing-metro/
+const { getDefaultConfig } = require('expo/metro-config');
+
+const config = getDefaultConfig(__dirname);
+
+// zod re-exports its error messages in some 60 languages (about 290 KB of JavaScript). The app
+// shows none of them, so that one barrel is left out; zod imports English directly, not from here.
+const ZOD_LOCALES = /[\\/]node_modules[\\/]zod[\\/]v4[\\/]locales[\\/]index\.c?js$/;
+// date-fns-tz needs one function from date-fns but imports all of it (about 140 KB unused).
+const DATE_FNS_TZ = /[\\/]node_modules[\\/]date-fns-tz[\\/]/;
+
+const resolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, name, platform) => {
+  const wanted =
+    name === 'date-fns' && DATE_FNS_TZ.test(context.originModulePath)
+      ? 'date-fns/getDefaultOptions'
+      : name;
+  const resolved = (resolveRequest ?? context.resolveRequest)(context, wanted, platform);
+  return resolved.type === 'sourceFile' && ZOD_LOCALES.test(resolved.filePath)
+    ? { type: 'empty' }
+    : resolved;
+};
+
+module.exports = config;
