@@ -1,9 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react-native';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
 
 import { eventsInMonth, useMsaEvents } from './useMsaEvents';
+import { refetchStaleActive } from './useScreenFocusRefetch';
 
 const mockDemo = { current: false };
 jest.mock('../data/demoSource', () => ({ demoScheduleEnabled: () => mockDemo.current }));
@@ -14,8 +20,12 @@ jest.mock('../data/msaEventsSource', () => ({
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { fetchMsaEvents } = require('../data/msaEventsSource') as { fetchMsaEvents: jest.Mock };
 
-function wrap() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+// Cleared after each test: a pending garbage-collection timer would keep Jest's worker alive.
+const clients: QueryClient[] = [];
+afterEach(() => clients.splice(0).forEach((c) => c.clear()));
+
+function wrap(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  clients.push(client);
   return function Wrapper({ children }: { children: ReactNode }) {
     return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   };
@@ -87,5 +97,69 @@ describe('useMsaEvents', () => {
     expect(result.current.events.map((e) => e.name)).toContain('Masjid Open House');
     expect(result.current.events.every((e) => e.startDate.startsWith('2026-09'))).toBe(true);
     expect(fetchMsaEvents).not.toHaveBeenCalled();
+  });
+
+  describe('staying fresh', () => {
+    const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+    const triggers: [string, (client: QueryClient) => void][] = [
+      [
+        'foreground',
+        () => {
+          focusManager.setFocused(false);
+          focusManager.setFocused(true);
+        },
+      ],
+      [
+        'reconnect',
+        () => {
+          onlineManager.setOnline(false);
+          onlineManager.setOnline(true);
+        },
+      ],
+      ['tab focus', (client) => refetchStaleActive(client)],
+    ];
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => {
+      jest.useRealTimers();
+      focusManager.setFocused(undefined);
+      onlineManager.setOnline(true);
+    });
+
+    async function setup() {
+      Platform.OS = 'ios';
+      fetchMsaEvents.mockResolvedValue([ev('x', '2026-10-09')]);
+      const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+      const view = await renderHook(() => useMsaEvents('2026-10'), { wrapper: wrap(client) });
+      await advance(100);
+      return { ...view, client };
+    }
+
+    it.each(triggers)('re-checks on %s, at most every 1 minute', async (_name, trigger) => {
+      const { client, unmount } = await setup();
+      await advance(60000 - 1_000);
+      await act(async () => trigger(client));
+      await advance(10);
+      expect(fetchMsaEvents).toHaveBeenCalledTimes(1);
+      await advance(1_000);
+      await act(async () => trigger(client));
+      await advance(10);
+      expect(fetchMsaEvents).toHaveBeenCalledTimes(2);
+      await unmount();
+      client.clear();
+    });
+
+    it('keeps what it has when a re-check fails', async () => {
+      const { result, client, unmount } = await setup();
+      fetchMsaEvents.mockRejectedValue(new Error('down'));
+      await advance(60000);
+      await act(async () => refetchStaleActive(client));
+      await advance(5_000);
+      expect(fetchMsaEvents.mock.calls.length).toBeGreaterThan(1);
+      expect(result.current.status).toBe('ready');
+      expect(result.current.events.map((e) => e.id)).toEqual(['x']);
+      await unmount();
+      client.clear();
+    });
   });
 });

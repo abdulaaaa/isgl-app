@@ -6,8 +6,8 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import NetInfo from '@react-native-community/netinfo';
-import { useEffect, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { SCHEMA_VERSION, type MonthScheduleDoc } from '../../shared/schema';
 import { addMonths } from '../domain/time';
@@ -22,6 +22,8 @@ export type MonthScheduleState =
       lastSyncedAt: string | null;
       isFromCache: boolean;
       isOffline: boolean;
+      /** When (ms) this month was last read successfully from the server, perhaps last session. */
+      checkedAt: number | null;
     }
   | { status: 'unpublished'; month: string }
   | { status: 'error'; error: Error; cached?: MonthScheduleDoc };
@@ -30,11 +32,28 @@ export const monthKey = (month: string) => ['schedule', SCHEMA_VERSION, month] a
 export const SYNC_META_KEY = ['syncMeta'] as const;
 
 /** Months fetched from the source by this QueryClient in this session (vs. restored from disk). */
-const live = new WeakMap<QueryClient, Set<string>>();
-function liveKeys(client: QueryClient): Set<string> {
+const live = new WeakMap<QueryClient, { keys: Set<string>; listeners: Set<() => void> }>();
+function liveState(client: QueryClient) {
   let s = live.get(client);
-  if (!s) live.set(client, (s = new Set()));
+  if (!s) live.set(client, (s = { keys: new Set(), listeners: new Set() }));
   return s;
+}
+
+/**
+ * A re-read that finds the same data changes nothing TanStack would re-render for, so "this is no
+ * longer just the saved copy" needs its own signal.
+ */
+function useIsLive(client: QueryClient, month: string): boolean {
+  const subscribe = useCallback(
+    (cb: () => void) => {
+      const { listeners } = liveState(client);
+      listeners.add(cb);
+      return () => void listeners.delete(cb);
+    },
+    [client],
+  );
+  const get = () => liveState(client).keys.has(month);
+  return useSyncExternalStore(subscribe, get, get);
 }
 
 export function monthQueryOptions(source: ScheduleSource, month: string) {
@@ -42,8 +61,34 @@ export function monthQueryOptions(source: ScheduleSource, month: string) {
     queryKey: monthKey(month),
     queryFn: async ({ client }: { client: QueryClient }) => {
       const doc = await source.getMonth(month);
-      liveKeys(client).add(month);
+      const { keys, listeners } = liveState(client);
+      if (!keys.has(month)) {
+        keys.add(month);
+        listeners.forEach((notify) => notify());
+      }
       return doc;
+    },
+    staleTime: STALE_TIME_MS,
+  };
+}
+
+/**
+ * Another person's refresh may have changed a month while the refresh reply we got was a cached
+ * "nothing changed", so each read of syncMeta re-reads the months whose hash differs from it. This
+ * runs only when syncMeta is read, so a lasting mismatch cannot loop.
+ */
+export function syncMetaQueryOptions(source: ScheduleSource) {
+  return {
+    queryKey: SYNC_META_KEY,
+    queryFn: async ({ client }: { client: QueryClient }) => {
+      const meta = await source.getSyncMeta();
+      for (const [month, { hash }] of Object.entries(meta?.months ?? {})) {
+        const cached = client.getQueryData<MonthScheduleDoc | null>(monthKey(month));
+        if (cached !== undefined && cached?.hash !== hash) {
+          void client.invalidateQueries({ queryKey: monthKey(month) }, { cancelRefetch: false });
+        }
+      }
+      return meta;
     },
     staleTime: STALE_TIME_MS,
   };
@@ -54,10 +99,13 @@ let wired = false;
 export function setupReactQueryEnvironment(): void {
   if (wired) return;
   wired = true;
-  focusManager.setEventListener((handleFocus) => {
-    const sub = AppState.addEventListener('change', (s) => handleFocus(s === 'active'));
-    return () => sub.remove();
-  });
+  // On web TanStack already listens for the tab becoming visible.
+  if (Platform.OS !== 'web') {
+    focusManager.setEventListener((handleFocus) => {
+      const sub = AppState.addEventListener('change', (s) => handleFocus(s === 'active'));
+      return () => sub.remove();
+    });
+  }
   onlineManager.setEventListener((setOnline) =>
     NetInfo.addEventListener((s) =>
       setOnline(s.isConnected !== false && s.isInternetReachable !== false),
@@ -81,11 +129,8 @@ export function useMonthSchedule(month: string, opts: { prefetchNext?: boolean }
   const isOffline = useIsOffline();
 
   const q = useQuery(monthQueryOptions(source, month));
-  const meta = useQuery({
-    queryKey: SYNC_META_KEY,
-    queryFn: () => source.getSyncMeta(),
-    staleTime: STALE_TIME_MS,
-  });
+  const meta = useQuery(syncMetaQueryOptions(source));
+  const isLive = useIsLive(client, month);
 
   const loaded = q.data !== undefined;
   useEffect(() => {
@@ -94,7 +139,7 @@ export function useMonthSchedule(month: string, opts: { prefetchNext?: boolean }
     }
   }, [prefetchNext, loaded, client, source, month]);
 
-  return toState(q, meta.data?.lastSyncedAt ?? null, isOffline, month, liveKeys(client).has(month));
+  return toState(q, meta.data?.lastSyncedAt ?? null, isOffline, month, isLive);
 }
 
 function toState(
@@ -102,6 +147,7 @@ function toState(
     data: MonthScheduleDoc | null | undefined;
     error: unknown;
     isError: boolean;
+    dataUpdatedAt: number;
   },
   lastSyncedAt: string | null,
   isOffline: boolean,
@@ -123,5 +169,9 @@ function toState(
     lastSyncedAt,
     isFromCache: q.isError || !isLive,
     isOffline,
+    // A getter, so only screens that show it re-render after each re-read.
+    get checkedAt() {
+      return q.dataUpdatedAt || null;
+    },
   };
 }
