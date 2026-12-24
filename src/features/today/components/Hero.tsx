@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MASJID } from '../../../config/masjid';
 import { formatRemaining } from '../../../domain/countdown';
 import { moonSummary } from '../../../domain/moonPhase';
 import type { SkyState } from '../../../domain/sky';
@@ -10,6 +9,7 @@ import type { PrayerEvent } from '../../../domain/types';
 import { weatherLabel, type Weather } from '../../../domain/weather';
 import { useCountdown } from '../../../hooks/useCountdown';
 import { Glass } from '../../../ui/Glass';
+import { TopBar } from '../../../ui/TopBar';
 import { Icon, type IconName } from '../../../ui/Icon';
 import { useTheme } from '../../../ui/theme';
 import { formatTime } from '../viewModel';
@@ -21,8 +21,6 @@ type Props = {
   timeline: PrayerEvent[];
   /** Window height; the hero fills most of the first screen so the sky shows. */
   height: number;
-  /** Optional brand mark shown top-left (the masjid logo). */
-  logo?: React.ReactNode;
 };
 
 export function weatherIcon(w: Weather): IconName {
@@ -74,7 +72,7 @@ function Chip({
  * Top of Today: where we are in the day, a large live countdown over the sky, and the
  * weather and moon at the masjid. Always reflects now, not the browsed date.
  */
-export function Hero({ sky, weather, timeline, height, logo }: Props) {
+export function Hero({ sky, weather, timeline, height }: Props) {
   const { palette, type, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   const cd = useCountdown(timeline);
@@ -114,21 +112,18 @@ export function Hero({ sky, weather, timeline, height, logo }: Props) {
         paddingHorizontal: tokens.spacing[5],
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36 }}>
-        <View style={{ flex: 1 }}>
-          {logo ?? (
-            <Text style={[type.overline, { color: palette.inkMuted }]}>{MASJID.shortName}</Text>
-          )}
-        </View>
-        {weather ? (
-          <Chip
-            testID="weather-chip"
-            icon={weatherIcon(weather)}
-            text={`${Math.round(weather.temperatureF)}\u00b0  ${weatherLabel(weather)}`}
-            label={`Weather at the masjid: ${weatherLabel(weather)}, ${Math.round(weather.temperatureF)} degrees Fahrenheit`}
-          />
-        ) : null}
-      </View>
+      <TopBar
+        right={
+          weather ? (
+            <Chip
+              testID="weather-chip"
+              icon={weatherIcon(weather)}
+              text={`${Math.round(weather.temperatureF)}\u00b0  ${weatherLabel(weather)}`}
+              label={`Weather at the masjid: ${weatherLabel(weather)}, ${Math.round(weather.temperatureF)} degrees Fahrenheit`}
+            />
+          ) : undefined
+        }
+      />
 
       <View style={{ paddingTop: tokens.spacing[5], gap: 2 }}>
         <Text style={[type.overline, { color: palette.inkMuted }]}>Now</Text>

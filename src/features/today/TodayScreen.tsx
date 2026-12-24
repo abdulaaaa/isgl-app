@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { hijriFor } from '../../domain/hijri';
@@ -12,8 +11,6 @@ import { useWeather } from '../../hooks/useWeather';
 import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icon';
-import { Logo } from '../../ui/Logo';
-import { SkyBackdrop } from '../../ui/sky/SkyBackdrop';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { DateSwitcher } from './components/DateSwitcher';
@@ -32,20 +29,17 @@ import {
 
 export default function TodayScreen() {
   const { palette, type, tokens } = useTheme();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const { today, now } = useToday();
   const [offset, setOffset] = useState(0);
   const shownDate = addLocalDays(today, offset);
   const isToday = offset === 0;
   const hijriOffset = useSettings((s) => s.hijriOffsetDays);
 
+  // The sky itself is drawn once by the tab layout; Today reads it for the hero.
   const sky = useSkyState();
   const weather = useWeather();
   const clearance = useTabBarClearance();
-  const scrollY = useSharedValue(0);
-  const onScroll = useAnimatedScrollHandler((e) => {
-    scrollY.value = e.contentOffset.y;
-  });
   const timeline = useLiveTimeline(today);
 
   const shown = useDaySchedule(shownDate);
@@ -95,31 +89,14 @@ export default function TodayScreen() {
           : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.background }}>
-      {/* The living sky sits behind everything and drifts a little as the page scrolls. */}
-      <SkyBackdrop
-        sky={sky}
-        weather={weather}
-        palette={palette}
-        width={width}
-        height={height + 140}
-        scrollY={scrollY}
-      />
-      <Animated.ScrollView
+    <View style={{ flex: 1 }}>
+      <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: clearance + tokens.spacing[4] }}
         contentInsetAdjustmentBehavior="never"
-        scrollEventThrottle={16}
-        onScroll={onScroll}
       >
         <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
-          <Hero
-            sky={sky}
-            weather={weather}
-            timeline={timeline}
-            height={height}
-            logo={<Logo height={34} testID="hero-logo" />}
-          />
+          <Hero sky={sky} weather={weather} timeline={timeline} height={height} />
           <DateSwitcher
             date={shownDate}
             hijri={hijri}
@@ -171,7 +148,7 @@ export default function TodayScreen() {
             </Glass>
           </Pressable>
         </View>
-      </Animated.ScrollView>
+      </ScrollView>
     </View>
   );
 }

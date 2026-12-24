@@ -1,53 +1,62 @@
 import { render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
-import type { ReactTestRendererJSON } from 'react-test-renderer';
 
 import { ScreenBackground } from './ScreenBackground';
-import { light, ThemeProvider } from './theme';
+import { ThemeProvider } from './theme';
 
-type Json = ReactTestRendererJSON | ReactTestRendererJSON[] | null;
+jest.mock('../hooks/useWeather', () => ({ useWeather: () => null }));
+jest.mock('../hooks/useSkyState', () => ({ useSkyState: () => ({ mocked: true }) }));
+jest.mock('./sky/SkyBackdrop', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native');
+  return { SkyBackdrop: () => <View testID="sky-backdrop" /> };
+});
 
-function find(node: Json, type: string): ReactTestRendererJSON | undefined {
-  if (!node) return undefined;
-  if (Array.isArray(node)) return node.map((n) => find(n, type)).find(Boolean);
-  if (node.type === type) return node;
-  return (node.children ?? [])
-    .map((c) => (typeof c === 'string' ? undefined : find(c, type)))
-    .find(Boolean);
-}
+const wrap = (ui: React.ReactNode) => (
+  <ThemeProvider appearance="light" skyPhase="midday">
+    {ui}
+  </ThemeProvider>
+);
+
+const flat = (style: unknown) => Object.assign({}, ...[style].flat(5).filter(Boolean));
 
 describe('ScreenBackground', () => {
-  it('draws the sky gradient behind its children, hidden from accessibility', async () => {
+  it('is transparent on tab pages, so the shared sky shows through', async () => {
     await render(
-      <ThemeProvider appearance="light" skyPhase="midday">
+      wrap(
         <ScreenBackground>
           <Text>content</Text>
-        </ScreenBackground>
-      </ThemeProvider>,
+        </ScreenBackground>,
+      ),
     );
+    expect(screen.getByText('content')).toBeTruthy();
+    expect(screen.queryByTestId('sky-backdrop', { includeHiddenElements: true })).toBeNull();
+    const root = screen.toJSON() as unknown as { props: { style: unknown } };
+    expect(flat(root.props.style).backgroundColor).toBe('transparent');
+  });
+
+  it('draws the same living sky itself on pages pushed over the tabs', async () => {
+    await render(
+      wrap(
+        <ScreenBackground sky>
+          <Text>content</Text>
+        </ScreenBackground>,
+      ),
+    );
+    expect(screen.getByTestId('sky-backdrop', { includeHiddenElements: true })).toBeTruthy();
     const bg = screen.getByTestId('screen-background', { includeHiddenElements: true });
     expect(bg.props.pointerEvents).toBe('none');
-    expect(bg.props.accessibilityElementsHidden).toBe(true);
-    const gradient = find(screen.toJSON(), 'SkiaLinearGradient');
-    expect(gradient?.props.colors).toEqual([light.skyTop, light.skyBottom, light.background]);
-    expect(screen.getByText('content')).toBeTruthy();
-    // The backdrop comes before the content, so the content paints on top of it.
-    const root = screen.toJSON() as ReactTestRendererJSON;
-    const order = (root.children ?? []).map((c) => (typeof c === 'string' ? c : c.type));
-    expect(order).toEqual(['View', 'View']);
-    expect((root.children![0] as ReactTestRendererJSON).props.testID).toBe('screen-background');
   });
 
   it('centres content in a phone-width column on wide screens', async () => {
     await render(
-      <ThemeProvider appearance="light" skyPhase="midday">
+      wrap(
         <ScreenBackground>
           <Text>content</Text>
-        </ScreenBackground>
-      </ThemeProvider>,
+        </ScreenBackground>,
+      ),
     );
-    const root = screen.toJSON() as ReactTestRendererJSON;
-    const column = root.children![1] as ReactTestRendererJSON;
-    expect(column.props.style).toMatchObject({ maxWidth: 560, alignSelf: 'center' });
+    const column = screen.getByTestId('screen-column');
+    expect(flat(column.props.style)).toMatchObject({ maxWidth: 560, alignSelf: 'center' });
   });
 });

@@ -142,6 +142,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   const header = (
     <View>
       <ScreenHeader
+        overline="Timetable"
         title={monthTitle(month)}
         subtitle={rows.length > 0 ? hijriSpan(rows) : undefined}
         accessory={

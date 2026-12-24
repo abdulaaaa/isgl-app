@@ -133,7 +133,7 @@ export function SettingsScreen() {
   return (
     <ScreenBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: clearance + 16 }}>
-        <ScreenHeader title="Settings" overline="ISGL" />
+        <ScreenHeader title="Settings" overline="Preferences" />
 
         <Section title="Appearance" name="appearance">
           <Segmented<SettingsData['appearance']>
