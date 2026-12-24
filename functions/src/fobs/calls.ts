@@ -30,7 +30,7 @@ export interface CallDeps {
   member: MemberDeps;
   admin: AdminDeps;
   /** Brings in what changed in the portal. Its failure must not stop anyone using the app. */
-  importPortal: () => Promise<unknown>;
+  importPortal: () => Promise<{ status: string; skipped?: number }>;
   /** Gets a short label only: errors can quote personal details. */
   warn: (label: string) => void;
 }
@@ -60,7 +60,9 @@ async function answer<T>(deps: CallDeps, what: string, work: () => Promise<T>): 
 
 async function freshen(deps: CallDeps) {
   try {
-    await deps.importPortal();
+    const { skipped } = await deps.importPortal();
+    // Most likely a status word this app doesn't know yet, so someone's record isn't showing.
+    if (skipped) deps.warn(`portal import skipped ${skipped} records`);
   } catch (e) {
     deps.warn(`portal import failed: ${label(e)}`);
   }

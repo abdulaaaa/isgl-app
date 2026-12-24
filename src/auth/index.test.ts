@@ -302,6 +302,12 @@ describe('onSignedOut', () => {
 });
 
 describe('callFunction', () => {
+  it('leaves out fields that were not filled in, which Firebase would send as null', async () => {
+    const auth = load('web');
+    const { echo } = await auth.callFunction<{ echo: object }>('hello', { n: 1, note: undefined });
+    expect(Object.keys(echo)).toEqual(['n']);
+  });
+
   it('calls the us-central1 function and returns its data', async () => {
     const auth = load('web');
     await expect(auth.callFunction('hello', { n: 1 })).resolves.toEqual({ echo: { n: 1 } });

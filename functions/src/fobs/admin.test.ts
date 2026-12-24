@@ -295,7 +295,7 @@ describe('approve', () => {
       updatedAt: NOW,
     });
     expect(t.getFob('42')).toMatchObject({
-      number: '42',
+      number: '00-42',
       status: 'ready',
       requestId: 'r1',
       uid: 'uid-r1',
