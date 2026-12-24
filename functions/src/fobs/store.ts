@@ -1,0 +1,93 @@
+import type { Firestore, Query, Transaction } from 'firebase-admin/firestore';
+import type { Fob, FobErrorCode, FobEvent, FobRequest } from '../../../shared/fobs';
+
+/** A refusal the app can explain. Anything else is a bug or an outage. */
+export class FobError extends Error {
+  constructor(readonly code: FobErrorCode) {
+    super(code);
+    this.name = 'FobError';
+  }
+}
+
+/** Someone who may not get a visitor PIN. The document id is their uid. */
+export interface FobBlock {
+  by: string;
+  at: number;
+}
+
+export type NewEvent = Omit<FobEvent, 'id'>;
+
+/** One atomic change. Firestore needs every read to come before the first write. */
+export interface FobTx {
+  request(id: string): Promise<FobRequest | null>;
+  requestsByUid(uid: string): Promise<FobRequest[]>;
+  requestsByEmail(email: string): Promise<FobRequest[]>;
+  /** The fob with this normalised number. */
+  fob(key: string): Promise<Fob | null>;
+  block(uid: string): Promise<FobBlock | null>;
+  state<T>(name: string): Promise<T | null>;
+
+  putRequest(r: FobRequest): void;
+  putFob(key: string, f: Fob): void;
+  deleteFob(key: string): void;
+  putBlock(uid: string, b: FobBlock): void;
+  deleteBlock(uid: string): void;
+  putState(name: string, value: object): void;
+  addEvent(e: NewEvent): void;
+}
+
+export interface FobStore {
+  newId(): string;
+  /** `fn` may run again after a conflict, so it must have no side effects of its own. */
+  run<T>(fn: (tx: FobTx) => Promise<T>): Promise<T>;
+  allRequests(): Promise<FobRequest[]>;
+  allFobs(): Promise<{ key: string; fob: Fob }[]>;
+  /** Oldest first. */
+  events(requestId: string): Promise<FobEvent[]>;
+}
+
+const LIST_LIMIT = 2000;
+
+/** Collections: fobRequests, fobs, fobEvents, fobBlocks, fobState. */
+export function firestoreFobStore(db: Firestore): FobStore {
+  const col = (name: string) => db.collection(name);
+  const wrap = (t: Transaction): FobTx => {
+    const doc = async <T>(c: string, id: string) =>
+      ((await t.get(col(c).doc(id))).data() as T | undefined) ?? null;
+    const many = async (q: Query) => (await t.get(q)).docs.map((d) => d.data() as FobRequest);
+    return {
+      request: (id) => doc('fobRequests', id),
+      requestsByUid: (uid) => many(col('fobRequests').where('uid', '==', uid)),
+      requestsByEmail: (email) => many(col('fobRequests').where('email', '==', email)),
+      fob: (key) => doc('fobs', key),
+      block: (uid) => doc('fobBlocks', uid),
+      state: (name) => doc('fobState', name),
+      putRequest: (r) => void t.set(col('fobRequests').doc(r.id), r),
+      putFob: (key, f) => void t.set(col('fobs').doc(key), f),
+      deleteFob: (key) => void t.delete(col('fobs').doc(key)),
+      putBlock: (uid, b) => void t.set(col('fobBlocks').doc(uid), b),
+      deleteBlock: (uid) => void t.delete(col('fobBlocks').doc(uid)),
+      putState: (name, value) => void t.set(col('fobState').doc(name), value),
+      addEvent: (e) => {
+        const ref = col('fobEvents').doc();
+        t.create(ref, { ...e, id: ref.id });
+      },
+    };
+  };
+  return {
+    newId: () => col('fobRequests').doc().id,
+    run: (fn) => db.runTransaction((t) => fn(wrap(t))),
+    allRequests: async () =>
+      (await col('fobRequests').limit(LIST_LIMIT).get()).docs.map((d) => d.data() as FobRequest),
+    allFobs: async () =>
+      (await col('fobs').limit(LIST_LIMIT).get()).docs.map((d) => ({
+        key: d.id,
+        fob: d.data() as Fob,
+      })),
+    // Sorted here so no composite index is needed.
+    events: async (requestId) =>
+      (await col('fobEvents').where('requestId', '==', requestId).get()).docs
+        .map((d) => d.data() as FobEvent)
+        .sort((a, b) => a.at - b.at),
+  };
+}
