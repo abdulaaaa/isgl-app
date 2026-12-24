@@ -95,7 +95,7 @@ function doc(date: string): DayScheduleDoc {
     },
     iqamah: { fajr: '07:05', dhuhr: '13:30', asr: '15:30', maghrib: '17:34', isha: '19:30' },
     jumuah: [
-      { label: "1st Jumu'ah", time: '12:45' },
+      { label: "1st Jumu'ah", time: '12:45', khateeb: 'Sohail' },
       { label: "2nd Jumu'ah", time: '13:30' },
     ],
   };
@@ -111,6 +111,7 @@ describe('resolveDay', () => {
       '2026-12-25T18:30:00.000Z',
     ]);
     expect(r.jumuah.map((j) => j.label)).toEqual(["1st Jumu'ah", "2nd Jumu'ah"]);
+    expect(r.jumuah.map((j) => j.khateeb)).toEqual(['Sohail', null]);
     expect(r.athan.fajr?.toISOString()).toBe('2026-12-25T11:31:00.000Z');
     expect(r.athan.isha).toBeNull();
     expect(r.iqamah.isha?.toISOString()).toBe('2026-12-26T00:30:00.000Z');
