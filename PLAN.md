@@ -1,123 +1,151 @@
-# Khateeb names for each Jumu'ah
+# UI and user-flow polish across the app
 
 ## Goal
 
-Next to each Jumu'ah time, the app shows the khateeb for that congregation, taken from ISGL's
-Khutbah schedule Google Sheet. 1st Jumu'ah uses the sheet's "First Khutbah" column and
-2nd Jumu'ah uses "Second Khutbah". A congregation with no name shows "Unknown". The sheet is read
-once a day by the existing 02:00 sync. Also: app pages stop being cached for an hour after a deploy.
+Every screen (Today, Month, Calendar, Settings, Day, Jumu'ah) reads more clearly at phone size and
+behaves consistently, guided by real products in the Screenrove library. When this is done:
+
+- the tab bar and settings rows have icons
+- "today" and "now" are marked the same way everywhere
+- tappable rows look tappable
+- the three segmented controls are one component with a short sliding thumb that respects reduced
+  motion
 
 ## Non-goals
 
-- No editing of the sheet from the app, and no Google sign-in anywhere.
-- No new Firestore collection and no change to the Firestore security rules.
-- No khateeb names in the Month table (space is too tight); no topics or titles.
-- No more-frequent sync (user chose once a day).
+- No change to colours, fonts, the sky header art, or any wording beyond labels named here.
+- No new features except one: a "Directions" link on the Jumu'ah screen.
+- No change to data, notifications logic, the backend or hosting.
+- No native device verification (no builds yet). Checks run on the web build at 390 px wide in
+  both light and dark.
+
+## References (Screenrove, observed on their capture dates)
+
+- `todoist-product-settings` (2026-10-02): a leading icon on every settings row, muted helper text
+  directly under a control, one accent colour.
+- `anydo-product-calendar` (2026-10-21): today shown as a filled accent circle behind the day
+  number (not a box), small uppercase weekday header, a "Today" pill beside the month arrows.
+- `ticktick-product-countdown` (2026-10-21): number-first hierarchy, with the remaining time large
+  and the label small.
+- `ticktick-product-today` and `ticktick-product-next-7-days` (2026-10-21): compact agenda rows
+  with a date column, and past items muted.
+- Motion: `interior-segmented-control` / `interior-tabs` (a thumb that slides between segments).
+  Kept short and disabled under reduced motion.
+
+We take patterns only, never another product's copy, logos or colours.
 
 ## Approach
 
-The sync function already writes each day's Jumu'ah congregations into `schedules/{YYYY-MM}`.
-It will also fetch the sheet's public CSV export (one GET per run) and add an optional
-`khateeb: string | null` to each Friday congregation, by order: congregation 1 gets "First Khutbah",
-congregation 2 gets "Second Khutbah", any later one gets null. Zod's default `z.object` strips unknown
-keys, so the field is optional and backward compatible: older app copies ignore it, and
-`SCHEMA_VERSION` stays 1.
-
-- **Parsing is header-driven, not fixed-column.** The parser finds the last row whose cells contain
-  "First Khutbah" and "Second Khutbah" and uses those column indexes, so a re-laid-out sheet keeps
-  working or fails loudly. If either header is missing, parsing throws. Dates in column A are
-  `M/D/YYYY` or `M/D/YY` (a two-digit year means 20YY), optionally followed by text (e.g. "5/27/26
-  Eid"). Impossible dates (2/30/2027) and unparseable cells are skipped. If a date appears twice, the
-  later row wins. Names are trimmed and inner spaces collapsed; empty means null. Only Fridays are
-  used.
-- **A Friday with no row in the sheet gets null ("Unknown").** This follows the user's rule: no name
-  means Unknown. Stored values are carried over only when the whole fetch or parse fails.
-- **Sheet failures never break prayer times.** If the fetch or parse fails, the sync logs a warning
-  and keeps each congregation's existing `khateeb` from the stored doc. The Masjidal part runs exactly
-  as today.
-- **The sheet URL is not committed.** The repo is public, and the sheet has other tabs. The CSV URL
-  lives in a new Firebase secret, `KHUTBAH_SHEET_CSV_URL`. If the secret is empty, khateeb lookup is
-  skipped.
-- **App:** `ResolvedDay.jumuah[]` gains `khateeb: string | null`. The view model maps a missing or
-  null value to "Unknown". The UI shows "Khateeb: <name>" under each congregation's time on the
-  Friday card (Today), the Jumu'ah screen, and the Jumu'ah sub-rows in the Today/Day prayer list.
-  Screen-reader labels include it.
-- **Cache fix:** in `firebase.json` hosting headers, extensionless routes (`**/!(*.*)`) and `/` get
-  `Cache-Control: no-cache`; the hashed `/_expo/static/**` assets keep their 1-year immutable header.
+- **Icons** come from `expo-symbols` (Expo's module: SF Symbols on iOS, Material Symbols on
+  Android and web; it's in Expo Go). It's installed with `npx @expo/agent-cli install`.
+- A small `src/ui/Icon.tsx` maps our own names (`today`, `month`, `calendar`, `settings`,
+  `chevron`, `external`, `mail`, `phone`, `chat`, `group`, `camera`, `code`, `directions`, `info`)
+  to per-platform symbol names. Icons are decorative: hidden from screen readers, with the label
+  carried by the row.
+- **One `src/ui/SegmentedControl.tsx`** replaces the three copies (Settings, Month, Calendar). It
+  keeps `tablist`/`tab` roles and the 44 px targets. The thumb slides in about 180 ms with
+  Reanimated, and jumps instantly when reduce-motion is on.
+- **"Today" marker:** a filled accent circle on the day number in the Calendar, and an accent bar
+  plus bolder text on the Month row. The Month table scrolls to today when it opens on the current
+  month.
+- **Tappable rows** (the Jumu'ah link, "Monthly timetable", contact links, source code) all use
+  one row style: a leading icon where it helps, the label in ink, and a trailing chevron (in-app) or
+  external glyph (opens a website or app). There's no more all-orange link text.
+- **Settings** sections become inset grouped cards (surface background, rounded), with helper text
+  muted under each control.
 
 ## Tasks
 
-### T1: Schema field
+### T1: Icon component and dependency
 
-- Files: shared/schema.ts, shared/schema.test.ts (create if absent)
-- Test: a day doc with `jumuah[i].khateeb` set to a name, to null, or absent all parse, and
-  `khateeb: ''` is rejected.
+- Files: package.json, package-lock.json, app.json (only if the installer changes it),
+  src/ui/Icon.tsx, src/ui/Icon.test.tsx
+- Test: `<Icon name="settings" />` renders a symbol with the given size and tint, is hidden from
+  accessibility, and every name in the map has ios, android and web entries.
 - Depends on: none
 
-### T2: Sheet parser and fetcher (functions)
+### T2: Month: today row and scroll-to-today
 
-- Files: functions/src/khateebs.ts, functions/src/khateebs.test.ts
-- Test: on a synthetic CSV fixture (made-up names, two header blocks, a "5/27/26 Eid" row, blank
-  rows, trailing spaces), `parseKhateebCsv` returns a `Map<YYYY-MM-DD, {first, second}>` for Fridays
-  only, with the column indexes taken from the last header block. Two-digit years map to 20YY;
-  "2/30/2027" and "TBD" date cells are skipped; a duplicated date takes the later row; names over 80
-  characters are cut. A CSV with no header, or with only one of the two headers, throws.
-  `fetchKhateebs(url, fetch)` throws on a non-200 response or a non-CSV content type.
+- Files: src/features/month/MonthScreen.tsx, src/features/month/MonthRowView.tsx,
+  src/features/month/MonthScreen.test.tsx
+- Test: on the current month, the today row has the "today" marker (testID and accessibility
+  label "Today") and the list is asked to scroll to it. Other months have no marker and don't
+  scroll.
 - Depends on: none
 
-### T3: Hosting cache headers
+### T3: Calendar: today circle and agenda lists
 
-- Files: firebase.json
-- Test: a small node check (in functions/test or a script under scripts/) asserts the header rules:
-  `/` and extensionless routes are no-cache, and `/_expo/static/**` is immutable.
+- Files: src/features/calendar/CalendarScreen.tsx, src/features/calendar/CalendarScreen.test.tsx
+- Test: today's cell shows a filled circle (testID `today-${date}`) instead of the border. Section
+  headers use the smaller headline style. Purdue and occasion rows show a date column ("12 Dec",
+  "14–19 Dec") on the left, and rows that ended before today are marked muted (testID suffix `-past`).
+  Cases: an event that ended yesterday is muted, while one ending today or still running (started
+  earlier, ends later) is not.
 - Depends on: none
 
-### T4: Sync attaches khateebs
+### T4: Tab bar icons
 
-- Files: functions/src/sync.ts, functions/src/sync.test.ts, functions/src/index.ts
-- Test: `syncSchedules` with a `fetchKhateebs` stub sets `khateeb` on Friday congregations by
-  order: first name on congregation 1, second on 2, null when missing. When the stub throws, existing
-  khateeb values are carried over, a warning is logged, and prayer times still sync. Without
-  `fetchKhateebs`, behaviour is unchanged. `index.ts` wires the secret.
-- Depends on: T1, T2
-
-### T5: App domain and view model
-
-- Files: src/domain/types.ts, src/domain/time.ts, src/domain/time.test.ts,
-  src/features/today/viewModel.ts, src/features/today/viewModel.test.ts, src/data/demoSource.ts
-- Test: resolving a Friday doc carries `khateeb` through to `ResolvedDay.jumuah`. View-model
-  congregations get `khateeb: 'Unknown'` when it's null or absent, and the name otherwise.
+- Files: src/ui/tabs.tsx (new: tab list and `tabBarIcon` builder), src/ui/tabs.test.tsx (new),
+  src/app/(tabs)/_layout.tsx (uses them). No test files go inside `src/app/`, since every file
+  there is a route.
+- Test: each tab's `tabBarIcon` renders the mapped Icon with the focused/unfocused tint. Labels are
+  unchanged, so existing navigation tests still pass.
 - Depends on: T1
 
-### T6: UI
+### T5: Settings polish
 
-- Files: src/features/today/components/JumuahSection.tsx, src/features/today/components/PrayerList.tsx,
-  src/features/jumuah/JumuahScreen.tsx, plus their tests (TodayScreen.test.tsx,
-  JumuahScreen.test.tsx, DayScreen.test.tsx)
-- Test: the Friday card, the Jumu'ah screen and the Day screen's Jumu'ah sub-rows show
-  "Khateeb: <name>" for 1st and "Khateeb: Unknown" for 2nd when the fixture has only a first name.
-  The screen-reader labels of those rows include "khateeb <name>".
-- Depends on: T5
+- Files: src/features/settings/SettingsScreen.tsx, src/features/settings/controls.tsx,
+  src/features/settings/SettingsScreen.test.tsx
+- Test: contact and source rows render a leading icon and a trailing external glyph, and keep
+  `accessibilityRole="link"` with their existing labels. Sections render inside grouped cards
+  (testID `settings-group-<name>`). All existing Settings tests pass.
+- Depends on: T1
 
-### T7: Docs
+### T6: Today, Day and Jumu'ah polish
 
-- Files: README.md, docs/architecture.md
-- Test: n/a (docs). Describe the sheet source, the secret, and the column rule.
-- Depends on: T4
+- Files: src/features/today/components/SkyHeader.tsx,
+  src/features/today/components/JumuahSection.tsx, src/features/today/TodayScreen.tsx,
+  src/features/jumuah/JumuahScreen.tsx, src/features/day/DayScreen.tsx, src/config/masjid.ts,
+  src/features/today/TodayScreen.test.tsx, src/features/jumuah/JumuahScreen.test.tsx
+- Test:
+  - The countdown chip renders the remaining time in a larger, separate text from the label, and
+    the accessibility text is unchanged.
+  - The compact Jumu'ah row and "Monthly timetable" row show a trailing chevron.
+  - The Jumu'ah screen has a "Directions" link (role link) that opens the maps URL for the masjid
+    address.
+- Depends on: T1
 
-## Rollout (after merge, each step needs the user's approval)
+### T7: Shared segmented control with sliding thumb
 
-1. Set secret `KHUTBAH_SHEET_CSV_URL` (the CSV export URL for the schedule tab).
-2. Deploy `syncMasjidal` and give the compute service account access to the new secret.
-3. Run the sync once from Cloud Scheduler (one Masjidal call, same as a normal night).
-4. `npm run deploy:web` (also ships the cache-header fix).
+- Files: src/ui/SegmentedControl.tsx, src/ui/SegmentedControl.test.tsx,
+  src/features/settings/controls.tsx, src/features/month/MonthScreen.tsx,
+  src/features/calendar/CalendarScreen.tsx
+- Test: it renders a tablist with one selected tab, and pressing a tab calls `onChange`. With
+  reduce motion on, no animation is started. Settings, Month and Calendar use it, and their
+  existing tests pass unchanged.
+- Depends on: T2, T3, T5
+
+## Verification
+
+Each task runs:
+
+- `npx jest --ci`, `npx tsc --noEmit`, `npx eslint src`, `npx prettier --check .`
+- `npx @expo/agent-cli typecheck` and `lint`
+
+Then, on the merged branch:
+
+- a web build checked at 390×844 in light and dark: a screenshot of every screen, compared with
+  the "before" screenshots
+- a network check that the icons load from our own bundle (no request to Google Fonts)
 
 ## Risks
 
-- **Someone renames or moves the header columns:** parsing is header-driven. If no header is found
-  it throws, and stored names are kept, with a warning in the logs.
-- **The sheet stops being link-shared:** the fetch returns non-200 or an HTML login page. That's
-  treated as a failure (content-type must be text/csv), so names are kept and a warning is logged.
-- **Free text in name cells (notes, "Guest Khateeb", topics in parentheses):** shown as written. A
-  length cap of 80 characters stops a pasted paragraph from breaking the layout.
-- **Masjidal failure skips the khateeb update for that night:** acceptable for a daily job.
+- **expo-symbols on web may fetch Material Symbols from the network, or add weight:** checked
+  in T1. If it fetches from Google, it falls back to bundling the font via expo-font, or to a few
+  inline Skia/SVG icons.
+- **The sliding thumb causes layout jank or breaks tests:** Reanimated is already used by the
+  sky; tests check the reduce-motion path; animation is limited to the thumb.
+- **Scroll-to-today misfires** on short months or slow loads: it scrolls only after rows render,
+  and only once per visit.
+- **Native look is unverified** without device builds: the changes use the same primitives as
+  today, and native gets checked at the first device build.
