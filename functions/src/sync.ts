@@ -9,6 +9,7 @@ import {
 } from '../../shared/schema';
 import type { RawTimingsResponse } from './masjidal';
 import { normalize } from './normalize';
+import type { KhateebMap } from './khateebs';
 
 export const MASJID_TIME_ZONE = 'America/Indiana/Indianapolis';
 
@@ -96,11 +97,45 @@ export function mergeMonth(
   };
 }
 
+const isFriday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 5;
+
+/** Sets khateeb on each congregation of a Friday by order: 1st, 2nd, null after. */
+function attachKhateebs(days: DayScheduleDoc[], map: KhateebMap): DayScheduleDoc[] {
+  return days.map((day) => {
+    if (!isFriday(day.date)) return day;
+    const k = map.get(day.date);
+    return {
+      ...day,
+      jumuah: day.jumuah.map((c, i) => ({
+        ...c,
+        khateeb: (i === 0 ? k?.first : i === 1 ? k?.second : null) ?? null,
+      })),
+    };
+  });
+}
+
+/** Keeps already-stored khateeb values when the sheet could not be read. */
+function carryOverKhateebs(days: DayScheduleDoc[], existing: MonthScheduleDoc | null) {
+  const old = new Map((existing?.days ?? []).map((d) => [d.date, d]));
+  return days.map((day) => {
+    const prev = old.get(day.date);
+    if (!prev) return day;
+    return {
+      ...day,
+      jumuah: day.jumuah.map((c, i) => {
+        const k = prev.jumuah[i]?.khateeb;
+        return k === undefined ? c : { ...c, khateeb: k };
+      }),
+    };
+  });
+}
+
 export async function syncSchedules(deps: {
   now: Date;
   fetchTimings: (range: { start: string; end: string }) => Promise<RawTimingsResponse>;
   store: ScheduleStore;
   log: Logger;
+  fetchKhateebs?: () => Promise<KhateebMap>;
 }): Promise<{ changedMonths: string[] }> {
   const { now, store, log } = deps;
   const nowIso = now.toISOString();
@@ -112,6 +147,14 @@ export async function syncSchedules(deps: {
     log.warn(`Masjidal timezone ${raw.data.timezone} differs from expected ${MASJID_TIME_ZONE}`);
   }
   const { timezone, months } = normalize(raw, nowIso, (m) => log.warn(m));
+  let khateebs: KhateebMap | null = null;
+  if (deps.fetchKhateebs) {
+    try {
+      khateebs = await deps.fetchKhateebs();
+    } catch (e) {
+      log.warn(`Khutbah sheet fetch failed, keeping stored khateebs: ${(e as Error).message}`);
+    }
+  }
   const meta = (await store.getMeta()) ?? {
     lastSyncedAt: nowIso,
     months: {},
@@ -121,8 +164,12 @@ export async function syncSchedules(deps: {
   const changed: MonthScheduleDoc[] = [];
   for (const [month, days] of [...months.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const existing = await store.getMonth(month);
+    let incoming = days;
+    if (deps.fetchKhateebs) {
+      incoming = khateebs ? attachKhateebs(days, khateebs) : carryOverKhateebs(days, existing);
+    }
     const merged = MonthScheduleDocSchema.parse(
-      mergeMonth(existing, days, { month, timezone, fetchedAt: nowIso }),
+      mergeMonth(existing, incoming, { month, timezone, fetchedAt: nowIso }),
     );
     if (existing?.hash !== merged.hash) {
       changed.push(merged);
