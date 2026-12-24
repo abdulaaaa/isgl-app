@@ -3,8 +3,9 @@
 import type { z } from 'zod';
 
 import { adminActionSchema, memberActionSchema, type FobErrorCode } from '../../../shared/fobs';
-import { handleAdmin, type AdminDeps, type AdminReply } from './admin';
-import { handleMember, type MemberDeps, type MemberReply } from './member';
+import type { AdminReply, MemberReply } from '../../../shared/fobReplies';
+import { handleAdmin, type AdminDeps } from './admin';
+import { handleMember, type MemberDeps } from './member';
 import { FobError } from './store';
 
 /** The verified token behind a call, as Firebase hands it over. */

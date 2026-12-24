@@ -25,8 +25,12 @@ import {
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 
 import { localDate, type AdminAction, type MemberAction } from '../../shared/fobs';
-import type { DetailReply, OverviewReply, RequestsReply } from '../src/fobs/admin';
-import type { MemberReplies } from '../src/fobs/member';
+import type {
+  DetailReply,
+  MemberReplies,
+  OverviewReply,
+  RequestsReply,
+} from '../../shared/fobReplies';
 
 jest.setTimeout(60_000);
 

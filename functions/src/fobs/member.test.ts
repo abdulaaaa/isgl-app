@@ -6,7 +6,8 @@ import {
   type FobRequest,
   type MemberAction,
 } from '../../../shared/fobs';
-import { handleMember, type Member, type MemberDeps, type MemberReplies } from './member';
+import type { MemberReplies } from '../../../shared/fobReplies';
+import { handleMember, type Member, type MemberDeps } from './member';
 import { memoryFobStore } from './memoryStore.testutil';
 import { personKey } from './store';
 

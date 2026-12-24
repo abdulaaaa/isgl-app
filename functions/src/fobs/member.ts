@@ -16,6 +16,15 @@ import {
   type RequestReason,
   type RequestStatus,
 } from '../../../shared/fobs';
+import type {
+  DeleteAccountReply,
+  HomeReply,
+  MemberReply,
+  MemberRequest,
+  RequestReply,
+  RequestVisitReply,
+  ViewPinReply,
+} from '../../../shared/fobReplies';
 import {
   changeFobStatus,
   changeRequest,
@@ -40,49 +49,6 @@ export type MemberDeps = {
   hasPortalLogin: (uid: string) => Promise<boolean>;
   deleteAuthUser: (uid: string) => Promise<void>;
 };
-
-export type MemberFob = { number: string; issuedAt: number | null; expiresAt: string | null };
-
-export type MemberRequest = {
-  id: string;
-  kind: RequestKind;
-  status: RequestStatus | 'expired';
-  reason: RequestReason | null;
-  note: string;
-  visitStart: string | null;
-  visitEnd: string | null;
-  partySize: number | null;
-  purpose: string | null;
-  message: string | null;
-  createdAt: number;
-  updatedAt: number;
-  fob: MemberFob | null;
-  numberMissing: boolean;
-};
-
-export type HomeReply = {
-  requests: MemberRequest[];
-  isManager: boolean;
-  profile: { name: string; phone: string };
-  /** The visit whose PIN can be asked for today. */
-  canViewPinToday: string | null;
-};
-export type RequestReply = { request: MemberRequest };
-export type RequestVisitReply = { request: MemberRequest; needsApproval: boolean };
-export type ViewPinReply = { pin: string; validUntil: number };
-export type DeleteAccountReply = { deleted: true };
-
-export type MemberReplies = {
-  home: HomeReply;
-  requestFob: RequestReply;
-  requestVisit: RequestVisitReply;
-  cancelRequest: RequestReply;
-  confirmPickup: RequestReply;
-  reportLost: RequestReply;
-  viewPin: ViewPinReply;
-  deleteAccount: DeleteAccountReply;
-};
-export type MemberReply = MemberReplies[keyof MemberReplies];
 
 type Action<A extends MemberAction['action']> = Extract<MemberAction, { action: A }>;
 /** A caller who passed the email check; `email` is normalised. */
