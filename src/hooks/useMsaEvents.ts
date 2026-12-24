@@ -7,6 +7,8 @@ import recorded from '../data/fixtures/boilerlink-msa.json';
 import {
   fetchMsaEvents,
   msaEventsQueryKey,
+  msaEventsUrl,
+  msaEventsWebUrl,
   parseMsaEvents,
   type MsaEvent,
 } from '../data/msaEventsSource';
@@ -17,7 +19,7 @@ const ONE_HOUR = 60 * 60 * 1000;
 export type MsaEventsState =
   | { status: 'loading'; events: [] }
   | { status: 'ready'; events: MsaEvent[] }
-  /** Offline, BoilerLink down, or a web browser (BoilerLink blocks cross-site requests). */
+  /** Offline, or BoilerLink down. */
   | { status: 'unavailable'; events: [] };
 
 /** Events touching a local month (YYYY-MM). */
@@ -27,7 +29,7 @@ export function eventsInMonth(events: readonly MsaEvent[], month: string): MsaEv
   return events.filter((e) => e.startDate < next && e.endDate >= first);
 }
 
-/** Purdue MSA events for the month on screen, live from BoilerLink. */
+/** Purdue MSA events for the month on screen, live from BoilerLink (via our own site on web). */
 export function useMsaEvents(month: string): MsaEventsState {
   const demo = demoScheduleEnabled();
   // The web demo replays a recorded BoilerLink reply, like the demo prayer schedule.
@@ -35,16 +37,20 @@ export function useMsaEvents(month: string): MsaEventsState {
     () => (demo ? eventsInMonth(parseMsaEvents(recorded), month) : null),
     [demo, month],
   );
-  const live = !demo && Platform.OS !== 'web';
   const q = useQuery({
     queryKey: msaEventsQueryKey(month),
-    queryFn: ({ signal }) => fetchMsaEvents(month, signal),
+    queryFn: ({ signal }) =>
+      fetchMsaEvents(
+        month,
+        signal,
+        Platform.OS === 'web' ? msaEventsWebUrl(month) : msaEventsUrl(month),
+      ),
     staleTime: ONE_HOUR,
     retry: 1,
-    enabled: live,
+    enabled: !demo,
   });
   if (demoEvents) return { status: 'ready', events: demoEvents };
-  if (!live || q.isError) return { status: 'unavailable', events: [] };
+  if (q.isError) return { status: 'unavailable', events: [] };
   if (q.data) return { status: 'ready', events: q.data };
   return { status: 'loading', events: [] };
 }

@@ -597,7 +597,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           {sectionHeader('MSA events', mColor)}
           {msaStatus === 'loading' ? (
             <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-              Loading MSA events\u2026
+              Loading MSA events…
             </Text>
           ) : msaStatus === 'unavailable' ? (
             <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
