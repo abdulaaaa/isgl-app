@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 
 import type { SkyState } from '../../domain/sky';
 import { dark, light, skyPalettes, type SkyPhase } from '../theme';
+import type { Weather, WeatherCondition } from '../../domain/weather';
 import { DayArc } from './DayArc';
 import { Sky } from './Sky';
 import { reanimatedSpies } from './testMocks';
@@ -213,6 +214,95 @@ describe('<Sky>', () => {
       />,
     );
     expect(reanimatedSpies.withTiming).not.toHaveBeenCalled();
+  });
+});
+
+describe('<Sky> weather', () => {
+  const weather = (
+    condition: WeatherCondition,
+    intensity: Weather['intensity'] = 'heavy',
+    cloudCover = 0.9,
+  ): Weather => ({
+    condition,
+    intensity,
+    freezing: false,
+    cloudCover,
+    temperatureF: 40,
+    isDay: true,
+    observedAt: new Date(0),
+  });
+  const draw = async (phase: SkyPhase, w: Weather | null, reducedMotion = false) => {
+    const { toJSON } = await render(
+      <Sky
+        state={stateFor(phase)}
+        palette={skyPalettes[phase]}
+        width={390}
+        height={260}
+        weather={w}
+        reducedMotion={reducedMotion}
+      />,
+    );
+    const json = toJSON();
+    return {
+      rain: findAll(json, 'SkiaPath').filter((p) => p.props.strokeWidth === 1.1).length,
+      snow: findAll(json, 'SkiaPath').filter((p) => p.props.strokeWidth >= 2).length,
+      fog: findAll(json, 'SkiaOval').filter((o) => o.props.width === 390 * 1.4).length,
+      lightning: findAll(json, 'SkiaRect').filter((r) => r.props.color === '#f4f7ff').length,
+      moon: findAll(json, 'SkiaCircle').filter((c) => c.props.r > 50).length,
+    };
+  };
+
+  it('clear weather draws no rain, snow, fog or lightning', async () => {
+    const r = await draw('midday', weather('clear', 'moderate', 0));
+    expect([r.rain, r.snow, r.fog, r.lightning]).toEqual([0, 0, 0, 0]);
+  });
+  it('no weather draws none either', async () => {
+    const r = await draw('midday', null);
+    expect([r.rain, r.snow, r.fog, r.lightning]).toEqual([0, 0, 0, 0]);
+  });
+  it('rain draws rain only', async () => {
+    const r = await draw('midday', weather('rain'));
+    expect(r.rain).toBe(1);
+    expect([r.snow, r.fog, r.lightning]).toEqual([0, 0, 0]);
+  });
+  it('snow draws snow', async () => {
+    const r = await draw('midday', weather('snow'));
+    expect(r.snow).toBeGreaterThan(0);
+    expect(r.rain).toBe(0);
+  });
+  it('fog draws fog ovals', async () => {
+    const r = await draw('midday', weather('fog'));
+    expect(r.fog).toBe(3);
+  });
+  it('thunder draws lightning and rain', async () => {
+    const r = await draw('night', weather('thunder'));
+    expect(r.lightning).toBe(1);
+    expect(r.rain).toBe(1);
+  });
+  it('shows the moon at night and hides it under heavy overcast', async () => {
+    expect((await draw('night', null)).moon).toBeGreaterThan(0);
+    expect((await draw('night', weather('overcast'))).moon).toBe(0);
+  });
+  it('reduced motion stops the clock and draws no lightning', async () => {
+    const r = await draw('night', weather('thunder'), true);
+    expect(r.lightning).toBe(0);
+    expect(reanimatedSpies.frame.setActive).not.toHaveBeenCalledWith(true);
+  });
+  it('cross-fades when the weather changes', async () => {
+    const { rerender } = await render(
+      <Sky state={stateFor('midday')} palette={light} width={390} height={260} weather={null} />,
+    );
+    reanimatedSpies.withTiming.mockClear();
+    await rerender(
+      <Sky
+        state={stateFor('midday')}
+        palette={light}
+        width={390}
+        height={260}
+        weather={weather('rain')}
+      />,
+    );
+    expect(reanimatedSpies.withTiming).toHaveBeenCalledTimes(1);
   });
 });
 
