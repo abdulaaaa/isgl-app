@@ -1,6 +1,6 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -74,6 +74,19 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
     () => (doc ? buildMonthRows(doc, { todayDate, hijriOffset }) : []),
     [doc, todayDate, hijriOffset],
   );
+
+  const listRef = useRef<FlatList<MonthRow>>(null);
+  const scrolledFor = useRef<string | null>(null);
+  const todayIndex = month === currentMonth ? rows.findIndex((r) => r.isToday) : -1;
+  useEffect(() => {
+    if (todayIndex < 0) {
+      scrolledFor.current = null;
+      return;
+    }
+    if (scrolledFor.current === month) return;
+    scrolledFor.current = month;
+    listRef.current?.scrollToIndex({ index: todayIndex, viewPosition: 0, animated: false });
+  }, [todayIndex, month]);
 
   const columns = columnsFor(view);
   const wide = fontScale > 1.3;
@@ -256,6 +269,10 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   } else {
     body = (
       <FlatList<MonthRow>
+        ref={listRef}
+        onScrollToIndexFailed={({ index, averageItemLength }) =>
+          listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
+        }
         data={rows}
         keyExtractor={(r) => r.date}
         extraData={{ view, expanded }}
