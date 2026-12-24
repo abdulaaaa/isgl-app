@@ -163,7 +163,9 @@ describe('SettingsScreen', () => {
     expect(screen.getByText(MASJID.name)).toBeTruthy();
     expect(screen.getByText(MASJID.address)).toBeTruthy();
     expect(screen.getByText('Times from ISGL via Masjidal')).toBeTruthy();
-    expect(screen.getByText(/No account, no tracking/)).toBeTruthy();
+    expect(
+      screen.getByText(/No tracking. You only need an account for key fobs and visits/),
+    ).toBeTruthy();
   });
 
   it('says when ISGL\u2019s times were updated and when the app last checked', async () => {
@@ -181,7 +183,7 @@ describe('SettingsScreen', () => {
       MASJID.address,
       'Times from ISGL via Masjidal',
       /^Calculated values/,
-      /^No account, no tracking/,
+      /^No tracking/,
     ]) {
       expect(screen.getByText(text)).toHaveStyle({ textAlign: 'center' });
     }
