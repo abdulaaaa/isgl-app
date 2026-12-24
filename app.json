@@ -29,7 +29,15 @@
       "expo-status-bar",
       "expo-font",
       "expo-asset",
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A1428",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 260
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

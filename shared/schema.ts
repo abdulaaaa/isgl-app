@@ -13,7 +13,6 @@ const TimeString = z.string().regex(TIME_RE, 'expected HH:mm (24h)');
 
 /** Wall time, or null when the masjid publishes "N/A". */
 export const WallTimeSchema = TimeString.nullable();
-export type WallTime = z.infer<typeof WallTimeSchema>;
 
 export const DateStringSchema = z
   .string()

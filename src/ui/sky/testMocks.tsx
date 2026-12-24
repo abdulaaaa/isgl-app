@@ -31,6 +31,7 @@ export function skiaMock() {
 
 export const reanimatedSpies = {
   withTiming: jest.fn((to: number, _config?: unknown): number => to),
+  withRepeat: jest.fn((to: number): number => to),
   /** Latest frame callback and its controller, per useFrameCallback call. */
   frame: {
     callback: null as null | ((info: { timeSincePreviousFrame: number | null }) => void),
@@ -73,6 +74,7 @@ export function reanimatedMock() {
       return { setActive: reanimatedSpies.frame.setActive, isActive: false, callbackId: 0 };
     },
     withTiming: (to: number, config?: unknown) => reanimatedSpies.withTiming(to, config),
+    withRepeat: (to: number) => reanimatedSpies.withRepeat(to),
     withSpring: (to: number) => to,
     useAnimatedScrollHandler: () => undefined,
     // Like the real thing, an animated style follows its shared values: each property is read

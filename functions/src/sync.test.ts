@@ -1,9 +1,15 @@
-import { computeRange, MemoryStore, syncSchedules } from './sync';
+import { computeRange, firestoreStore, MemoryStore, syncSchedules } from './sync';
 import { fetchTimings, MasjidalError, type RawTimingsResponse } from './masjidal';
+import { createKhateebRefresh } from './khateebRefresh';
 import { fixtureForRange, loadFixture } from '../test/fixtures';
 
 const log = { info: jest.fn(), warn: jest.fn() };
 const NOW = new Date('2026-12-23T15:00:00Z');
+const SHEET_URL = 'https://sheet.test/secret.csv';
+const csv = (row: string) =>
+  new Response(`Date,First Khutbah,Second Khutbah\n${row}\n`, {
+    headers: { 'content-type': 'text/csv' },
+  });
 
 describe('computeRange', () => {
   const r = (iso: string) => computeRange(new Date(iso));
@@ -174,6 +180,169 @@ describe('syncSchedules khateebs', () => {
     await run(store);
     for (const d of store.months.get('2026-12')!.days)
       for (const c of d.jumuah) expect(c).not.toHaveProperty('khateeb');
+  });
+});
+
+describe('syncSchedules and a concurrent khateeb refresh', () => {
+  const FRIDAY = '2026-12-25';
+  const T0 = new Date('2026-12-23T15:00:00.000Z');
+  const T1 = new Date('2026-12-23T15:00:05.000Z');
+  const names = (first: string) => new Map([[FRIDAY, { first, second: null }]]);
+  const firstName = (s: MemoryStore) =>
+    s.months.get('2026-12')!.days.find((d) => d.date === FRIDAY)!.jumuah[0]!.khateeb;
+  const masjidal = () => jest.fn(async (r: { start: string; end: string }) => fixtureForRange(r));
+
+  async function seeded() {
+    const store = new MemoryStore();
+    await syncSchedules({
+      now: T0,
+      clock: () => T0,
+      fetchTimings: masjidal(),
+      fetchKhateebs: async () => names('Sh. Old'),
+      store,
+      log,
+    });
+    return store;
+  }
+  const refresh = (store: MemoryStore, at: Date, name: string) =>
+    createKhateebRefresh({
+      store,
+      sheetUrl: () => SHEET_URL,
+      fetch: (async () => csv(`12/25/2026,${name},`)) as typeof fetch,
+      clock: () => at,
+      log,
+    })();
+
+  it('records the nightly sheet read', async () => {
+    const store = await seeded();
+    expect(store.khateebState).toEqual({ readAt: T0.toISOString() });
+  });
+
+  it('does not record a failed sheet read', async () => {
+    const store = new MemoryStore();
+    await syncSchedules({
+      now: T0,
+      fetchTimings: masjidal(),
+      fetchKhateebs: async () => {
+        throw new Error('down');
+      },
+      store,
+      log,
+    });
+    expect(store.khateebState).toBeNull();
+  });
+
+  it('keeps stored names when the sheet has no Friday rows', async () => {
+    const store = await seeded();
+    await syncSchedules({
+      now: T1,
+      clock: () => T1,
+      fetchTimings: masjidal(),
+      fetchKhateebs: async () => new Map(),
+      store,
+      log,
+    });
+    expect(firstName(store)).toBe('Sh. Old');
+    expect(store.khateebState!.readAt).toBe(T0.toISOString());
+  });
+
+  it('an older sheet read committed after a refresh does not undo the newer name', async () => {
+    const store = await seeded();
+    let now = T0;
+    const fetchTimingsFn = masjidal();
+    await syncSchedules({
+      now: T0,
+      clock: () => now,
+      fetchTimings: fetchTimingsFn,
+      fetchKhateebs: async () => {
+        now = T1;
+        await refresh(store, T1, 'Sh. New');
+        return names('Sh. Old');
+      },
+      store,
+      log,
+    });
+    expect(firstName(store)).toBe('Sh. New');
+    expect(store.khateebState!.readAt).toBe(T1.toISOString());
+    expect(store.meta!.months['2026-12']!.hash).toBe(store.months.get('2026-12')!.hash);
+    expect(fetchTimingsFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a transaction retry re-reads the months and never refetches Masjidal or the sheet', async () => {
+    const store = await seeded();
+    const fetchTimingsFn = masjidal();
+    const sheet = jest.fn(async () => names('Sh. Old'));
+    store.beforeCommit = async () => {
+      await refresh(store, T1, 'Sh. New');
+    };
+    await syncSchedules({
+      now: T0,
+      clock: () => T0,
+      fetchTimings: fetchTimingsFn,
+      fetchKhateebs: sheet,
+      store,
+      log,
+    });
+    expect(firstName(store)).toBe('Sh. New');
+    expect(fetchTimingsFn).toHaveBeenCalledTimes(1);
+    expect(sheet).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the stored names when a refresh read the sheet in the same millisecond', async () => {
+    const store = await seeded();
+    await refresh(store, T1, 'Sh. New');
+    await syncSchedules({
+      now: T1,
+      clock: () => T1,
+      fetchTimings: masjidal(),
+      fetchKhateebs: async () => names('Sh. Old'),
+      store,
+      log,
+    });
+    expect(firstName(store)).toBe('Sh. New');
+  });
+
+  it('a newer nightly read replaces names from an earlier refresh', async () => {
+    const store = await seeded();
+    await refresh(store, T0, 'Sh. Refresh');
+    await syncSchedules({
+      now: T1,
+      clock: () => T1,
+      fetchTimings: masjidal(),
+      fetchKhateebs: async () => names('Sh. Nightly'),
+      store,
+      log,
+    });
+    expect(firstName(store)).toBe('Sh. Nightly');
+  });
+});
+
+describe('firestoreStore', () => {
+  it('reads and writes through one transaction, at the expected paths', async () => {
+    const docs = new Map<string, unknown>([['meta/khateebs', { slotAt: NOW.toISOString() }]]);
+    const ref = (path: string) => ({ path });
+    const get = async (r: { path: string }) => ({
+      exists: docs.has(r.path),
+      data: () => docs.get(r.path),
+    });
+    const store = firestoreStore({
+      collection: (c: string) => ({ doc: (id: string) => ({ ...ref(`${c}/${id}`), get }) }),
+      doc: ref,
+      runTransaction: async (fn: (t: never) => Promise<unknown>) =>
+        fn({ get, set: (r: { path: string }, d: unknown) => docs.set(r.path, d) } as never),
+    } as never);
+    const state = await store.transaction(async (tx) => {
+      const s = await tx.getKhateebState();
+      expect(await tx.getMeta()).toBeNull();
+      expect(await tx.getMonth('2026-12')).toBeNull();
+      tx.setKhateebState({ ...s, readAt: NOW.toISOString() });
+      return s;
+    });
+    expect(state).toEqual({ slotAt: NOW.toISOString() });
+    expect(docs.get('meta/khateebs')).toEqual({
+      slotAt: NOW.toISOString(),
+      readAt: NOW.toISOString(),
+    });
   });
 });
 
