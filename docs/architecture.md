@@ -13,8 +13,9 @@
    - Dates are `M/D/YYYY` or `M/D/YY`; only Fridays are kept, and a repeated date takes the later row.
    - `sync.ts` sets `khateeb` on each Friday congregation by order (1st gets "First Khutbah", 2nd gets "Second Khutbah", later ones get null). A Friday with no row gets null, which the app shows as "Unknown".
    - If the fetch or parse fails, a warning is logged, stored names are kept, and prayer times sync as usual.
-4. **`sync.ts`** merges the result into `schedules/{YYYY-MM}` and `meta/sync` in a single atomic batch, with a content hash so unchanged months aren't rewritten. `retryCount` is 0, so a failure never turns into repeated API calls.
-5. **The app** reads those documents. `firestore.rules` makes them public-read; clients can't write.
+4. **`sync.ts`** merges the result into `schedules/{YYYY-MM}` and `meta/sync` in a single transaction, with a content hash so unchanged months aren't rewritten. `retryCount` is 0, so a failure never turns into repeated API calls.
+5. **`khateebRefresh.ts` (`refreshKhateebs`, served at `/api/refresh.json`)** runs when someone opens the app. It re-reads only the Khutbah sheet, at most once per 60 s across all users (a slot claimed in `meta/khateebs`), and updates the current and next month if a name changed. It never calls Masjidal. If it overlaps the nightly sync, the newer sheet read wins.
+6. **The app** reads those documents: the saved copy shows at once, then Firestore is re-read on mount, foreground, tab focus and reconnect (at most every 30 s). A failed re-read keeps what is on screen. `firestore.rules` makes them public-read; clients can't write.
 
 Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 
@@ -61,4 +62,4 @@ If no schedule data is available, existing reminders are kept rather than replac
 
 ## Web preview
 
-`index.web.ts` loads Skia's CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) before starting the router. `src/data/demoSource.ts` is a dev-only source fed by the recorded fixture.
+The page starts without Skia: `public/index.html` shows a logo until the app is ready, the sky starts as a CSS gradient, and `src/ui/sky/LazySky.web.tsx` then loads CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) and fades the Skia sky in. `scripts/check-web-bundle.js` fails the web build if Skia returns to the first download or it grows too big. Web icons come from a small subset font (`src/ui/Icon.web.tsx`). `src/data/demoSource.ts` is a dev-only source fed by the recorded fixture.

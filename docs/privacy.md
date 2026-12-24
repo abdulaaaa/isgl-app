@@ -11,7 +11,7 @@ These live in the app's local storage and are removed when the app is uninstalle
 
 ## Network requests
 
-The app only reads ISGL's published schedule from Firebase (Cloud Firestore). The request carries no personal data. As with any network request, Google's servers see the device's IP address.
+The app only reads ISGL's published schedule from Firebase (Cloud Firestore). The request carries no personal data. As with any network request, Google's servers see the device's IP address. When the app opens, it also asks ISGL's own Firebase site to check for new khateeb names; that request carries no personal data either.
 
 The app also fetches the current weather from Open-Meteo (open-meteo.com) for the masjid's fixed coordinates only, to draw rain, snow and clouds in the sky. The request carries no personal data and uses no key. As with any request, Open-Meteo sees the device's IP address.
 

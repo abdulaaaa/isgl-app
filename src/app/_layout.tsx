@@ -3,12 +3,14 @@ import '../notifications/backgroundTask'; // defines the top-up task at cold sta
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { QueryProvider } from '../data/QueryProvider';
 import { useSkyState } from '../hooks/useSkyState';
 import { useNotificationSync } from '../notifications/useNotificationSync';
 import { useSettings } from '../state/settings';
+import { hideSplash } from '../ui/splash';
 import { fontMap, ThemeProvider, useTheme } from '../ui/theme';
 
 function ThemedStack() {
@@ -34,8 +36,12 @@ function Shell() {
   const appearance = useSettings((s) => s.appearance);
   const sky = useSkyState();
   useNotificationSync();
-  // expo-splash-screen is not installed, so render nothing until the fonts are ready.
-  if (!fontsLoaded && !fontError) return null;
+  const ready = fontsLoaded || fontError !== null;
+  useEffect(() => {
+    if (ready) hideSplash();
+  }, [ready]);
+  // The splash screen covers this until the fonts are ready.
+  if (!ready) return null;
   return (
     <ThemeProvider appearance={appearance} skyPhase={sky.phase}>
       <ThemedStack />

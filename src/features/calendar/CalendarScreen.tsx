@@ -53,15 +53,6 @@ const occasionDate = (date: string) => {
   return `${d} ${GREGORIAN_MONTHS[m - 1]} ${y}`;
 };
 
-/** "25 December", "28–30 December" or "30 November – 2 December", without the year. */
-export function rangeLabel(start: string, end: string): string {
-  const [, sm, sd] = start.split('-').map(Number) as [number, number, number];
-  const [, em, ed] = end.split('-').map(Number) as [number, number, number];
-  if (start === end) return `${sd} ${GREGORIAN_MONTHS[sm - 1]}`;
-  if (sm === em) return `${sd}\u2013${ed} ${GREGORIAN_MONTHS[sm - 1]}`;
-  return `${sd} ${GREGORIAN_MONTHS[sm - 1]} \u2013 ${ed} ${GREGORIAN_MONTHS[em - 1]}`;
-}
-
 /** Short form for agenda rows: "12 Dec", "14–19 Dec" or "30 Nov – 2 Dec". */
 export function shortRangeLabel(start: string, end: string): string {
   const [, sm, sd] = start.split('-').map(Number) as [number, number, number];

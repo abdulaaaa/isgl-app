@@ -1,0 +1,68 @@
+import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
+
+export type IconName =
+  | 'today'
+  | 'month'
+  | 'calendar'
+  | 'settings'
+  | 'chevron'
+  | 'external'
+  | 'mail'
+  | 'phone'
+  | 'chat'
+  | 'group'
+  | 'camera'
+  | 'video'
+  | 'globe'
+  | 'code'
+  | 'directions'
+  | 'info'
+  | 'clear'
+  | 'clearNight'
+  | 'partlyCloudy'
+  | 'cloud'
+  | 'fog'
+  | 'drizzle'
+  | 'rain'
+  | 'snow'
+  | 'thunder'
+  | 'moon';
+
+type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
+
+export const ICONS: Record<IconName, SymbolNames> = {
+  today: { ios: 'sun.max', android: 'wb_sunny', web: 'wb_sunny' },
+  month: { ios: 'tablecells', android: 'table_rows', web: 'table_rows' },
+  calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
+  settings: { ios: 'gearshape', android: 'settings', web: 'settings' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
+  external: { ios: 'arrow.up.right', android: 'open_in_new', web: 'open_in_new' },
+  mail: { ios: 'envelope', android: 'mail', web: 'mail' },
+  phone: { ios: 'phone', android: 'call', web: 'call' },
+  chat: { ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' },
+  group: { ios: 'person.3', android: 'groups', web: 'groups' },
+  camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  video: { ios: 'play.rectangle', android: 'smart_display', web: 'smart_display' },
+  globe: { ios: 'globe', android: 'language', web: 'language' },
+  code: {
+    ios: 'chevron.left.forwardslash.chevron.right',
+    android: 'code',
+    web: 'code',
+  },
+  directions: { ios: 'map', android: 'directions', web: 'directions' },
+  info: { ios: 'info.circle', android: 'info', web: 'info' },
+  clear: { ios: 'sun.max.fill', android: 'clear_day', web: 'clear_day' },
+  clearNight: { ios: 'moon.stars.fill', android: 'nights_stay', web: 'nights_stay' },
+  partlyCloudy: {
+    ios: 'cloud.sun.fill',
+    android: 'partly_cloudy_day',
+    web: 'partly_cloudy_day',
+  },
+  cloud: { ios: 'cloud.fill', android: 'cloud', web: 'cloud' },
+  fog: { ios: 'cloud.fog.fill', android: 'foggy', web: 'foggy' },
+  drizzle: { ios: 'cloud.drizzle.fill', android: 'rainy_light', web: 'rainy_light' },
+  rain: { ios: 'cloud.rain.fill', android: 'rainy', web: 'rainy' },
+  snow: { ios: 'cloud.snow.fill', android: 'weather_snowy', web: 'weather_snowy' },
+  thunder: { ios: 'cloud.bolt.rain.fill', android: 'thunderstorm', web: 'thunderstorm' },
+  moon: { ios: 'moon.fill', android: 'bedtime', web: 'bedtime' },
+};

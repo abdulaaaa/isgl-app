@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { createKhateebRefresh, refreshReply } from './khateebRefresh';
 import { fetchKhateebs } from './khateebs';
 import { fetchTimings } from './masjidal';
 import { msaEventsReply } from './msaEvents';
@@ -44,6 +45,30 @@ export const msaEvents = onRequest(
     const reply = await msaEventsReply(req.query.month, fetch, (m) =>
       logger.warn(`MSA events: ${m}`),
     );
+    res.status(reply.status).set('Cache-Control', reply.cacheControl).json(reply.body);
+  },
+);
+
+// Served at /api/refresh.json by a Hosting rewrite: the app calls it on open so a khateeb change
+// shows without waiting for the nightly sync. Reads the sheet only, never Masjidal.
+const refresh = createKhateebRefresh({
+  store: firestoreStore(getFirestore() as never),
+  sheetUrl: () => KHUTBAH_SHEET_CSV_URL.value().trim(),
+  fetch,
+  clock: () => new Date(),
+  log: { info: (m) => logger.info(m), warn: (m) => logger.warn(m) },
+});
+
+export const refreshKhateebs = onRequest(
+  {
+    region: 'us-central1',
+    memory: '256MiB',
+    timeoutSeconds: 20,
+    maxInstances: 2,
+    secrets: [KHUTBAH_SHEET_CSV_URL],
+  },
+  async (req, res) => {
+    const reply = await refreshReply(req.method, refresh);
     res.status(reply.status).set('Cache-Control', reply.cacheControl).json(reply.body);
   },
 );

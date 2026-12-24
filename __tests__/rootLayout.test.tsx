@@ -12,6 +12,9 @@ jest.mock('@react-native-community/netinfo', () =>
 );
 /* eslint-enable @typescript-eslint/no-require-imports */
 
+const mockHide = jest.fn();
+jest.mock('../src/ui/splash', () => ({ hideSplash: () => mockHide() }));
+
 const mockUseFonts = jest.fn();
 jest.mock('expo-font', () => ({ useFonts: (...a: unknown[]) => mockUseFonts(...a) }));
 
@@ -23,21 +26,26 @@ const routes = {
 };
 
 describe('root layout', () => {
-  it('renders nothing until fonts are loaded', async () => {
+  beforeEach(() => mockHide.mockClear());
+
+  it('stays behind the splash until fonts are loaded', async () => {
     mockUseFonts.mockReturnValue([false, null]);
     await renderRouter(routes, { initialUrl: '/' });
     expect(screen.queryByText('home')).toBeNull();
+    expect(mockHide).not.toHaveBeenCalled();
   });
 
   it('renders the app once fonts are loaded', async () => {
     mockUseFonts.mockReturnValue([true, null]);
     await renderRouter(routes, { initialUrl: '/' });
     expect(await screen.findByText('home')).toBeTruthy();
+    expect(mockHide).toHaveBeenCalledTimes(1);
   });
 
   it('renders anyway if the fonts fail to load', async () => {
     mockUseFonts.mockReturnValue([false, new Error('nope')]);
     await renderRouter(routes, { initialUrl: '/' });
     expect(await screen.findByText('home')).toBeTruthy();
+    expect(mockHide).toHaveBeenCalledTimes(1);
   });
 });

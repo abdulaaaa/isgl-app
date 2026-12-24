@@ -13,12 +13,13 @@ import { buildPlanInputs, replan } from '../../notifications/replan';
 import { remindersSupported } from '../../notifications/support';
 import { PRAYERS, useSettings, type PrayerKey, type SettingsData } from '../../state/settings';
 import { ScreenBackground } from '../../ui/ScreenBackground';
-import { Logo } from '../../ui/Logo';
+import { LogoLink } from '../../ui/Logo';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { LinkRow, Row, Section, Segmented, SwitchRow, StepperRow } from './controls';
 
+const centered = { textAlign: 'center' } as const;
 const LEADS = [0, 5, 10, 15, 30] as const;
 const JUMUAH_LEADS = [0, 5, 10, 15, 30, 60] as const;
 const PRAYER_NAMES: Record<PrayerKey, string> = {
@@ -28,6 +29,8 @@ const PRAYER_NAMES: Record<PrayerKey, string> = {
   maghrib: 'Maghrib',
   isha: 'Isha',
 };
+
+const stamp = (at: Date) => formatInTimeZone(at, MASJID.timeZone, 'MMM d, h:mm a');
 
 const leadText = (m: number) => (m === 0 ? 'At the time' : `${m} min before`);
 
@@ -100,6 +103,7 @@ export function SettingsScreen() {
   const month = useMonthSchedule(monthOf(today), { prefetchNext: false });
   const doc = month.status === 'ready' ? month.month : null;
   const lastSync = month.status === 'ready' ? month.lastSyncedAt : null;
+  const checkedAt = month.status === 'ready' ? month.checkedAt : null;
   const hijriToday = formatHijri(hijriFor(today, null, s.hijriOffsetDays));
   const version = Constants.expoConfig?.version;
 
@@ -387,34 +391,41 @@ export function SettingsScreen() {
               paddingBottom: tokens.spacing[2],
             }}
           >
-            <Logo variant="full" height={88} testID="about-logo" />
+            <LogoLink variant="full" height={88} testID="about-logo" />
           </View>
           <Row>
-            <View style={{ flex: 1 }}>
-              <Text style={[type.body, { color: palette.ink }]}>{MASJID.name}</Text>
-              <Text style={[type.callout, { color: palette.inkMuted }]}>{MASJID.address}</Text>
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Text style={[type.body, centered, { color: palette.ink }]}>{MASJID.name}</Text>
+              <Text style={[type.callout, centered, { color: palette.inkMuted }]}>
+                {MASJID.address}
+              </Text>
             </View>
           </Row>
           <Row>
-            <View style={{ flex: 1 }}>
-              <Text style={[type.callout, { color: palette.ink }]}>
+            <View style={{ flex: 1, alignItems: 'center' }}>
+              <Text style={[type.callout, centered, { color: palette.ink }]}>
                 Times from ISGL via Masjidal
               </Text>
               {lastSync ? (
-                <Text style={[type.caption, { color: palette.inkMuted }]}>
-                  {`Last synced ${formatInTimeZone(new Date(lastSync), MASJID.timeZone, 'MMM d, h:mm a')}`}
+                <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
+                  {`Times updated ${stamp(new Date(lastSync))}`}
+                </Text>
+              ) : null}
+              {checkedAt ? (
+                <Text style={[type.caption, centered, { color: palette.inkMuted }]}>
+                  {`Last checked ${stamp(new Date(checkedAt))}`}
                 </Text>
               ) : null}
             </View>
           </Row>
           <Row>
-            <Text style={[type.caption, { color: palette.inkMuted, flex: 1 }]}>
+            <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
               Calculated values (Duha, last third of the night, calculated Hijri dates) are
               labelled.
             </Text>
           </Row>
           <Row>
-            <Text style={[type.caption, { color: palette.inkMuted, flex: 1 }]}>
+            <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
               No account, no tracking. Settings stay on this device.
             </Text>
           </Row>
@@ -427,7 +438,7 @@ export function SettingsScreen() {
           />
           {version ? (
             <Row>
-              <Text style={[type.caption, { color: palette.inkMuted, flex: 1 }]}>
+              <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
                 {`Version ${version}`}
               </Text>
             </Row>

@@ -1,9 +1,9 @@
-import { getDoc } from 'firebase/firestore';
+import { getDoc } from 'firebase/firestore/lite';
 
 import { makeMonth } from './testUtils';
 import { firestoreScheduleSource, ScheduleValidationError } from './scheduleSource';
 
-jest.mock('firebase/firestore', () => ({
+jest.mock('firebase/firestore/lite', () => ({
   doc: jest.fn((_db, ...p) => p.join('/')),
   getDoc: jest.fn(),
 }));

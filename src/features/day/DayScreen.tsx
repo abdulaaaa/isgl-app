@@ -12,6 +12,7 @@ import { BackBar } from '../../ui/BackBar';
 import { Glass } from '../../ui/Glass';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { useTabBarClearance } from '../../ui/tabs';
+import { PrayerListSkeleton } from '../../ui/Skeleton';
 import { useTheme } from '../../ui/theme';
 import { PrayerList } from '../today/components/PrayerList';
 import { useToday } from '../today/hooks';
@@ -104,7 +105,7 @@ export default function DayScreen({ date }: { date: string | undefined }) {
       </View>
     );
   } else if (sched.status === 'loading') {
-    body = note('Loading prayer times\u2026');
+    body = <PrayerListSkeleton />;
   } else if (sched.status === 'unpublished') {
     body = note('ISGL hasn\u2019t published times for this date yet');
   } else if (sched.status === 'error') {

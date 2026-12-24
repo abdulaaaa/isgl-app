@@ -14,7 +14,8 @@ import {
 } from '../data/msaEventsSource';
 import { addMonths } from '../domain/time';
 
-const ONE_HOUR = 60 * 60 * 1000;
+/** Opening the app re-checks, but no more often than this. */
+const ONE_MINUTE = 60 * 1000;
 
 export type MsaEventsState =
   | { status: 'loading'; events: [] }
@@ -45,12 +46,13 @@ export function useMsaEvents(month: string): MsaEventsState {
         signal,
         Platform.OS === 'web' ? msaEventsWebUrl(month) : msaEventsUrl(month),
       ),
-    staleTime: ONE_HOUR,
+    staleTime: ONE_MINUTE,
     retry: 1,
     enabled: !demo,
   });
   if (demoEvents) return { status: 'ready', events: demoEvents };
-  if (q.isError) return { status: 'unavailable', events: [] };
+  // A failed re-check keeps the events already fetched.
   if (q.data) return { status: 'ready', events: q.data };
+  if (q.isError) return { status: 'unavailable', events: [] };
   return { status: 'loading', events: [] };
 }

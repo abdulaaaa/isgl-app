@@ -1,91 +1,99 @@
-# Living Sky redesign
+# Fast and fresh
 
 ## Goal
 
-The whole app is redesigned around a full-screen living sky. It shows the real sun position, the true moon phase, and the current weather at the masjid (rain, snow, clouds, fog, thunder). Content sits on frosted-glass cards over the sky. A 24-hour sky dial replaces the curved day arc. Every screen (Today, Month, Calendar, Day, Jumu'ah, Settings, the tab bar) uses the new design system.
+The app and web app show something immediately, animate smoothly, and check for new data every time the app or a screen is opened. The repo and downloads carry nothing unused.
+
+Baseline (live site, 2026-12-24, compressed): JS 853 KB + CanvasKit 2,512 KB, all needed before the first paint. The icon font is a further 977 KB (uncompressed file) and the four logo PNGs total 587 KB.
 
 ## Non-goals
 
-- No change to prayer-time data, notifications logic, the Firestore schema or Cloud Functions.
-- No use of the user's location. Weather is fetched for the masjid's fixed coordinates only.
-- No weather forecasts or a weather screen. Weather is atmosphere plus one small chip.
-- No hand-edited `ios/` or `android/` (CNG).
-- The masjid logo goes in T9. It runs only if the user supplies the file.
+- Calling Masjidal when the app opens. Its docs say to call once per day, not on "every page load, screen refresh, or app open", and that excessive calls are blocked. A block would stop prayer times for everyone. The 2 AM Masjidal sync stays.
+- No redesign: the living sky stays. No change to prayer-time calculation or reminders.
+- No Firestore schema change for the existing documents (installed apps keep working).
 
 ## Approach
 
-Keep the existing pure sky model (`src/domain/sky.ts`, suncalc) and its phase palettes. Add a pure weather model (WMO weather code mapped to condition and intensity) and an Open-Meteo source behind React Query: 20-minute stale time. The cache is memory-only (not added to the persister allowlist): a stale weather reading after a restart is worse than none. Clear sky on error or when offline. Skia draws everything in one canvas, with new layers for the cloud deck, rain, snow, fog and lightning. Particles come from pure, tested generators drawn inside the existing `Sky` canvas and driven by its clock, which is passed to each layer as an explicit prop, so there's no per-frame React work. Reduced motion freezes the particles but keeps the look. Weather also shifts the palette: overcast greys the sky, and storms darken it.
+**Fresh data.** Show the saved copy at once, then check in the background. Every mount, foreground and reconnect re-reads Firestore, deduplicated within 30 s (today: 6 h). Weather and MSA events also re-check on open, with short limits (5 min and 1 min) to respect those services. Khateeb names come from a Google Sheet that has no once-a-day rule, so a new `refreshKhateebs` function re-reads the sheet when the app opens, at most once a minute for all users together, and updates Firestore if a name changed. The app then re-reads the month. Settings shows both when the app last checked and when ISGL's times last synced.
 
-The sky moves from a 40% header to a full-bleed backdrop behind the Today scroll view. It fades and parallaxes slightly as you scroll. Glass cards are `expo-glass-effect` on iOS 26+, with a translucent surface plus hairline border fallback everywhere else, including web. That means no extra native blur module. Large ExtraLight numerals (Plus Jakarta 200, already installed) carry the countdown, using a rolling-digit spring (Screenrove motion "motion-primitives-sliding-number": stiffness 280, damping 18, mass 0.3). The 24-hour Sky Dial is a Skia ring: night, dawn, day and dusk segments come from real sun times, five prayer markers sit on the rim, a sun or moon "hand" points at now, and the passed portion is filled. Each prayer card shows its Arabic name. `EXPO_PUBLIC_DEMO_WEATHER=rain|snow|…` forces a condition so every effect can be previewed.
+**Fast web.** The router starts without waiting for CanvasKit. A plain CSS gradient in the same palette stands in for the sky, and the Skia sky loads as a separate chunk after first paint and fades in. If it fails, the gradient stays. The live `backdrop-filter` blur is removed on web: it re-blurs every card each time the sky moves. Cards keep their translucent fill, which the contrast test already covers. Firestore moves to `firebase/firestore/lite` (the app only does single reads); T2 owns that change.
+
+**Loading.** Web: a logo splash inside `index.html`, visible before any JS. Native: `expo-splash-screen` held until fonts are ready. Then skeleton rows shaped like the real prayer list, replacing the "Loading prayer times…" text (references: TickTick `ticktick-loading-splash`, Plane `plane-pages-loading`, both captured 2026-10-21).
 
 ## Tasks
 
-### T1: Weather model and data
+### T1: Khateeb refresh on open (backend)
 
-- Files: src/domain/weather.ts, src/domain/weather.test.ts, src/data/weatherSource.ts, src/data/weatherSource.test.ts, src/hooks/useWeather.ts, docs/privacy.md
-- Test: every WMO code Open-Meteo documents maps to a condition and intensity (table-driven test over 0,1,2,3,45,48,51–57,61–67,71–77,80–82,85–86,95–99, with freezing drizzle/rain treated as rain plus an icy tint). Unknown codes fall back to cloud cover (clear, partly cloudy or overcast). A malformed Open-Meteo response is rejected by zod. The demo env override wins. The weather query is not persisted.
+- Files: functions/src/khateebRefresh.ts, functions/src/khateebRefresh.test.ts, functions/src/sync.ts, functions/src/index.ts, functions/src/msaEvents.ts, functions/src/msaEvents.test.ts, functions/test/hosting.test.ts, firebase.json
+- Work: `GET /api/refresh.json` (Hosting rewrite). A Firestore transaction claims a 60 s slot in a new `meta/khateebs` doc before the sheet is fetched; a second transaction applies names to the stored current and next months. Never calls Masjidal and never touches `lastSyncedAt`. The nightly sync commits in a transaction that re-reads the months: if `meta/khateebs` shows a sheet read newer than the sync's own, the stored khateebs are kept. Replies are cached by the CDN for 60 s (errors 30 s), and each instance answers from memory inside the slot, so repeated calls skip Firestore as well as the sheet. MSA relay CDN cache drops from 1 h to 5 min.
+- Test: a changed name updates only that month's khateebs and hash; prayer times are unchanged; a second call within 60 s does not fetch the sheet; a sheet failure keeps stored names; Masjidal is never called; a nightly sync that read an older sheet and commits after a refresh does not undo the newer name; cache headers are set on success and failure; repeated calls inside the slot do no Firestore work.
 - Depends on: none
 
-### T2: True moon phase
+### T2: Fresh data on every open (app)
 
-- Files: src/domain/moonPhase.ts, src/domain/moonPhase.test.ts, src/ui/sky/Moon.tsx, src/ui/sky/geometry.ts, src/ui/sky/geometry.test.ts
-- Test: the suncalc phase fraction maps to the 8 named phases ("Waxing crescent", "Full moon"…), with the boundaries tested. The terminator path for 0, 0.5 and 1 illumination keeps its existing guarantees. Moon adds earthshine on the dark limb, maria/crater texture and a soft halo.
+- Files: src/data/queryClient.ts, src/data/useMonthSchedule.ts, src/data/refreshSource.ts, src/data/refreshSource.test.ts, src/data/scheduleSource.ts, src/data/scheduleSource.test.ts, src/data/firebase.ts, src/data/QueryProvider.tsx, src/data/data.test.tsx, src/hooks/useMsaEvents.ts, src/hooks/useMsaEvents.test.tsx, src/hooks/useWeather.ts, src/hooks/useWeather.test.tsx, src/ui/FocusedOnly.tsx, src/ui/FocusedOnly.test.tsx
+- Work: as in Approach, including the whole `firestore/lite` move (`firebase.ts`, `scheduleSource.ts`). Switching to an already-mounted tab also triggers the check. Native calls the refresh URL on the hosted site; a refresh failure is silent.
+- Test: a saved month renders at once and is then replaced by newer server data; foreground and tab focus refetch; several hooks on one screen cause one read; a failed refresh leaves times on screen. Schedule, weather and MSA events each have tests for their minimum interval, for foreground, reconnect and tab focus, and for keeping cached data when a re-check fails. The Lite source passes the existing schedule validation tests.
+- Depends on: none (T1 only has to be deployed first)
+
+### T3: Web starts without CanvasKit
+
+- Files: index.web.ts, src/ui/sky/LazySky.tsx, src/ui/sky/LazySky.web.tsx, src/ui/sky/LazySky.web.test.tsx, src/ui/sky/SkyBackdrop.tsx, src/ui/Glass.tsx, src/ui/Glass.test.tsx
+- Test: the gradient renders before Skia resolves; the Skia sky replaces it afterwards; a load failure keeps the gradient. The exported entry chunk contains no Skia code.
 - Depends on: none
 
-### T3: Weather layers (Skia)
+### T4: Smaller icons and logos
 
-- Files: src/ui/sky/weather/particles.ts, src/ui/sky/weather/particles.test.ts, src/ui/sky/weather/Rain.tsx, src/ui/sky/weather/Snow.tsx, src/ui/sky/weather/Fog.tsx, src/ui/sky/weather/Lightning.tsx, src/ui/sky/weather/CloudDeck.tsx
-- Test: the particle generator is deterministic for a seed, the count scales with intensity and is capped (performance), positions wrap inside the canvas for any clock value, and lightning flashes stay rare (≤1 per ~8 s) and are off under reduced motion.
+- Files: src/ui/Icon.web.tsx, src/ui/Icon.test.tsx, assets/fonts/icons-subset.ttf, assets/brand/*.png
+- Work: a subset icon font with only the icons in `ICONS`; logos resized to 3x their largest displayed size and compressed.
+- Test: every web icon name in `ICONS` has a glyph in the subset; logo aspect ratios are unchanged.
 - Depends on: none
 
-### T4: Design system refresh
+### T5: Logo link and centred About
 
-- Files: package.json, package-lock.json, src/ui/theme/tokens.ts, src/ui/theme/typography.ts, src/ui/theme/palettes.ts, src/ui/theme/contrast.ts, **tests**/contrast.test.ts, src/ui/Glass.tsx, src/ui/Glass.test.tsx, src/app/_layout.tsx (font map)
-- Test: the new glass surface colours keep ink on glass at ≥4.5:1 contrast for every sky phase. Installing `expo-glass-effect` with `npx @expo/agent-cli install` and running `status` are part of this task. Glass renders its fallback when the glass effect is unavailable. The new type styles (numeral, display) exist and load the 200/300 weights.
-- Depends on: none
+- Files: src/ui/TopBar.tsx, src/ui/TopBar.test.tsx, src/features/settings/SettingsScreen.tsx, src/features/settings/SettingsScreen.test.tsx
+- Work: on web only, the top logo is a real link to masjidisgl.org (44 px target, labelled). All About text is centred; the Source code row keeps the same layout as the other link rows. Adds "Checked …" beside "Last synced …".
+- Test: the logo is a link on web and a plain image on iOS/Android; About text is centred; "Checked" shows the last successful Firestore read and does not move after a failed one.
+- Depends on: T2
 
-### T5: Sky Dial (built, then replaced at the user's request)
+### T6: Loading screens
 
-- Outcome: the user found the dial over-complicated. It was removed and replaced by a time rail in the prayer card (solid to now, a glowing dot in the current period) and a simpler hero (prayer name, large rolling countdown, moon chip). See commit "Today: replace the 24-hour dial…".
-- Files: src/ui/dial/dialGeometry.ts, src/ui/dial/dialGeometry.test.ts, src/ui/dial/SkyDial.tsx, src/ui/dial/SkyDial.test.tsx
-- Test: instant→angle covers 24h with midnight at the bottom and noon at the top. The segments come from sun times (sunrise, sunset, civil/astronomical twilight) and are ordered without gaps. The passed fraction is correct before Fajr, between prayers and after Isha. The accessibility label names the passed and next prayers. Null or missing prayer times are skipped as markers and never counted as passed, and a fully empty schedule renders only the sun segments.
-- Depends on: T4
+- Files: public/index.html, app.json, package.json, package-lock.json, src/app/_layout.tsx, **tests**/rootLayout.test.tsx, src/ui/Skeleton.tsx, src/ui/Skeleton.test.tsx, src/features/today/TodayScreen.tsx, src/features/today/TodayScreen.test.tsx, src/features/day/DayScreen.tsx, src/features/day/DayScreen.test.tsx, src/features/month/MonthScreen.tsx
+- Test: with no saved data, Today and Day show a labelled skeleton and never a made-up time; with saved data, no skeleton appears; the splash hides once fonts load or fail; reduced motion stops the pulse.
+- Depends on: T3, T4
 
-### T6: Sky composition and backdrop
+### T7: Clean-up
 
-- Files: src/ui/sky/Sky.tsx, src/ui/sky/Sky.test.tsx, src/ui/sky/Clouds.tsx, src/ui/sky/weatherLook.ts, src/ui/sky/weatherLook.test.ts, src/ui/sky/SkyBackdrop.tsx, src/hooks/useSkyState.ts
-- Test: weatherLook darkens or greys the palette for overcast or storm and leaves clear unchanged. Contrast of ink on glass stays ≥4.5:1 for every phase × weather variant (including bright snow). Sky renders the rain/snow/fog layers for those conditions and none for clear. The moon shows at night with its phase. Reduced motion stops the frame callback.
-- Depends on: T1, T2, T3
+- Files: docs/plans/*, assets/splash-icon.png (if T6 does not use it), needless `export` keywords and unused types reported by knip, package.json, package-lock.json, README.md, docs/architecture.md, docs/privacy.md
+- Work: delete finished plan documents (kept in git history) and anything confirmed unused; add `refreshKhateebs` to the `deploy:web` script; update docs that say names arrive the next morning.
+- Test: typecheck, lint, format check and both test suites pass; knip reports nothing unexplained.
+- Depends on: T1, T2, T3, T4, T5, T6
 
-### T7: Today screen rebuild
+### T8: Measure
 
-- Files: src/features/today/TodayScreen.tsx, src/features/today/TodayScreen.test.tsx, src/features/today/components/Hero.tsx (replaces SkyHeader.tsx), src/features/today/components/PrayerList.tsx, src/features/today/components/DateSwitcher.tsx, src/features/today/components/JumuahSection.tsx, src/features/today/components/RollingNumber.tsx, src/features/today/viewModel.ts, src/features/today/viewModel.test.ts, src/ui/sky/DayArc.tsx (deleted)
-- Test: the hero shows the current period, the rolling countdown, a weather chip (temperature and condition) and a moon chip (phase name, % lit). The dial replaces the arc. Prayer cards show English and Arabic names, the current card is highlighted, and passed cards are dimmed. All existing Today behaviours (browse days, Friday card, staleness banner, a11y announce) still pass.
-- Depends on: T4, T5, T6
-
-### T8: Other screens and navigation
-
-- Files: src/app/(tabs)/_layout.tsx, src/ui/tabs.tsx, src/ui/tabs.test.tsx, src/ui/BackBar.tsx, src/ui/SegmentedControl.tsx, src/features/month/*, src/features/calendar/CalendarScreen.tsx, src/features/day/DayScreen.tsx, src/features/jumuah/JumuahScreen.tsx, src/features/settings/SettingsScreen.tsx, src/features/settings/controls.tsx (+ their tests)
-- Test: there's a floating glass tab bar, and every screen sits on a sky-tinted gradient built from the theme palette (a plain LinearGradient, not the Skia SkyBackdrop, which stays Today-only) with glass grouped cards. Existing screen tests still pass, the selected tab is announced, and touch targets stay ≥44.
-- Depends on: T4
-
-### T9: Masjid logo (only if supplied)
-
-- Files: assets/brand/logo.png (user-supplied), src/ui/Logo.tsx, Hero.tsx, SettingsScreen.tsx, app.json (icon/splash only if the user wants)
-- Test: the logo renders in the hero and in Settings → About with an accessibility label.
-- Depends on: T7, T8
+- Files: none
+- Test: production build compared with the baseline for bytes before first paint and total bytes; first-paint time under a throttled connection; screenshots of every tab at phone and desktop width; long tasks and frame rate while scrolling.
+- Depends on: T7
 
 ## Risks
 
-- Particles on low-end Android: count capped by intensity, 20 fps shared clock, paused in background and under reduced motion.
-- Glass legibility over a bright sky or snow: contrast test per phase, a scrim under the hero text, and a translucent-fill fallback.
-- Open-Meteo down or rate-limited: cached via React Query, failure means a clear sky and no chip, so it never blocks prayer times.
-- `expo-glass-effect` is a new native module, so it needs a new dev or EAS build: it falls back cleanly when missing, and the web demo is unaffected.
-- Many existing tests reference SkyHeader/DayArc: T7 updates them in the same task.
-- No Xcode on this machine: verify visually through `npm run web:demo` screenshots.
+- A public refresh URL could be spammed: the 60 s slot caps sheet reads. CDN caching and the in-memory slot cut most of the function and Firestore cost. `maxInstances` only limits concurrency, so varied URLs could still cause some invocations; that remaining cost is small.
+- The nightly sync and a refresh overlap: both commit in transactions, and the newer sheet read wins (tested in T1).
+- More Firestore reads (a few small documents per open): deduplicated within 30 s; T8 records the reads per open.
+- `expo-splash-screen` is native, so phones need a new build. The web gets everything on deploy.
+- `firestore/lite` has no offline cache; the app already keeps its own saved copy.
+- Deploying is not part of this plan and needs a separate go-ahead.
 
-## Changes after the build (user requests)
+## Results (T8, 2026-12-24)
 
-- All tabs share Today's format: the living sky is drawn once by the tab layout behind every tab (tab pages are transparent; only the focused tab is displayed), and Day and Jumu'ah draw the same sky. This replaces T8's per-screen palette gradients. Headers are a logo row, an overline and a display title on every tab.
-- Calendar shows Purdue MSA events live from BoilerLink (public events only); web reads them through our own site (`msaEvents` function), demo mode replays a recorded reply.
-- Settings adds the official website and YouTube, with consistent link labels.
+Median of 3 runs, production builds of `main` and this branch, Chrome at 390×844, 10 Mbps, 60 ms latency, 4× CPU slowdown:
+
+|                                         | Before   | After  |
+| --------------------------------------- | -------- | ------ |
+| Something on screen                     | 4.9 s    | 0.1 s  |
+| App usable                              | 4.9 s    | 1.6 s  |
+| Downloaded before usable                | 4.5 MB   | 0.9 MB |
+| JavaScript in the first download (gzip) | 1,044 KB | 666 KB |
+| Frame rate scrolling Settings           | 60 fps   | 60 fps |
+
+With ISGL's real data on an unthrottled connection, times showed 1.2 s after a first open and 0.65 s after a second, with one read each for the current month, next month and sync status. Not tested on a phone: this machine has no Xcode.

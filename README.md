@@ -10,13 +10,13 @@ Prayer times app for the **Islamic Society of Greater Lafayette** (1022 1st Stre
 
 Official times come from ISGL's Masjidal account. The app never substitutes a calculated time for an official Athan or Iqamah. Values the app calculates itself (Duha, Islamic midnight, last third, Hijri dates when the masjid gives none) are labelled "calculated".
 
-Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. 1st Jumu'ah uses the sheet's "First Khutbah" column, 2nd uses "Second Khutbah", and an empty cell shows "Unknown". Names update with the nightly sync, so a sheet edit shows up the next morning.
+Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. 1st Jumu'ah uses the sheet's "First Khutbah" column, 2nd uses "Second Khutbah", and an empty cell shows "Unknown". Opening the app re-reads the sheet (at most once a minute for everyone together), so a sheet edit shows up within a minute or two. The nightly sync reads it too.
 
 ## How it fits together
 
 ```
 Masjidal API ──(daily, secret key)──▶ Cloud Function ──▶ Firestore  schedules/{YYYY-MM}, meta/sync
-Khutbah sheet ─(daily, CSV export)──▶      │ (khateeb names added to Friday congregations)
+Khutbah sheet ─(daily + on open)───▶       │ (khateeb names added to Friday congregations)
                                                               │ public read, no client writes
                                                               ▼
                                                   App (persisted cache, works offline)
@@ -53,6 +53,8 @@ CI runs the same on every push and pull request (`.github/workflows/ci.yml`).
 
 ## Backend (Firebase)
 
+**How fresh the data is.** The app shows its saved copy at once and re-reads Firestore on every open, screen change and reconnect. Prayer times reach Firestore once a day (02:00), because [Masjidal's rules](https://help.masjidal.com/knowledge-base/prayer-times-api/) say to call once per day, never on app open, and block excessive calls.
+
 The function and Firestore live in ISGL's Firebase project (`.firebaserc`).
 
 1. Store the Masjidal key as a secret (never in a file that's committed):
@@ -74,7 +76,7 @@ A web build is live at **https://isgl-prayer.web.app** (a separate Firebase Host
 
 ```bash
 npm run build:web     # static export to dist/
-npm run deploy:web    # build, then deploy the isgl-prayer site and its msaEvents function
+npm run deploy:web    # build, check its size, then deploy the site with msaEvents and refreshKhateebs
 ```
 
 ## Builds
