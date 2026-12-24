@@ -197,7 +197,17 @@ it('shows a visitor the PIN today, never stores it, and stops once blocked', asy
   await expect(visitor.member(view)).rejects.toMatchObject(refusal('blocked'));
 });
 
-it('refuses managers of other areas, members and unverified emails', async () => {
+it('refuses an unverified email, even one that matches a portal record', async () => {
+  const faker = await person('Bilal2', false);
+  for (const action of [
+    { action: 'home' },
+    { action: 'requestFob', ...contact, reason: 'new' },
+  ] as MemberAction[]) {
+    await expect(faker.member(action)).rejects.toMatchObject(refusal('unverified-email'));
+  }
+});
+
+it('refuses managers of other areas, and members', async () => {
   for (const p of [other, amina]) {
     for (const action of [
       { action: 'overview' },

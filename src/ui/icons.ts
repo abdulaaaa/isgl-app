@@ -26,7 +26,12 @@ export type IconName =
   | 'rain'
   | 'snow'
   | 'thunder'
-  | 'moon';
+  | 'moon'
+  | 'key'
+  | 'search'
+  | 'check'
+  | 'add'
+  | 'warning';
 
 type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
@@ -65,4 +70,9 @@ export const ICONS: Record<IconName, SymbolNames> = {
   snow: { ios: 'cloud.snow.fill', android: 'weather_snowy', web: 'weather_snowy' },
   thunder: { ios: 'cloud.bolt.rain.fill', android: 'thunderstorm', web: 'thunderstorm' },
   moon: { ios: 'moon.fill', android: 'bedtime', web: 'bedtime' },
+  key: { ios: 'key', android: 'key', web: 'key' },
+  search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  check: { ios: 'checkmark', android: 'check', web: 'check' },
+  add: { ios: 'plus', android: 'add', web: 'add' },
+  warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
 };

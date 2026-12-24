@@ -24,7 +24,7 @@ import type {
   RequestsReply,
   VisitorsReply,
 } from '../../../shared/fobReplies';
-import { changeFobStatus, changeRequest, moveRepeats, repeatsOf } from './changes';
+import { changeFobStatus, changeRequest, closeRepeats, moveRepeats, repeatsOf } from './changes';
 import type { EmailedChange } from './email';
 import type { FobManager } from './roles';
 import { FobError, personKey, type FobStore, type FobTx } from './store';
@@ -197,7 +197,9 @@ async function apply(
     case 'undoAssign': {
       allow('pending');
       const held = await fobOf(tx, r);
+      const repeats = await repeatsOf(tx, held?.fob);
       const next = save({ status: 'pending', fobKey: null, message: null });
+      closeRepeats(tx, repeats, now);
       if (held?.fob.requestId === r.id) tx.deleteFob(held.key);
       log('unassigned');
       return { request: next };
