@@ -53,12 +53,12 @@ describe('buildGregorianMonth', () => {
     );
   });
 
-  it('appends extra marks such as a white day or a Purdue date', () => {
+  it('appends extra marks such as a Purdue date', () => {
     const cell = inMonthCells(buildGregorianMonth('2026-12', 0, undefined, '2026-12-23')).find(
       (c) => c.date === '2026-12-23',
     )!;
-    expect(cellA11yLabel(cell, 0, ['White day'])).toBe(
-      'Wednesday 23 December 2026, 14 Rajab 1448, Today, White day',
+    expect(cellA11yLabel(cell, 0, ['Purdue: Fall break'])).toBe(
+      'Wednesday 23 December 2026, 14 Rajab 1448, Today, Purdue: Fall break',
     );
   });
 });

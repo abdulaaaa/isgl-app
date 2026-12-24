@@ -13,7 +13,6 @@ import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { HIJRI_MONTHS, hijriToGregorian } from '../../domain/hijri';
 import { occasionsBetween, type DatedOccasion } from '../../domain/occasions';
 import { localDateOf, monthOf } from '../../domain/time';
-import { isWhiteDay, whiteDayRanges } from '../../domain/whiteDays';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
 import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
@@ -120,7 +119,6 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
     return m;
   }, [occasions]);
 
-  const whiteRanges = useMemo(() => whiteDayRanges(cells), [cells]);
   const purdueEvents = useMemo(() => {
     const first = cells[0]?.date;
     const last = cells[cells.length - 1]?.date;
@@ -196,10 +194,9 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
 
   const selectedCell = selected ? cells.find((c) => c.date === selected) : undefined;
   const selectedOccasions = selected ? (byDate.get(selected) ?? []) : [];
-  const selectedWhite = selectedCell ? isWhiteDay(selectedCell.hijri) : false;
   const selectedPurdue = selected ? purdueOn(selected) : [];
 
-  const dot = (testID: string, color: string, hollow = false) => (
+  const dot = (testID: string, color: string) => (
     <View
       testID={testID}
       style={{
@@ -207,16 +204,14 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         height: 6,
         borderRadius: 3,
         marginHorizontal: 1,
-        backgroundColor: hollow ? 'transparent' : color,
-        borderWidth: hollow ? 1.5 : 0,
-        borderColor: color,
+        backgroundColor: color,
       }}
     />
   );
 
-  const sectionHeader = (label: string, color: string, hollow = false) => (
+  const sectionHeader = (label: string, color: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
-      {dot(`legend-${label}`, color, hollow)}
+      {dot(`legend-${label}`, color)}
       <Text
         accessibilityRole="header"
         style={[type.headline, { color: palette.ink, marginLeft: 8 }]}
@@ -400,12 +395,8 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
             {week.map((cell) => {
               if (!cell.inMonth) return <View key={cell.date} style={{ flex: 1, height: 60 }} />;
               const occ = byDate.get(cell.date) ?? [];
-              const white = isWhiteDay(cell.hijri);
               const purdue = purdueOn(cell.date);
-              const extras = [
-                ...(white ? ['White day'] : []),
-                ...purdue.map((e) => `Purdue: ${e.name}`),
-              ];
+              const extras = [...purdue.map((e) => `Purdue: ${e.name}`)];
               const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
               const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
               const isSel = selected === cell.date;
@@ -442,7 +433,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                   >
                     {small}
                   </Text>
-                  {occ.length > 0 || white || purdue.length > 0 ? (
+                  {occ.length > 0 || purdue.length > 0 ? (
                     <View
                       style={{
                         position: 'absolute',
@@ -454,7 +445,6 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                       }}
                     >
                       {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
-                      {white ? dot(`dot-white-${cell.date}`, palette.ink, true) : null}
                       {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
                     </View>
                   ) : null}
@@ -481,21 +471,13 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           <Text style={[type.callout, { color: palette.accent }]}>
             {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
           </Text>
-          {selectedOccasions.length === 0 && !selectedWhite && selectedPurdue.length === 0 ? (
+          {selectedOccasions.length === 0 && selectedPurdue.length === 0 ? (
             <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
               No occasions
             </Text>
           ) : (
             <View style={{ marginTop: 6 }}>
               {selectedOccasions.map((o) => occasionRow(o, false))}
-              {selectedWhite ? (
-                <View style={{ paddingVertical: 4 }}>
-                  <Text style={[type.body, { color: palette.ink }]}>White day (Ayyam al-Bid)</Text>
-                  <Text style={[type.caption, { color: palette.inkMuted }]}>
-                    Recommended voluntary fast
-                  </Text>
-                </View>
-              ) : null}
               {selectedPurdue.map((e) => purdueRow(e, false))}
             </View>
           )}
@@ -525,25 +507,6 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           </Text>
         ) : (
           occasions.map((o) => occasionRow(o, true))
-        )}
-      </View>
-
-      <View testID="white-days-list">
-        {sectionHeader('White days', palette.ink, true)}
-        <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-          Ayyam al-Bid, the 13th, 14th and 15th of the Hijri month: a recommended voluntary fast.
-          Not marked in Ramadan, or on 13 Dhul-Hijjah (a day of Tashreeq).
-        </Text>
-        {whiteRanges.length === 0 ? (
-          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-            No white days this month
-          </Text>
-        ) : (
-          whiteRanges.map((r) => (
-            <Text key={r.start} style={[type.body, { color: palette.ink, paddingVertical: 4 }]}>
-              {rangeLabel(r.start, r.end)}
-            </Text>
-          ))
         )}
       </View>
 

@@ -116,29 +116,6 @@ describe('CalendarScreen', () => {
     expect(screen.queryByTestId(/^dot-occasion-/)).toBeNull();
   });
 
-  it('marks the White Days (13-15 Rajab = 22-24 December 2026)', async () => {
-    await setup();
-    for (const d of ['22', '23', '24']) {
-      expect(screen.getByTestId(`dot-white-2026-12-${d}`)).toBeTruthy();
-    }
-    expect(screen.queryByTestId('dot-white-2026-12-21')).toBeNull();
-    expect(screen.queryByTestId('dot-white-2026-12-25')).toBeNull();
-    expect(
-      screen.getByLabelText(/^Tuesday 22 December 2026, 13 Rajab 1448, White day$/),
-    ).toBeTruthy();
-    const list = within(screen.getByTestId('white-days-list'));
-    expect(list.getByText('22–24 December')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('cell-2026-12-23'));
-    const panel = within(screen.getByTestId('day-panel'));
-    expect(panel.getByText('White day (Ayyam al-Bid)')).toBeTruthy();
-  });
-
-  it('follows the masjid Hijri date for the White Days', async () => {
-    // The fixture says 10 Rajab on every day, so no day is a white day.
-    await setup({ '2026-12': makeMonth('2026-12', days(31)) });
-    await waitFor(() => expect(screen.queryByTestId('dot-white-2026-12-23')).toBeNull());
-  });
-
   it("shows Purdue's official dates with their source", async () => {
     await setup();
     expect(screen.getByTestId('dot-purdue-2026-12-24')).toBeTruthy();
