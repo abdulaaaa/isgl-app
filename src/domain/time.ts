@@ -136,6 +136,7 @@ export function resolveDay(doc: DayScheduleDoc, timeZone: string): ResolvedDay {
       ? doc.jumuah.map((j) => ({
           label: j.label,
           at: wallTimeToInstant(doc.date, j.time, timeZone),
+          khateeb: j.khateeb ?? null,
         }))
       : [],
   };

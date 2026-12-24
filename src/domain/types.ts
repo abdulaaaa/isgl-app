@@ -31,5 +31,5 @@ export interface ResolvedDay {
   athan: Record<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', Date | null>;
   iqamah: Record<PrayerName, Date | null>;
   /** Empty unless the date is a Friday. */
-  jumuah: { label: string; at: Date }[];
+  jumuah: { label: string; at: Date; khateeb: string | null }[];
 }
