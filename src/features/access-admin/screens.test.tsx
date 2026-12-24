@@ -799,6 +799,7 @@ describe('managers', () => {
     answer();
     const { unmount } = await show(<ManagersScreen />);
     expect(await found('Bilal Example (you)')).toBeTruthy();
+    expect(screen.getAllByText('From the portal')).toHaveLength(1); // Bilal, not Sam
     expect(screen.queryByRole('button', { name: /Bilal Example/ })).toBeNull();
     await unmount();
     answer(false);

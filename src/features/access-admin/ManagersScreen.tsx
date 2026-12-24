@@ -60,6 +60,9 @@ function Person({
           {m.isYou ? `${m.name} (you)` : m.name}
         </Text>
         <Text style={[type.callout, { color: palette.inkMuted }]}>{m.email}</Text>
+        {m.by === null ? (
+          <Text style={[type.caption, { color: palette.inkMuted }]}>From the portal</Text>
+        ) : null}
       </View>
       {/* The pill lines itself up with the top of its parent; this centres it in the row. */}
       <View>
