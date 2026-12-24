@@ -74,13 +74,13 @@ type Change = Exclude<AdminAction, { action: 'overview' | 'list' | 'detail' | 'c
 /** What a committed change still owes: at most one email. */
 type Done = { request: FobRequest; email?: EmailedChange };
 
-function refuse(ok: boolean, code: ConstructorParameters<typeof FobError>[0]): asserts ok {
+function ensure(ok: boolean, code: ConstructorParameters<typeof FobError>[0]): asserts ok {
   if (!ok) throw new FobError(code);
 }
 
 async function load(tx: FobTx, id: string): Promise<FobRequest> {
   const r = await tx.request(id);
-  refuse(r !== null, 'not-found');
+  ensure(r !== null, 'not-found');
   return r;
 }
 
@@ -115,10 +115,10 @@ function touchFob(f: Fob, r: FobRequest, patch: Partial<Fob>, now: number): Fob 
 /** The key for a typed number, when that fob may be given out. */
 async function freeKey(tx: FobTx, raw: string | undefined): Promise<string> {
   const key = normaliseFobNumber(raw ?? '');
-  refuse(key !== null, 'bad-number');
+  ensure(key !== null, 'bad-number');
   const f = await tx.fob(key);
   // A lost or revoked fob may still open the door. Lost ones are never given to someone else.
-  refuse(
+  ensure(
     !f || f.status === 'returned' || (f.status === 'revoked' && f.doorUpdate.state === 'done'),
     'fob-held',
   );
@@ -126,7 +126,7 @@ async function freeKey(tx: FobTx, raw: string | undefined): Promise<string> {
 }
 
 function notPast(date: string | null | undefined, now: number) {
-  refuse(!date || !isExpired(date, new Date(now)), 'wrong-status');
+  ensure(!date || !isExpired(date, new Date(now)), 'wrong-status');
 }
 
 function newFob(key: string, r: FobRequest, patch: Partial<Fob>, now: number): Fob {
@@ -176,7 +176,7 @@ async function apply(
 ): Promise<Done> {
   const now = deps.now();
   const r = await loadMain(tx, action.requestId);
-  const allow = (to: RequestStatus) => refuse(canTransition(r.kind, r.status, to), 'wrong-status');
+  const allow = (to: RequestStatus) => ensure(canTransition(r.kind, r.status, to), 'wrong-status');
   const save = (patch: Partial<FobRequest>) => {
     const next = changeRequest(r, patch, now);
     tx.putRequest(next);
@@ -190,7 +190,7 @@ async function apply(
       const message = action.message || null;
       if (r.kind === 'visit') {
         allow('approved');
-        refuse(r.visitEnd !== null, 'wrong-status');
+        ensure(r.visitEnd !== null, 'wrong-status');
         notPast(r.visitEnd, now);
         const next = save({ status: 'approved', message });
         log('approved');
@@ -212,7 +212,7 @@ async function apply(
     }
     case 'handOver': {
       // The table also lets pending go straight to active; this action does not.
-      refuse(r.kind === 'permanent' && r.status === 'ready', 'wrong-status');
+      ensure(r.kind === 'permanent' && r.status === 'ready', 'wrong-status');
       const held = await fobOf(tx, r);
       const repeats = await repeatsOf(tx, held?.fob);
       const next = save({ status: 'active' });
@@ -231,12 +231,12 @@ async function apply(
     }
     case 'setFobNumber': {
       const { status } = r;
-      refuse(
+      ensure(
         r.kind === 'permanent' && (status === 'ready' || status === 'active' || status === 'lost'),
         'wrong-status',
       );
       const typed = normaliseFobNumber(action.fobNumber);
-      refuse(typed === null || typed !== r.fobKey, 'wrong-status');
+      ensure(typed === null || typed !== r.fobKey, 'wrong-status');
       const held = await fobOf(tx, r);
       const key = await freeKey(tx, action.fobNumber);
       const repeats = await repeatsOf(tx, held?.fob);
@@ -265,7 +265,7 @@ async function apply(
     }
     case 'changeFob': {
       const { to } = action;
-      refuse(r.kind === 'permanent' && (to !== 'active' || r.status === 'lost'), 'wrong-status');
+      ensure(r.kind === 'permanent' && (to !== 'active' || r.status === 'lost'), 'wrong-status');
       allow(to);
       const held = await fobOf(tx, r);
       const repeats = await repeatsOf(tx, held?.fob);
@@ -281,7 +281,7 @@ async function apply(
       return { request: next, email: to === 'revoked' ? 'revoked' : undefined };
     }
     case 'revokeVisit': {
-      refuse(r.kind === 'visit', 'wrong-status');
+      ensure(r.kind === 'visit', 'wrong-status');
       allow('revoked');
       const next = save({ status: 'revoked', message: action.message || null });
       log('revoked');
@@ -290,7 +290,7 @@ async function apply(
     case 'setExpiry': {
       const held = await fobOf(tx, r);
       const live = (s: string) => s === 'ready' || s === 'active';
-      refuse(held !== null && live(held.fob.status) && live(r.status), 'wrong-status');
+      ensure(held !== null && live(held.fob.status) && live(r.status), 'wrong-status');
       notPast(action.expiresAt, now);
       const next = save({});
       tx.putFob(
@@ -308,7 +308,7 @@ async function apply(
     }
     case 'confirmDoorUpdate': {
       const held = await fobOf(tx, r);
-      refuse(held !== null && needsDoorUpdate(held.fob, new Date(now)), 'wrong-status');
+      ensure(held !== null && needsDoorUpdate(held.fob, new Date(now)), 'wrong-status');
       const doorUpdate = { state: 'done' as const, by: by.name, at: now };
       tx.putFob(held.key, touchFob(held.fob, r, { doorUpdate }, now));
       log('doorUpdated');
@@ -318,8 +318,8 @@ async function apply(
       log('note', action.note);
       return { request: r };
     case 'linkMember': {
-      refuse(r.uid === null && !r.accountDeleted, 'wrong-status');
-      refuse(linkUid !== null, 'not-found');
+      ensure(r.uid === null && !r.accountDeleted, 'wrong-status');
+      ensure(linkUid !== null, 'not-found');
       const held = await fobOf(tx, r);
       const next = save({ uid: linkUid, email: r.email || action.email });
       if (held) {
@@ -330,9 +330,9 @@ async function apply(
       return { request: next };
     }
     case 'setBlocked': {
-      refuse(r.email !== '', 'not-found');
+      ensure(r.email !== '', 'not-found');
       const person = personKey(r.email);
-      if (action.blocked && r.uid) refuse(!(await deps.isManager(r.uid)), 'manager-account');
+      if (action.blocked && r.uid) ensure(!(await deps.isManager(r.uid)), 'manager-account');
       if (((await tx.block(person)) !== null) === action.blocked) return { request: r };
       if (action.blocked) tx.putBlock(person, { by: by.uid, at: now });
       else tx.deleteBlock(person);

@@ -34,7 +34,10 @@ export type MemberDeps = {
   store: FobStore;
   now: () => number;
   readPinDirectory: () => Promise<unknown>;
+  /** May manage key fobs. */
   isManager: (uid: string) => Promise<boolean>;
+  /** Has any role in the portal, whose sign-in this account also is. */
+  hasPortalLogin: (uid: string) => Promise<boolean>;
   deleteAuthUser: (uid: string) => Promise<void>;
 };
 
@@ -441,7 +444,7 @@ async function viewPin(deps: MemberDeps, me: Caller, requestId: string): Promise
 }
 
 async function deleteAccount(deps: MemberDeps, me: Caller): Promise<DeleteAccountReply> {
-  if (await deps.isManager(me.uid)) throw new FobError('manager-account');
+  if (await deps.hasPortalLogin(me.uid)) throw new FobError('manager-account');
   await deps.store.run(async (tx) => {
     const now = deps.now();
     // Both lists are empty of anything already dealt with, so a retry writes nothing.
