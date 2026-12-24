@@ -105,6 +105,7 @@ export default function ListScreen() {
           onChange={(next) => router.setParams({ view: next })}
         />
         <Button
+          kind="secondary"
           icon="add"
           label="Hand over a fob"
           onPress={() => router.push('/access/manage/new')}
