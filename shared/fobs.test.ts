@@ -384,3 +384,37 @@ describe('constants', () => {
     expect(SAME_DAY_WINDOW_DAYS).toBe(30);
   });
 });
+
+describe('FobRequestSchema status and kind', () => {
+  const base = {
+    id: 'r1',
+    uid: null,
+    name: 'Amina Example',
+    email: 'amina@example.com',
+    phone: '7655550101',
+    reason: null,
+    note: '',
+    visitStart: null,
+    visitEnd: null,
+    partySize: null,
+    purpose: null,
+    message: null,
+    fobKey: null,
+    numberMissing: false,
+    isTest: false,
+    source: 'app',
+    portalId: null,
+    appManaged: true,
+    createdAt: 1,
+    updatedAt: 1,
+  };
+  it.each([
+    ['permanent', 'approved', false],
+    ['visit', 'lost', false],
+    ['visit', 'ready', false],
+    ['permanent', 'active', true],
+    ['visit', 'approved', true],
+  ])('%s with %s: %s', (kind, status, ok) => {
+    expect(FobRequestSchema.safeParse({ ...base, kind, status }).success).toBe(ok);
+  });
+});

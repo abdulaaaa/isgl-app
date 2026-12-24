@@ -158,32 +158,39 @@ export function needsDoorUpdate(
 const Millis = z.number().int().nonnegative();
 const PartySize = z.number().int().min(1).max(20);
 
-export const FobRequestSchema = z.object({
-  id: z.string().min(1),
-  uid: z.string().min(1).nullable(),
-  kind: RequestKindSchema,
-  status: z.enum([...PermanentStatusSchema.options, 'approved']),
-  name: z.string(),
-  email: z.string(),
-  phone: z.string(),
-  reason: RequestReasonSchema.nullable(),
-  /** The requester's own optional message. */
-  note: z.string().max(500),
-  visitStart: DateStringSchema.nullable(),
-  visitEnd: DateStringSchema.nullable(),
-  partySize: PartySize.nullable(),
-  purpose: z.string().nullable(),
-  /** The manager's message to the requester. */
-  message: z.string().nullable(),
-  fobKey: z.string().min(1).nullable(),
-  numberMissing: z.boolean(),
-  isTest: z.boolean(),
-  source: RequestSourceSchema,
-  portalId: z.string().nullable(),
-  appManaged: z.boolean(),
-  createdAt: Millis,
-  updatedAt: Millis,
-});
+export const FobRequestSchema = z
+  .object({
+    id: z.string().min(1),
+    uid: z.string().min(1).nullable(),
+    kind: RequestKindSchema,
+    status: z.enum([...PermanentStatusSchema.options, 'approved']),
+    name: z.string(),
+    email: z.string(),
+    phone: z.string(),
+    reason: RequestReasonSchema.nullable(),
+    /** The requester's own optional message. */
+    note: z.string().max(500),
+    visitStart: DateStringSchema.nullable(),
+    visitEnd: DateStringSchema.nullable(),
+    partySize: PartySize.nullable(),
+    purpose: z.string().nullable(),
+    /** The manager's message to the requester. */
+    message: z.string().nullable(),
+    fobKey: z.string().min(1).nullable(),
+    numberMissing: z.boolean(),
+    isTest: z.boolean(),
+    source: RequestSourceSchema,
+    portalId: z.string().nullable(),
+    appManaged: z.boolean(),
+    createdAt: Millis,
+    updatedAt: Millis,
+  })
+  .refine(
+    (r) =>
+      (r.kind === 'permanent' ? PermanentStatusSchema : VisitStatusSchema).safeParse(r.status)
+        .success,
+    { path: ['status'], message: 'status does not belong to this kind of request' },
+  );
 export type FobRequest = z.infer<typeof FobRequestSchema>;
 
 export const DoorUpdateSchema = z.object({
