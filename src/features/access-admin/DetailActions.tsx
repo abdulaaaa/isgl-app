@@ -136,6 +136,7 @@ export function DetailActions({
     text: string,
     confirm: string,
     action: Record<string, unknown>,
+    kind: 'primary' | 'secondary' = 'secondary',
   ) =>
     panel === name ? (
       <Confirm
@@ -146,7 +147,7 @@ export function DetailActions({
         busy={busy}
       />
     ) : (
-      <Button kind="secondary" label={label} onPress={() => open(name)} />
+      <Button kind={kind} label={label} onPress={() => open(name)} />
     );
 
   const reject =
@@ -224,8 +225,8 @@ export function DetailActions({
           <Confirm
             key="end"
             text={
-              'They get an email. The door PIN is shared: if needed, change it at the door ' +
-              'as well.'
+              'This visit stops giving them the door PIN. The PIN is shared, so change it at ' +
+              'the door if you need to keep them out.'
             }
             confirm="Confirm end visit"
             onConfirm={() => run({ action: 'revokeVisit', message: message.trim() || undefined })}
@@ -290,7 +291,16 @@ export function DetailActions({
     }
   } else if (r.status === 'active') {
     actions.push(
-      main('Mark as returned', { action: 'changeFob', to: 'returned' }),
+      <View key="returned">
+        {ask(
+          'returned',
+          'Mark as returned',
+          `Has ${name} been handed back? This can\u2019t be undone.`,
+          'Confirm return',
+          { action: 'changeFob', to: 'returned' },
+          missing ? 'secondary' : 'primary',
+        )}
+      </View>,
       <View key="lost">
         {ask(
           'lost',
@@ -304,7 +314,7 @@ export function DetailActions({
         {ask(
           'revoke',
           'Revoke',
-          `Revoke ${name}? They get an email. It keeps opening the door until it is removed in the door system.`,
+          `Revoke ${name}? It keeps opening the door until it is removed in the door system.`,
           'Confirm revoke',
           { action: 'changeFob', to: 'revoked' },
         )}

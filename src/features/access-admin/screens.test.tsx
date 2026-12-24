@@ -420,7 +420,7 @@ describe('a pending request', () => {
     });
     await open();
     expect(await found('Also holds fob 42')).toBeTruthy();
-    await press('Visit, Rejected, asked 14 Nov');
+    await press('Visit, Rejected, asked Nov 14');
     expect(router.push).toHaveBeenCalledWith('/access/manage/r7');
   });
 });
@@ -478,6 +478,19 @@ describe('actions by state', () => {
     await press('Mark as handed over');
     await waitFor(() => expect(changes()).toEqual([{ action: 'handOver', requestId: 'r1' }]));
     expect(await screen.findByRole('button', { name: 'Mark as returned' })).toBeTruthy();
+  });
+
+  it('asks before marking a fob as returned', async () => {
+    server({ record: active });
+    await open();
+    await found('Amina Example');
+    await press('Mark as returned');
+    expect(screen.getByText(/can\u2019t be undone/)).toBeTruthy();
+    expect(changes()).toEqual([]);
+    await press('Confirm return');
+    await waitFor(() =>
+      expect(changes()).toEqual([{ action: 'changeFob', requestId: 'r1', to: 'returned' }]),
+    );
   });
 
   it('changes a number', async () => {
@@ -595,7 +608,7 @@ describe('actions by state', () => {
     await open();
     await found('Amina Example');
     await press('End this visit');
-    expect(screen.getByText(/door PIN is shared.*change it at the door/)).toBeTruthy();
+    expect(screen.getByText(/PIN is shared, so change it at the door/)).toBeTruthy();
   });
 
   it('can allow the door PIN again', async () => {

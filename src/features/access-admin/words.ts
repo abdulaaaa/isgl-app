@@ -14,11 +14,11 @@ const DAY_MS = 86_400_000;
 
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY_MS;
 
-/** "24 Dec", with the year when it is not this one. */
+/** "Dec 24", with the year when it is not this one. */
 export function shortDate(date: string, now: Date): string {
   const [year, month, day] = date.split('-').map(Number);
-  const text = `${day} ${MONTHS[month! - 1]}`;
-  return date.startsWith(localDate(now).slice(0, 4)) ? text : `${text} ${year}`;
+  const text = `${MONTHS[month! - 1]} ${day}`;
+  return date.startsWith(localDate(now).slice(0, 4)) ? text : `${text}, ${year}`;
 }
 
 export const dateOf = (at: number, now: Date) => shortDate(localDate(new Date(at)), now);

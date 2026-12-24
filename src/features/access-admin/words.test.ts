@@ -40,7 +40,7 @@ it('copes with an event without a name', () => {
 it('writes the date in an end date note as people do', () => {
   const note = '2027-03-01. It had been removed from the door system, so add it back there.';
   expect(eventNote(event({ type: 'expiryChanged', note }), NOW)).toBe(
-    '1 Mar 2027. It had been removed from the door system, so add it back there.',
+    'Mar 1, 2027. It had been removed from the door system, so add it back there.',
   );
   expect(eventNote(event({ type: 'note', note: '2027-03-01' }), NOW)).toBe('2027-03-01');
   expect(eventNote(event({ note: null }), NOW)).toBeNull();
@@ -50,9 +50,9 @@ it('gives days and times on the masjid calendar', () => {
   expect(whenText(Date.parse('2026-12-24T15:05:00Z'), NOW)).toBe('Today, 10:05 AM');
   // Still the 23rd in Indiana, though the 24th in UTC.
   expect(whenText(Date.parse('2026-12-24T03:00:00Z'), NOW)).toBe('Yesterday, 10:00 PM');
-  expect(whenText(Date.parse('2025-11-02T17:00:00Z'), NOW)).toBe('2 Nov 2025, 12:00 PM');
-  expect(shortDate('2026-12-31', NOW)).toBe('31 Dec');
-  expect(shortDate('2027-01-01', NOW)).toBe('1 Jan 2027');
+  expect(whenText(Date.parse('2025-11-02T17:00:00Z'), NOW)).toBe('Nov 2, 2025, 12:00 PM');
+  expect(shortDate('2026-12-31', NOW)).toBe('Dec 31');
+  expect(shortDate('2027-01-01', NOW)).toBe('Jan 1, 2027');
 });
 
 it('counts days of waiting', () => {

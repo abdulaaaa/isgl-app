@@ -77,8 +77,8 @@ it('gives one line of context per row', () => {
   expect(context('requests', 'ac')).toBe('Fob 42');
   expect(context('requests', 'nm')).toBe('Number missing');
   expect(context('fobs', 'ex')).toBe('Fob 9 \u00b7 still opens the door');
-  expect(context('visitors', 'v2')).toBe('24 Dec to 25 Dec \u00b7 4 people');
-  expect(context('visitors', 'v1')).toBe('28 Dec to 29 Dec \u00b7 waiting 12 days');
+  expect(context('visitors', 'v2')).toBe('Dec 24 to Dec 25 \u00b7 4 people');
+  expect(context('visitors', 'v1')).toBe('Dec 28 to Dec 29 \u00b7 waiting 12 days');
 });
 
 it('marks test records, on fob rows too', () => {
