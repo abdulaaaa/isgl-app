@@ -1,7 +1,8 @@
 /**
  * Test-only doubles for Skia and Reanimated. Skia draws nothing in Jest and
  * Reanimated needs a native runtime, so both are replaced by light fakes that
- * keep the element tree inspectable and the animation calls spy-able.
+ * keep the element tree inspectable and the animation calls spy-able. jest.setup.ts
+ * installs the Reanimated fake for every test file.
  */
 import { createElement, useRef, type ReactNode } from 'react';
 
@@ -38,6 +39,12 @@ export const reanimatedSpies = {
   reducedMotion: false,
 };
 
+function animatedView(props: Props) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View } = require('react-native') as typeof import('react-native');
+  return createElement(View, props);
+}
+
 export function reanimatedMock() {
   return {
     __esModule: true,
@@ -54,5 +61,8 @@ export function reanimatedMock() {
       return { setActive: reanimatedSpies.frame.setActive, isActive: false, callbackId: 0 };
     },
     withTiming: (to: number, config?: unknown) => reanimatedSpies.withTiming(to, config),
+    // Animated styles are computed once, from the current shared values.
+    useAnimatedStyle: <T,>(fn: () => T) => fn(),
+    default: { View: animatedView },
   };
 }

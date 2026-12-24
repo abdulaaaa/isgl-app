@@ -15,7 +15,8 @@ import { occasionsBetween, type DatedOccasion } from '../../domain/occasions';
 import { localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
-import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
+import { SegmentedControl } from '../../ui/SegmentedControl';
+import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import {
   buildGregorianMonth,
   buildHijriMonth,
@@ -330,46 +331,12 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         {roundButton('Next month', '\u203A', () => step(1))}
       </View>
 
-      <View
-        accessibilityRole="tablist"
-        style={{
-          flexDirection: 'row',
-          backgroundColor: palette.surfaceMuted,
-          borderRadius: 12,
-          padding: 2,
-          marginTop: 12,
-        }}
-      >
-        {MODES.map((v) => {
-          const sel = v.key === mode;
-          return (
-            <Pressable
-              key={v.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: sel }}
-              onPress={() => changeMode(v.key)}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 10,
-                backgroundColor: sel ? palette.surface : 'transparent',
-              }}
-            >
-              <Text
-                style={[
-                  type.callout,
-                  { color: sel ? palette.ink : palette.inkMuted },
-                  sel ? { fontFamily: fontFamily.semibold } : null,
-                ]}
-              >
-                {v.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <SegmentedControl
+        options={MODES}
+        value={mode}
+        onChange={changeMode}
+        style={{ marginTop: 12 }}
+      />
 
       {pickerOpen ? (
         <View

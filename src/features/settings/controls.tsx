@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '../../ui/Icon';
-import { fontFamily, tokens, useTheme } from '../../ui/theme';
+import { SegmentedControl } from '../../ui/SegmentedControl';
+import { tokens, useTheme } from '../../ui/theme';
 
 export function Section({
   title,
@@ -197,52 +198,15 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   testIDPrefix: string;
 }) {
-  const { palette, type } = useTheme();
   return (
-    <View
-      accessibilityRole="tablist"
+    <SegmentedControl
       accessibilityLabel={label}
-      style={{
-        flexDirection: 'row',
-        backgroundColor: palette.surfaceMuted,
-        borderRadius: 12,
-        padding: 2,
-        marginHorizontal: 16,
-        marginVertical: 8,
-      }}
-    >
-      {options.map((o) => {
-        const selected = o.key === value;
-        return (
-          <Pressable
-            key={o.key}
-            testID={`${testIDPrefix}-${o.key}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(o.key)}
-            style={{
-              flex: 1,
-              minHeight: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 10,
-              paddingHorizontal: 4,
-              backgroundColor: selected ? palette.surface : 'transparent',
-            }}
-          >
-            <Text
-              style={[
-                type.callout,
-                { color: selected ? palette.ink : palette.inkMuted, textAlign: 'center' },
-                selected ? { fontFamily: fontFamily.semibold } : null,
-              ]}
-            >
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+      options={options}
+      value={value}
+      onChange={onChange}
+      testIDPrefix={testIDPrefix}
+      style={{ marginHorizontal: 16, marginVertical: 8 }}
+    />
   );
 }
 
