@@ -38,7 +38,7 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 `shared/fobs.ts` holds the record shapes, the allowed status changes and the actions the app can send. `shared/fobReplies.ts` holds what the server answers.
 
 - **Two callable functions** do everything: `fobMember` for a person's own requests and `fobAdmin` for managers. Each checks the caller's token and validates the action. The app never reads or writes the fob collections; `firestore.rules` denies them to every client.
-- **Managers** are looked up in the portal's own access list on every admin call, so removing someone there takes effect at once. The app has no role of its own to edit.
+- **Managers** are checked on every admin call. The app's own list (`fobManagers`, by email) decides first; the portal's access list only decides for people the app's list has never named. Leads add and remove managers on the Managers page, and a portal Super Admin counts as a lead. Changes take effect at once. Nobody can change their own access, so a lead always remains.
 - **Collections:** `fobRequests` (one per request), `fobs` (one per fob number, which is what stops a number being given out twice), `fobEvents` (append-only history), `fobBlocks` and `fobState`.
 - **Portal records** are read from the Realtime Database and copied into Firestore when someone opens Access, at most once a minute. Once someone changes a record in the app, the copy leaves it alone. The app never writes to portal records.
 - **Emails** go into the queue that the portal's script sends from. The app can't tell whether one was delivered, so it never says so.

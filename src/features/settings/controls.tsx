@@ -133,6 +133,9 @@ export function Stepper({
         justifyContent: 'center',
         borderRadius: 22,
         backgroundColor: palette.glassStrong,
+        // Without an edge these vanish on the light sky.
+        borderWidth: 1,
+        borderColor: palette.inkFaint,
         opacity: enabled ? 1 : 0.35,
       }}
     >

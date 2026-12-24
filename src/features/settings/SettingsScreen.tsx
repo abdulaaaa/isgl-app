@@ -293,7 +293,7 @@ export function SettingsScreen() {
   const prayerTimes = (
     <Section title="Prayer times" name="times">
       <StepperRow
-        label="Hijri date adjustment"
+        label="Hijri date"
         detail={`Today: ${hijriToday}`}
         testID="stepper-hijri"
         valueText={dayText(s.hijriOffsetDays)}
