@@ -10,10 +10,13 @@ Prayer times app for the **Islamic Society of Greater Lafayette** (1022 1st Stre
 
 Official times come from ISGL's Masjidal account. The app never substitutes a calculated time for an official Athan or Iqamah. Values the app calculates itself (Duha, Islamic midnight, last third, Hijri dates when the masjid gives none) are labelled "calculated".
 
+Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. 1st Jumu'ah uses the sheet's "First Khutbah" column, 2nd uses "Second Khutbah", and an empty cell shows "Unknown". Names update with the nightly sync, so a sheet edit shows up the next morning.
+
 ## How it fits together
 
 ```
 Masjidal API ──(daily, secret key)──▶ Cloud Function ──▶ Firestore  schedules/{YYYY-MM}, meta/sync
+Khutbah sheet ─(daily, CSV export)──▶      │ (khateeb names added to Friday congregations)
                                                               │ public read, no client writes
                                                               ▼
                                                   App (persisted cache, works offline)
@@ -54,7 +57,10 @@ The function and Firestore live in ISGL's Firebase project (`.firebaserc`).
 
 1. Store the Masjidal key as a secret (never in a file that's committed):
    `cd functions && npx firebase functions:secrets:set MASJIDAL_SERVER_KEY`
-2. Deploy the function only: `cd functions && npm run deploy`
+2. Store the Khutbah sheet's CSV export URL as a secret. The repo is public and the sheet has other tabs, so the link stays out of the code:
+   `cd functions && npx firebase functions:secrets:set KHUTBAH_SHEET_CSV_URL`
+   The value has the form `https://docs.google.com/spreadsheets/d/<sheet id>/export?format=csv&gid=<schedule tab id>`, and the sheet must be shared as "anyone with the link can view". An empty value turns khateeb names off.
+3. Deploy the function only: `cd functions && npm run deploy`
 
 > **Firestore rules:** the project is shared with other ISGL services. The Firestore database was created for this app (Dec 2026), and `firestore.rules` denies everything except public reads of `schedules` and `meta`. **Before any rules deploy, check the live rules in the Firebase console.** If another service has added rules, merge this file's `schedules` and `meta` blocks into them instead of overwriting.
 >
