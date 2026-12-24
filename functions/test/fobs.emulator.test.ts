@@ -123,7 +123,7 @@ it('takes a request from asking to revoking', async () => {
   await boss.manage({ action: 'approve', requestId: request.id, fobNumber: '0042' });
   expect((await amina.member({ action: 'home' })).requests[0]).toMatchObject({
     status: 'ready',
-    fob: { number: '42' },
+    fob: { number: '0042' },
   });
   await amina.member({ action: 'confirmPickup', requestId: request.id });
   const { row } = await boss.manage({ action: 'detail', requestId: request.id });
