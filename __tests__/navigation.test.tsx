@@ -10,7 +10,7 @@ import Settings from '../src/app/(tabs)/settings';
 /* eslint-disable @typescript-eslint/no-require-imports */
 // expo-router's testing library installs its own Reanimated stub, so stub the Skia views instead.
 jest.mock('../src/ui/sky/Sky', () => ({ Sky: () => null }));
-jest.mock('../src/ui/sky/DayArc', () => ({ DayArc: () => null }));
+jest.mock('../src/hooks/useWeather', () => ({ useWeather: () => null }));
 jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );

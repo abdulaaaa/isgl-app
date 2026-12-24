@@ -37,8 +37,22 @@ const webBlur =
   Platform.OS === 'web' ? ({ backdropFilter: 'blur(24px) saturate(160%)' } as ViewStyle) : null;
 
 /** Floating glass pill, lifted above the home indicator. */
-export function tabBarScreenOptions(palette: Palette, tokens: Tokens, bottomInset: number) {
+/** Content and the tab bar never grow wider than a large phone; wide screens centre them. */
+export const MAX_CONTENT_WIDTH = 560;
+
+/** Side inset that keeps a bar of at most MAX_CONTENT_WIDTH centred on wide screens. */
+export function barSideInset(windowWidth: number): number {
+  return Math.max(TAB_BAR_MARGIN, (windowWidth - MAX_CONTENT_WIDTH) / 2);
+}
+
+export function tabBarScreenOptions(
+  palette: Palette,
+  tokens: Tokens,
+  bottomInset: number,
+  windowWidth = 0,
+) {
   const pill = tokens.radii.pill;
+  const side = barSideInset(windowWidth);
   return {
     headerShown: false,
     tabBarActiveTintColor: palette.accent,
@@ -46,8 +60,8 @@ export function tabBarScreenOptions(palette: Palette, tokens: Tokens, bottomInse
     tabBarActiveBackgroundColor: `${palette.accent}26`,
     tabBarStyle: {
       position: 'absolute',
-      left: TAB_BAR_MARGIN,
-      right: TAB_BAR_MARGIN,
+      left: side,
+      right: side,
       bottom: bottomOffset(bottomInset),
       height: TAB_BAR_HEIGHT,
       paddingTop: 0,
@@ -69,14 +83,22 @@ export function tabBarScreenOptions(palette: Palette, tokens: Tokens, bottomInse
         style={{ flex: 1, borderRadius: pill, backgroundColor: palette.glass }}
       />
     ),
+    // 64 px bar - 2 x 5 px margins leaves 54 px: icon slot (22) + gap + 16 px label fit unclipped.
     tabBarItemStyle: {
       borderRadius: pill,
-      marginVertical: 8,
+      overflow: 'hidden',
+      marginVertical: 5,
       marginHorizontal: 2,
-      paddingVertical: 4,
+      paddingVertical: 0,
+      justifyContent: 'center',
     } as ViewStyle,
     tabBarIconStyle: { height: TAB_ICON_SLOT },
-    tabBarLabelStyle: { fontFamily: fontFamily.semibold, fontSize: 12, lineHeight: 16 },
+    tabBarLabelStyle: {
+      fontFamily: fontFamily.semibold,
+      fontSize: 11,
+      lineHeight: 14,
+      marginTop: 2,
+    },
   } as const;
 }
 

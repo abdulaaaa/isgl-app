@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { formatHijri, type HijriDate } from '../../../domain/hijri';
+import { Glass } from '../../../ui/Glass';
 import { useTheme } from '../../../ui/theme';
 import { formatDateHeading } from '../viewModel';
 
@@ -24,15 +25,29 @@ export function DateSwitcher({ date, hijri, isToday, onPrev, onNext, onToday }: 
       hitSlop={4}
       style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Text style={[type.title, { color: palette.ink }]}>{glyph}</Text>
+      <View
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: palette.glassStrong,
+        }}
+      >
+        <Text style={[type.headline, { color: palette.ink, marginTop: -2 }]}>{glyph}</Text>
+      </View>
     </Pressable>
   );
   return (
-    <View
+    <Glass
+      radius={tokens.radii.xl}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: tokens.spacing[2],
+        marginHorizontal: tokens.spacing[4],
+        marginBottom: tokens.spacing[3],
+        paddingHorizontal: tokens.spacing[1],
         paddingVertical: tokens.spacing[2],
       }}
     >
@@ -75,6 +90,6 @@ export function DateSwitcher({ date, hijri, isToday, onPrev, onNext, onToday }: 
         ) : null}
       </View>
       {chevron('Next day', '\u203a', onNext)}
-    </View>
+    </Glass>
   );
 }

@@ -7,6 +7,7 @@ import {
   TABS,
   tabBarClearance,
   tabBarIcon,
+  barSideInset,
   tabBarScreenOptions,
 } from './tabs';
 import { light, tokens } from './theme';
@@ -67,5 +68,14 @@ describe('tabs', () => {
   it('keeps clearance above the bar even without a bottom inset', () => {
     expect(tabBarClearance(0)).toBeGreaterThan(TAB_BAR_HEIGHT);
     expect(tabBarClearance(34)).toBeGreaterThan(tabBarClearance(0));
+  });
+});
+
+describe('tab bar on wide screens', () => {
+  it('keeps a 16 px margin on phones and centres a 560 px bar on wide screens', () => {
+    expect(barSideInset(390)).toBe(16);
+    expect(barSideInset(1440)).toBe(440);
+    const o = tabBarScreenOptions(light, tokens, 0, 1440);
+    expect(o.tabBarStyle).toMatchObject({ left: 440, right: 440 });
   });
 });
