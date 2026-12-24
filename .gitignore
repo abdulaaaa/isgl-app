@@ -56,3 +56,4 @@ public/canvaskit.wasm
 
 # Firebase CLI deploy cache
 .firebase/
+functions/database-debug.log

@@ -16,7 +16,24 @@ import {
   type RequestReason,
   type RequestStatus,
 } from '../../../shared/fobs';
-import { changeFobStatus, changeRequest, scrubFob, scrubRequest } from './changes';
+import type {
+  DeleteAccountReply,
+  HomeReply,
+  MemberReply,
+  MemberRequest,
+  RequestReply,
+  RequestVisitReply,
+  ViewPinReply,
+} from '../../../shared/fobReplies';
+import {
+  changeFobStatus,
+  changeRequest,
+  closeRepeats,
+  moveRepeats,
+  repeatsOf,
+  scrubFob,
+  scrubRequest,
+} from './changes';
 import { currentPin } from './doorPin';
 import { FobError, personKey, type FobStore, type FobTx } from './store';
 
@@ -27,52 +44,12 @@ export type MemberDeps = {
   store: FobStore;
   now: () => number;
   readPinDirectory: () => Promise<unknown>;
+  /** May manage key fobs. */
   isManager: (uid: string) => Promise<boolean>;
+  /** Has any role in the portal, whose sign-in this account also is. */
+  hasPortalLogin: (uid: string) => Promise<boolean>;
   deleteAuthUser: (uid: string) => Promise<void>;
 };
-
-export type MemberFob = { number: string; issuedAt: number | null; expiresAt: string | null };
-
-export type MemberRequest = {
-  id: string;
-  kind: RequestKind;
-  status: RequestStatus | 'expired';
-  reason: RequestReason | null;
-  note: string;
-  visitStart: string | null;
-  visitEnd: string | null;
-  partySize: number | null;
-  purpose: string | null;
-  message: string | null;
-  createdAt: number;
-  updatedAt: number;
-  fob: MemberFob | null;
-  numberMissing: boolean;
-};
-
-export type HomeReply = {
-  requests: MemberRequest[];
-  isManager: boolean;
-  profile: { name: string; phone: string };
-  /** The visit whose PIN can be asked for today. */
-  canViewPinToday: string | null;
-};
-export type RequestReply = { request: MemberRequest };
-export type RequestVisitReply = { request: MemberRequest; needsApproval: boolean };
-export type ViewPinReply = { pin: string; validUntil: number };
-export type DeleteAccountReply = { deleted: true };
-
-export type MemberReplies = {
-  home: HomeReply;
-  requestFob: RequestReply;
-  requestVisit: RequestVisitReply;
-  cancelRequest: RequestReply;
-  confirmPickup: RequestReply;
-  reportLost: RequestReply;
-  viewPin: ViewPinReply;
-  deleteAccount: DeleteAccountReply;
-};
-export type MemberReply = MemberReplies[keyof MemberReplies];
 
 type Action<A extends MemberAction['action']> = Extract<MemberAction, { action: A }>;
 /** A caller who passed the email check; `email` is normalised. */
@@ -271,6 +248,15 @@ function requestFob(
       throw new FobError('already-open');
     }
 
+    // Only one fob is being replaced: the newest one still in date.
+    const [lost] =
+      action.reason === 'lost'
+        ? active.sort(
+            (a, b) => Number(a.expired) - Number(b.expired) || b.r.createdAt - a.r.createdAt,
+          )
+        : [];
+    const repeats = await repeatsOf(tx, lost?.held?.fob);
+
     const created = newRequest(me, id, now, {
       kind: 'permanent',
       status: 'pending',
@@ -282,18 +268,12 @@ function requestFob(
     tx.putRequest(created);
     record(tx, 'created', created, now, byMember(me));
 
-    // Only one fob is being replaced: the newest one still in date.
-    const [lost] =
-      action.reason === 'lost'
-        ? active.sort(
-            (a, b) => Number(a.expired) - Number(b.expired) || b.r.createdAt - a.r.createdAt,
-          )
-        : [];
     if (lost) {
       tx.putRequest(changeRequest(lost.r, { status: 'lost' }, now));
       if (lost.held) {
         tx.putFob(lost.held.key, changeFobStatus(lost.held.fob, 'lost', lost.r, now));
       }
+      moveRepeats(tx, repeats, 'lost', now);
       record(tx, 'lost', lost.r, now, byMember(me));
     }
     return { request: view(created, null, now) };
@@ -360,6 +340,7 @@ function cancelRequest(deps: MemberDeps, me: Caller, requestId: string): Promise
     if (!canTransition(r.kind, r.status, 'cancelled')) throw new FobError('wrong-status');
     const held = await fobOf(tx, r);
     const release = held?.fob.status === 'ready';
+    const repeats = release ? await repeatsOf(tx, held.fob) : [];
     const next = changeRequest(
       r,
       { status: 'cancelled', ...(release ? { fobKey: null } : {}) },
@@ -367,6 +348,7 @@ function cancelRequest(deps: MemberDeps, me: Caller, requestId: string): Promise
     );
     tx.putRequest(next);
     if (release) tx.deleteFob(held.key);
+    closeRepeats(tx, repeats, now);
     record(tx, 'cancelled', r, now, byMember(me));
     return { request: view(next, release ? null : (held?.fob ?? null), now) };
   });
@@ -386,10 +368,12 @@ function moveFob(
     const r = await ownRequest(tx, me, requestId);
     if (r.kind !== 'permanent' || !from.includes(r.status)) throw new FobError('wrong-status');
     const held = await fobOf(tx, r);
+    const repeats = await repeatsOf(tx, held?.fob);
     const next = changeRequest(r, { status: to }, now);
     const fob = held && changeFobStatus(held.fob, to, r, now);
     tx.putRequest(next);
     if (held && fob) tx.putFob(held.key, fob);
+    moveRepeats(tx, repeats, to, now);
     record(tx, event, r, now, byMember(me));
     return { request: view(next, fob, now) };
   });
@@ -429,7 +413,7 @@ async function viewPin(deps: MemberDeps, me: Caller, requestId: string): Promise
 }
 
 async function deleteAccount(deps: MemberDeps, me: Caller): Promise<DeleteAccountReply> {
-  if (await deps.isManager(me.uid)) throw new FobError('manager-account');
+  if (await deps.hasPortalLogin(me.uid)) throw new FobError('manager-account');
   await deps.store.run(async (tx) => {
     const now = deps.now();
     // Both lists are empty of anything already dealt with, so a retry writes nothing.
