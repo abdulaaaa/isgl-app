@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
+import { Glass } from '../../ui/Glass';
 import { Icon, type IconName } from '../../ui/Icon';
 import { SegmentedControl } from '../../ui/SegmentedControl';
-import { tokens, useTheme } from '../../ui/theme';
+import { timeText, tokens, useTheme } from '../../ui/theme';
 
 export function Section({
   title,
@@ -18,28 +19,20 @@ export function Section({
 }) {
   const { palette, type } = useTheme();
   return (
-    <View style={{ marginTop: 28 }}>
+    <View style={{ marginTop: 24 }}>
       <Text
         accessibilityRole="header"
-        style={[type.overline, { color: palette.inkMuted, paddingHorizontal: 16, marginBottom: 6 }]}
+        style={[type.overline, { color: palette.inkMuted, paddingHorizontal: 32, marginBottom: 8 }]}
       >
         {title}
       </Text>
-      <View
-        testID={`settings-group-${name}`}
-        style={{
-          marginHorizontal: 16,
-          backgroundColor: palette.surface,
-          borderRadius: tokens.radii.md,
-          overflow: 'hidden',
-        }}
-      >
+      <Glass testID={`settings-group-${name}`} style={{ marginHorizontal: 16 }}>
         {/* Negative margin clips the last row's hairline inside the card. */}
-        <View style={{ marginBottom: -1, paddingVertical: 4 }}>{children}</View>
-      </View>
+        <View style={{ marginBottom: -tokens.hairline, paddingVertical: 4 }}>{children}</View>
+      </Glass>
       {footer ? (
         <Text
-          style={[type.caption, { color: palette.inkMuted, paddingHorizontal: 16, paddingTop: 8 }]}
+          style={[type.caption, { color: palette.inkMuted, paddingHorizontal: 32, paddingTop: 8 }]}
         >
           {footer}
         </Text>
@@ -58,8 +51,8 @@ export function Row({ children, indent = 16 }: { children: ReactNode; indent?: n
         paddingLeft: indent,
         paddingRight: 16,
         paddingVertical: 6,
-        borderBottomWidth: 1,
-        borderBottomColor: palette.hairline,
+        borderBottomWidth: tokens.hairline,
+        borderBottomColor: palette.glassBorder,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
@@ -97,7 +90,7 @@ export function SwitchRow({
         accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ true: palette.accent, false: palette.surfaceMuted }}
+        trackColor={{ true: palette.accent, false: palette.glassStrong }}
       />
     </Row>
   );
@@ -135,6 +128,8 @@ export function Stepper({
         height: 44,
         alignItems: 'center',
         justifyContent: 'center',
+        borderRadius: 22,
+        backgroundColor: palette.glassStrong,
         opacity: enabled ? 1 : 0.35,
       }}
     >
@@ -156,7 +151,9 @@ export function Stepper({
       style={{ flexDirection: 'row', alignItems: 'center' }}
     >
       {button('dec', '\u2212', canDecrement, onDecrement)}
-      <Text style={[type.callout, { color: palette.ink, minWidth: 84, textAlign: 'center' }]}>
+      <Text
+        style={[type.callout, timeText, { color: palette.ink, minWidth: 84, textAlign: 'center' }]}
+      >
         {valueText}
       </Text>
       {button('inc', '+', canIncrement, onIncrement)}
