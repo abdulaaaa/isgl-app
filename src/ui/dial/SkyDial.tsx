@@ -55,7 +55,8 @@ export function SkyDial({ size, date, markers, now, palette, children, testID }:
   const segments = useMemo(() => sunSegments(date, MASJID.latitude, MASJID.longitude), [date]);
   const { passed, next, filledToDeg } = passedState(markers, now);
   const label = dialA11yLabel(markers, now, (d) => formatTime(d));
-  const nowDeg = angleFor(now, dayStart);
+  // Keep the angle on the dial even if `now` is outside this date (e.g. a browsed day).
+  const nowDeg = ((angleFor(now, dayStart) % 360) + 360) % 360;
   const nowU = unwrap(nowDeg);
   const isDay = segments.some((s) => s.kind === 'day' && nowU >= s.startDeg && nowU <= s.endDeg);
   const orb = polar(c, c, r, nowDeg);
@@ -119,7 +120,13 @@ export function SkyDial({ size, date, markers, now, palette, children, testID }:
             return (
               <Group key={m.id}>
                 {isNext ? (
-                  <Circle cx={p.x} cy={p.y} r={stroke * 0.8} color={palette.accent} opacity={0.35} />
+                  <Circle
+                    cx={p.x}
+                    cy={p.y}
+                    r={stroke * 0.8}
+                    color={palette.accent}
+                    opacity={0.35}
+                  />
                 ) : null}
                 <Circle
                   cx={p.x}
@@ -133,14 +140,19 @@ export function SkyDial({ size, date, markers, now, palette, children, testID }:
             );
           })}
         </Group>
-        <Circle cx={orb.x} cy={orb.y} r={stroke * 1.1}>
-          <RadialGradient
-            c={vec(orb.x, orb.y)}
-            r={stroke * 1.1}
-            colors={[`${orbColor}AA`, `${orbColor}00`]}
-          />
-        </Circle>
-        <Circle cx={orb.x} cy={orb.y} r={stroke * 0.38} color={orbColor} />
+        {/* A browsed day has no "now" on it, so the sun/moon hand only shows for today. */}
+        {sameDay ? (
+          <>
+            <Circle cx={orb.x} cy={orb.y} r={stroke * 1.1}>
+              <RadialGradient
+                c={vec(orb.x, orb.y)}
+                r={stroke * 1.1}
+                colors={[`${orbColor}AA`, `${orbColor}00`]}
+              />
+            </Circle>
+            <Circle cx={orb.x} cy={orb.y} r={stroke * 0.38} color={orbColor} />
+          </>
+        ) : null}
       </Canvas>
       <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.center]}>
         {children}
