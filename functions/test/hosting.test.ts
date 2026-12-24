@@ -4,6 +4,7 @@ import { join } from 'node:path';
 // Firebase Hosting header rules for the web app (site isgl-prayer).
 const hosting = JSON.parse(readFileSync(join(__dirname, '../../firebase.json'), 'utf8'))
   .hosting as {
+  rewrites: { source: string; function?: { functionId: string; region: string } }[];
   headers: { source: string; headers: { key: string; value: string }[] }[];
 };
 const cacheFor = (source: string) =>
@@ -21,5 +22,21 @@ describe('hosting cache headers', () => {
 
   it('keeps the content-hashed bundles immutable', () => {
     expect(cacheFor('/_expo/static/**')).toBe('public, max-age=31536000, immutable');
+  });
+});
+
+describe('hosting rewrites', () => {
+  it('sends the MSA events path to its function, ahead of the app shell', () => {
+    expect(hosting.rewrites[0]).toEqual({
+      source: '/api/msa-events.json',
+      function: { functionId: 'msaEvents', region: 'us-central1' },
+    });
+  });
+
+  it('deploys that function together with the site, so the path never points at nothing', () => {
+    const pkg = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(pkg.scripts['deploy:web']).toContain('--only functions:msaEvents,hosting');
   });
 });
