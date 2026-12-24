@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Linking, Text } from 'react-native';
 
@@ -7,6 +7,7 @@ import { MASJID } from '../../config/masjid';
 import { ensurePermission } from '../../notifications/permissions';
 import { replan } from '../../notifications/replan';
 import { remindersSupported } from '../../notifications/support';
+import { ICONS } from '../../ui/Icon';
 import { getDefaults, useSettings } from '../../state/settings';
 import { dark, ThemeProvider, useTheme } from '../../ui/theme';
 import { SettingsScreen } from './SettingsScreen';
@@ -18,6 +19,11 @@ jest.mock('@react-native-community/netinfo', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
+jest.mock('expo-symbols', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View: MockView } = require('react-native');
+  return { SymbolView: (props: object) => <MockView testID="symbol" {...props} /> };
+});
 jest.mock('../../notifications/permissions', () => ({ ensurePermission: jest.fn() }));
 jest.mock('../../notifications/support', () => ({ remindersSupported: jest.fn(() => true) }));
 jest.mock('../../notifications/replan', () => ({
@@ -160,6 +166,14 @@ describe('SettingsScreen', () => {
     expect(screen.getByText(/No account, no tracking/)).toBeTruthy();
   });
 
+  it.each(['appearance', 'reminders', 'times', 'contact', 'about'])(
+    'renders the %s section in a grouped card',
+    async (name) => {
+      await setup();
+      expect(screen.getByTestId(`settings-group-${name}`)).toBeTruthy();
+    },
+  );
+
   describe('contact and community', () => {
     it.each([
       ['Email ISGL', 'mailto:admin@masjidisgl.org'],
@@ -175,6 +189,20 @@ describe('SettingsScreen', () => {
       await fireEvent.press(link);
       expect(open).toHaveBeenCalledWith(url);
       open.mockRestore();
+    });
+
+    it.each([
+      ['Email ISGL', 'mail'],
+      ['Call ISGL', 'phone'],
+      ['ISGL WhatsApp group', 'chat'],
+      ['ISGL Facebook group', 'group'],
+      ['ISGL on Instagram', 'camera'],
+      ['Source code on GitHub', 'code'],
+    ] as const)('%s has a leading %s icon and a trailing external glyph', async (label, icon) => {
+      await setup();
+      const link = screen.getByRole('link', { name: label });
+      const symbols = within(link).getAllByTestId('symbol', { includeHiddenElements: true });
+      expect(symbols.map((el) => el.props.name)).toEqual([ICONS[icon], ICONS.external]);
     });
 
     it('shows the email and phone number as text', async () => {

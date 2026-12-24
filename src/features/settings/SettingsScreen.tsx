@@ -139,7 +139,7 @@ export function SettingsScreen() {
         Settings
       </Text>
 
-      <Section title="Appearance">
+      <Section title="Appearance" name="appearance">
         <Segmented<SettingsData['appearance']>
           label="Appearance"
           testIDPrefix="appearance"
@@ -156,7 +156,7 @@ export function SettingsScreen() {
         </Text>
       </Section>
 
-      <Section title="Prayer reminders">
+      <Section title="Prayer reminders" name="reminders">
         {!remindersSupported() ? (
           <Text style={[type.callout, { color: palette.inkMuted, paddingHorizontal: 16 }]}>
             Prayer reminders are available in the ISGL app for iPhone and Android.
@@ -278,7 +278,7 @@ export function SettingsScreen() {
         )}
       </Section>
 
-      <Section title="Times">
+      <Section title="Times" name="times">
         <StepperRow
           label="Duha"
           detail="after sunrise"
@@ -324,37 +324,42 @@ export function SettingsScreen() {
         />
       </Section>
 
-      <Section title="Contact & community">
+      <Section title="Contact & community" name="contact">
         <LinkRow
+          icon="mail"
           label="Email"
           detail={MASJID.contact.email}
           url={`mailto:${MASJID.contact.email}`}
           accessibilityLabel="Email ISGL"
         />
         <LinkRow
+          icon="phone"
           label="Call"
           detail={MASJID.contact.phoneDisplay}
           url={`tel:${MASJID.contact.phoneE164}`}
           accessibilityLabel="Call ISGL"
         />
         <LinkRow
+          icon="chat"
           label="WhatsApp group"
           url={MASJID.contact.whatsappGroup}
           accessibilityLabel="ISGL WhatsApp group"
         />
         <LinkRow
+          icon="group"
           label="Facebook group"
           url={MASJID.contact.facebookGroup}
           accessibilityLabel="ISGL Facebook group"
         />
         <LinkRow
+          icon="camera"
           label="Instagram"
           url={MASJID.contact.instagram}
           accessibilityLabel="ISGL on Instagram"
         />
       </Section>
 
-      <Section title="About">
+      <Section title="About" name="about">
         <Row>
           <View style={{ flex: 1 }}>
             <Text style={[type.body, { color: palette.ink }]}>{MASJID.name}</Text>
@@ -382,6 +387,7 @@ export function SettingsScreen() {
           </Text>
         </Row>
         <LinkRow
+          icon="code"
           label="Source code"
           detail="Open source (MIT). Students welcome to contribute."
           url={MASJID.sourceCode}
