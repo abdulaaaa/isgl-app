@@ -452,7 +452,8 @@ export function SettingsScreen() {
           </Row>
           <Row>
             <Text style={[type.caption, centered, { color: palette.inkMuted, flex: 1 }]}>
-              No account, no tracking. Settings stay on this device.
+              No tracking. You only need an account for key fobs and visits. Settings stay on this
+              device.
             </Text>
           </Row>
           <LinkRow
