@@ -54,8 +54,17 @@ export const DayScheduleDocSchema = z.object({
     maghrib: WallTimeSchema,
     isha: WallTimeSchema,
   }),
-  /** Current Jumu'ah congregations; applies on Fridays only. */
-  jumuah: z.array(z.object({ label: z.string().min(1), time: TimeString })),
+  /**
+   * Current Jumu'ah congregations; applies on Fridays only. `khateeb` comes from ISGL's Khutbah
+   * schedule sheet: a name, null when the sheet has none, or absent in docs written before it.
+   */
+  jumuah: z.array(
+    z.object({
+      label: z.string().min(1),
+      time: TimeString,
+      khateeb: z.string().min(1).max(80).nullable().optional(),
+    }),
+  ),
 });
 export type DayScheduleDoc = z.infer<typeof DayScheduleDocSchema>;
 

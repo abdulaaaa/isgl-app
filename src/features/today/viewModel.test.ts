@@ -153,11 +153,11 @@ describe('buildTodayRows on Friday', () => {
     expect(j.athan).toBe('12:48 PM');
     expect(j.iqamah).toBeNull();
     expect(j.congregations).toEqual([
-      { label: "1st Jumu'ah", time: '12:45 PM' },
-      { label: "2nd Jumu'ah", time: '1:30 PM' },
+      { label: "1st Jumu'ah", time: '12:45 PM', khateeb: 'Unknown' },
+      { label: "2nd Jumu'ah", time: '1:30 PM', khateeb: 'Unknown' },
     ]);
     expect(j.a11yLabel).toBe(
-      "Jumu'ah. Dhuhr Athan 12:48 PM. Congregations: 1st Jumu'ah 12:45 PM, 2nd Jumu'ah 1:30 PM. Next.",
+      "Jumu'ah. Dhuhr Athan 12:48 PM. Congregations: 1st Jumu'ah 12:45 PM, khateeb Unknown; 2nd Jumu'ah 1:30 PM, khateeb Unknown. Next.",
     );
   });
 
@@ -207,10 +207,21 @@ describe('upcomingJumuah', () => {
       date: '2026-12-25',
       dateLabel: 'Fri 25 Dec',
       congregations: [
-        { label: "1st Jumu'ah", time: '12:45 PM' },
-        { label: "2nd Jumu'ah", time: '1:30 PM' },
+        { label: "1st Jumu'ah", time: '12:45 PM', khateeb: 'Unknown' },
+        { label: "2nd Jumu'ah", time: '1:30 PM', khateeb: 'Unknown' },
       ],
     });
+  });
+  it('shows the khateeb name when one is set', () => {
+    const named = {
+      ...dec25,
+      jumuah: dec25.jumuah.map((j, i) => ({ ...j, khateeb: i === 0 ? 'Sohail' : null })),
+    };
+    const j = upcomingJumuah({ status: 'ready', day: named }, '2026-12-25');
+    expect(j.status === 'ready' && j.congregations.map((c) => c.khateeb)).toEqual([
+      'Sohail',
+      'Unknown',
+    ]);
   });
   it('reports unpublished and loading honestly', () => {
     expect(upcomingJumuah({ status: 'unpublished', day: null }, '2027-01-01').status).toBe(

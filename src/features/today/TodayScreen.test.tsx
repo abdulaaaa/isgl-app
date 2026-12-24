@@ -56,7 +56,12 @@ function decMonth(): MonthScheduleDoc {
         maghrib: hhmm(d.iqamah.maghrib),
         isha: hhmm(d.iqamah.isha),
       },
-      jumuah: d.jumuah.map((j) => ({ label: j.label, time: hhmm(j.at)! })),
+      jumuah: d.jumuah.map((j, i) => ({
+        label: j.label,
+        time: hhmm(j.at)!,
+        // Only the 1st congregation has a name in the fixture; the 2nd shows Unknown.
+        khateeb: i === 0 ? 'Br. Example' : null,
+      })),
     })),
     hash: 'h-2026-12',
     fetchedAt: '2026-12-22T05:00:00.000Z',
@@ -151,6 +156,8 @@ describe('TodayScreen', () => {
     await fireEvent.press(screen.getByLabelText('Next day'));
     expect(await screen.findByText('Friday 25 December')).toBeTruthy();
     expect(screen.getByLabelText(/^Jumu.ah\. Dhuhr Athan 12:48 PM\. Congregations/)).toBeTruthy();
+    expect(screen.getByText('Khateeb: Br. Example')).toBeTruthy();
+    expect(screen.getByText('Khateeb: Unknown')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Previous day'));
     await fireEvent.press(screen.getByLabelText('Previous day'));
@@ -164,8 +171,8 @@ describe('TodayScreen', () => {
   it('shows the upcoming Friday congregations and opens the Jumu\u2019ah screen', async () => {
     await renderToday();
     const link = await screen.findByLabelText(/^Jumu.ah, Fri 25 Dec\./);
-    expect(link.props.accessibilityLabel).toContain("1st Jumu'ah 12:45 PM");
-    expect(link.props.accessibilityLabel).toContain("2nd Jumu'ah 1:30 PM");
+    expect(link.props.accessibilityLabel).toContain("1st Jumu'ah 12:45 PM, khateeb Br. Example");
+    expect(link.props.accessibilityLabel).toContain("2nd Jumu'ah 1:30 PM, khateeb Unknown");
     expect(screen.getByText(/Fri 25 Dec · 12:45 PM · 1:30 PM/)).toBeTruthy();
     await fireEvent.press(link);
     expect(router.push).toHaveBeenCalledWith('/jumuah');

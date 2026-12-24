@@ -47,6 +47,13 @@ describe('DayScreen', () => {
     expect(await screen.findByText('12:45 PM')).toBeTruthy();
     expect(screen.getByText('1:30 PM')).toBeTruthy();
     expect(screen.queryByText(/khutbah/i)).toBeNull();
+    expect(screen.getByText('Khateeb: Br. Example')).toBeTruthy();
+    expect(screen.getByText('Khateeb: Unknown')).toBeTruthy();
+    expect(
+      screen.getByLabelText(
+        /1st Jumu'ah 12:45 PM, khateeb Br\. Example; 2nd Jumu'ah 1:30 PM, khateeb Unknown\.$/,
+      ),
+    ).toBeTruthy();
   });
 
   it('says so honestly when the date is unpublished', async () => {

@@ -27,8 +27,8 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
 
   const times = info.congregations.map((c) => c.time);
   const spoken = `Jumu\u2019ah, ${info.dateLabel}. ${info.congregations
-    .map((c) => `${c.label} ${c.time}`)
-    .join(', ')}. Opens Jumu\u2019ah details.`;
+    .map((c) => `${c.label} ${c.time}, khateeb ${c.khateeb}`)
+    .join('; ')}. Opens Jumu\u2019ah details.`;
 
   if (!prominent) {
     return (
@@ -67,9 +67,12 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
         {`Jumu\u2019ah \u00b7 ${info.dateLabel}`}
       </Text>
       {info.congregations.map((c) => (
-        <View key={c.label} style={{ flexDirection: 'row' }}>
-          <Text style={[type.body, { flex: 1, color: palette.ink }]}>{c.label}</Text>
-          <Text style={[type.body, timeText, { color: palette.ink }]}>{c.time}</Text>
+        <View key={c.label}>
+          <View style={{ flexDirection: 'row' }}>
+            <Text style={[type.body, { flex: 1, color: palette.ink }]}>{c.label}</Text>
+            <Text style={[type.body, timeText, { color: palette.ink }]}>{c.time}</Text>
+          </View>
+          <Text style={[type.caption, { color: palette.inkMuted }]}>{`Khateeb: ${c.khateeb}`}</Text>
         </View>
       ))}
     </Pressable>
