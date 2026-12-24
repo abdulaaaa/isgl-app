@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -16,6 +16,34 @@ jest.mock('@react-native-community/netinfo', () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
+
+type MsaState = import('../../hooks/useMsaEvents').MsaEventsState;
+const msaEvent = (id: string, startDate: string, name: string, extra = {}) => ({
+  id,
+  name,
+  start: `${startDate}T23:00:00.000Z`, // 6:00 PM in Indiana (EST)
+  end: `${startDate}T23:59:00.000Z`,
+  startDate,
+  endDate: startDate,
+  location: 'ISGL Masjid',
+  url: `https://boilerlink.purdue.edu/event/${id}`,
+  ...extra,
+});
+const mockMsa: { current: (month: string) => MsaState } = {
+  current: (month) =>
+    month === '2026-12'
+      ? {
+          status: 'ready',
+          events: [
+            msaEvent('1', '2026-12-05', 'Bake Sale'),
+            msaEvent('2', '2026-12-28', 'Winter Halaqa'),
+          ],
+        }
+      : { status: 'ready', events: [] },
+};
+jest.mock('../../hooks/useMsaEvents', () => ({
+  useMsaEvents: (month: string) => mockMsa.current(month),
+}));
 
 const days = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const NOON = (date: string) => new Date(`${date}T17:00:00Z`);
@@ -201,5 +229,56 @@ describe('CalendarScreen', () => {
     await fireEvent.press(screen.getByTestId('cell-2026-12-24'));
     await fireEvent.press(screen.getByTestId('cell-2026-12-24'));
     expect(mockPush).toHaveBeenCalledWith('/day/2026-12-24');
+  });
+
+  describe('MSA events', () => {
+    it("lists the month's MSA events with time and place, and marks their days", async () => {
+      await setup();
+      const list = within(screen.getByTestId('msa-list'));
+      expect(list.getByText('MSA events')).toBeTruthy();
+      expect(screen.getByTestId('msa-row-1-past')).toBeTruthy(); // 5 Dec is before 23 Dec
+      expect(screen.getByTestId('msa-row-2')).toBeTruthy();
+      expect(list.getByText('Winter Halaqa')).toBeTruthy();
+      expect(list.getAllByText('6:00 PM \u2013 6:59 PM \u00B7 ISGL Masjid')).toHaveLength(2);
+      expect(screen.getByTestId('dot-msa-2026-12-28')).toBeTruthy();
+      expect(screen.queryByTestId('dot-msa-2026-12-27')).toBeNull();
+      expect(screen.getByLabelText(/^Monday 28 December 2026.*MSA: Winter Halaqa/)).toBeTruthy();
+    });
+
+    it("shows a selected day's MSA events and opens one on BoilerLink", async () => {
+      const mockOpenURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+      await setup();
+      await fireEvent.press(screen.getByTestId('cell-2026-12-28'));
+      const panel = within(screen.getByTestId('day-panel'));
+      expect(
+        panel.getByText('Purdue MSA \u00B7 6:00 PM \u2013 6:59 PM \u00B7 ISGL Masjid'),
+      ).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('msa-day-row-2'));
+      expect(mockOpenURL).toHaveBeenCalledWith('https://boilerlink.purdue.edu/event/2');
+    });
+
+    it('says when MSA events cannot be loaded, and still links to BoilerLink', async () => {
+      const mockOpenURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+      const saved = mockMsa.current;
+      mockMsa.current = () => ({ status: 'unavailable', events: [] });
+      try {
+        await setup();
+        const list = within(screen.getByTestId('msa-list'));
+        expect(list.getByText('MSA events could not be loaded here.')).toBeTruthy();
+        await fireEvent.press(list.getByRole('link', { name: 'All MSA events on BoilerLink' }));
+        expect(mockOpenURL).toHaveBeenCalledWith(
+          'https://boilerlink.purdue.edu/organization/msa/events',
+        );
+      } finally {
+        mockMsa.current = saved;
+      }
+    });
+
+    it('says so when MSA has nothing that month', async () => {
+      await setup({}, '2027-01-15');
+      expect(
+        within(screen.getByTestId('msa-list')).getByText('No MSA events this month'),
+      ).toBeTruthy();
+    });
   });
 });

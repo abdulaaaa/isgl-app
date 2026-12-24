@@ -8,10 +8,12 @@ import {
   purdueEventsBetween,
   type AcademicEvent,
 } from '../../config/purdueCalendar';
+import { MSA, type MsaEvent } from '../../data/msaEventsSource';
 import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { HIJRI_MONTHS, hijriToGregorian } from '../../domain/hijri';
 import { occasionsBetween, type DatedOccasion } from '../../domain/occasions';
 import { localDateOf, monthOf } from '../../domain/time';
+import { useMsaEvents } from '../../hooks/useMsaEvents';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
@@ -19,6 +21,7 @@ import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { useTabBarClearance } from '../../ui/tabs';
+import { formatTime } from '../today/viewModel';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import {
   buildGregorianMonth,
@@ -70,7 +73,10 @@ export function shortRangeLabel(start: string, end: string): string {
 }
 
 // Purdue's marker colour: an old-gold tone with enough contrast on each background.
-const purdueColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#D9BE7C' : '#8A6A14');
+export const purdueColor = (scheme: 'light' | 'dark') =>
+  scheme === 'dark' ? '#D9BE7C' : '#8A6A14';
+// MSA's marker colour: a green, distinct from the accent and Purdue's gold, readable on glass.
+export const msaColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#86D3AE' : '#1D6B4A');
 
 export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   const { palette, type, tokens } = useTheme();
@@ -142,6 +148,30 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
     purdueEvents.filter((e) => e.start <= date && e.end >= date);
   const pColor = purdueColor(palette.scheme);
 
+  // MSA events, live from BoilerLink. A Hijri month spans two Gregorian months, so ask for both
+  // (React Query shares one request when they are the same month), the same two as above.
+  const msaFirst = useMsaEvents(firstMonth);
+  const msaLast = useMsaEvents(lastMonth);
+  const msaStatus =
+    msaFirst.status === 'ready' && msaLast.status === 'ready'
+      ? 'ready'
+      : msaFirst.status === 'loading' || msaLast.status === 'loading'
+        ? 'loading'
+        : 'unavailable';
+  const msaEvents = useMemo(() => {
+    const first = cells[0]?.date;
+    const last = cells[cells.length - 1]?.date;
+    if (!first || !last) return [];
+    const seen = new Map<string, MsaEvent>();
+    for (const e of [...msaFirst.events, ...msaLast.events]) {
+      if (e.startDate <= last && e.endDate >= first) seen.set(e.id, e);
+    }
+    return [...seen.values()].sort((a, b) => a.start.localeCompare(b.start));
+  }, [cells, msaFirst.events, msaLast.events]);
+  const msaOn = (date: string): MsaEvent[] =>
+    msaEvents.filter((e) => e.startDate <= date && e.endDate >= date);
+  const mColor = msaColor(palette.scheme);
+
   const title =
     mode === 'gregorian' ? gregorianMonthTitle(gMonth) : hijriMonthTitle(hMonth.year, hMonth.month);
   const subtitle = mode === 'gregorian' ? hijriSpanOf(weeks) : gregorianSpanOf(weeks);
@@ -208,6 +238,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   const selectedCell = selected ? cells.find((c) => c.date === selected) : undefined;
   const selectedOccasions = selected ? (byDate.get(selected) ?? []) : [];
   const selectedPurdue = selected ? purdueOn(selected) : [];
+  const selectedMsa = selected ? msaOn(selected) : [];
 
   const dot = (testID: string, color: string) => (
     <View
@@ -267,6 +298,30 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           )}
         </View>
       </View>
+    );
+  };
+
+  const msaRow = (e: MsaEvent, showDate: boolean) => {
+    const past = showDate && e.endDate < todayDate;
+    const when = `${formatTime(new Date(e.start))} \u2013 ${formatTime(new Date(e.end))}`;
+    const details = [showDate ? null : MSA.name, when, e.location].filter(Boolean).join(' \u00B7 ');
+    return (
+      <Pressable
+        key={e.id}
+        testID={showDate ? `msa-row-${e.id}${past ? '-past' : ''}` : `msa-day-row-${e.id}`}
+        accessibilityRole="link"
+        accessibilityLabel={`${e.name}, ${showDate ? shortRangeLabel(e.startDate, e.endDate) + ', ' : ''}${details}. Opens on BoilerLink.`}
+        onPress={() => Linking.openURL(e.url).catch(() => undefined)}
+        style={{ flexDirection: 'row', paddingVertical: 4, minHeight: 44, opacity: past ? 0.6 : 1 }}
+      >
+        {showDate ? dateColumn(shortRangeLabel(e.startDate, e.endDate), past) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
+            {e.name}
+          </Text>
+          <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
+        </View>
+      </Pressable>
     );
   };
 
@@ -400,7 +455,11 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                     return <View key={cell.date} style={{ flex: 1, height: 60 }} />;
                   const occ = byDate.get(cell.date) ?? [];
                   const purdue = purdueOn(cell.date);
-                  const extras = [...purdue.map((e) => `Purdue: ${e.name}`)];
+                  const msa = msaOn(cell.date);
+                  const extras = [
+                    ...purdue.map((e) => `Purdue: ${e.name}`),
+                    ...msa.map((e) => `MSA: ${e.name}`),
+                  ];
                   const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
                   const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
                   const isSel = selected === cell.date;
@@ -450,7 +509,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                       >
                         {small}
                       </Text>
-                      {occ.length > 0 || purdue.length > 0 ? (
+                      {occ.length > 0 || purdue.length > 0 || msa.length > 0 ? (
                         <View
                           style={{
                             position: 'absolute',
@@ -463,6 +522,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                         >
                           {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
                           {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
+                          {msa.length > 0 ? dot(`dot-msa-${cell.date}`, mColor) : null}
                         </View>
                       ) : null}
                     </Pressable>
@@ -485,7 +545,9 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
             <Text style={[type.callout, { color: palette.accent }]}>
               {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
             </Text>
-            {selectedOccasions.length === 0 && selectedPurdue.length === 0 ? (
+            {selectedOccasions.length === 0 &&
+            selectedPurdue.length === 0 &&
+            selectedMsa.length === 0 ? (
               <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
                 No occasions
               </Text>
@@ -493,6 +555,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
               <View style={{ marginTop: 6 }}>
                 {selectedOccasions.map((o) => occasionRow(o, false))}
                 {selectedPurdue.map((e) => purdueRow(e, false))}
+                {selectedMsa.map((e) => msaRow(e, false))}
               </View>
             )}
             <Pressable
@@ -525,6 +588,41 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           ) : (
             occasions.map((o) => occasionRow(o, true))
           )}
+        </Glass>
+
+        <Glass
+          testID="msa-list"
+          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
+        >
+          {sectionHeader('MSA events', mColor)}
+          {msaStatus === 'loading' ? (
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+              Loading MSA events\u2026
+            </Text>
+          ) : msaStatus === 'unavailable' ? (
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+              MSA events could not be loaded here.
+            </Text>
+          ) : msaEvents.length === 0 ? (
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+              No MSA events this month
+            </Text>
+          ) : (
+            msaEvents.map((e) => msaRow(e, true))
+          )}
+          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
+            From the Purdue Muslim Student Association on BoilerLink.
+          </Text>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="All MSA events on BoilerLink"
+            onPress={() => Linking.openURL(MSA.pageUrl).catch(() => undefined)}
+            style={{ minHeight: 44, justifyContent: 'center' }}
+          >
+            <Text style={[type.callout, { color: palette.accent }]}>
+              See all MSA events on BoilerLink
+            </Text>
+          </Pressable>
         </Glass>
 
         <Glass
