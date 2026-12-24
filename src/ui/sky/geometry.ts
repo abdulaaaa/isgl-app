@@ -134,3 +134,23 @@ export function stepClock(
   }
   return { elapsed, sinceWrite: 0, write: true, value: elapsed / loopMs };
 }
+
+export type Crater = { x: number; y: number; r: number; shade: number };
+
+/** Deterministic maria/craters in moon-centred unit coordinates (radius 1), all inside the disc. */
+export function moonCraters(seed = 7): Crater[] {
+  const rand = mulberry32(seed);
+  const out: Crater[] = [];
+  let guard = 0;
+  while (out.length < 7 && guard++ < 500) {
+    const big = out.length < 3;
+    const r = big ? 0.2 + rand() * 0.14 : 0.07 + rand() * 0.09;
+    const dist = Math.sqrt(rand()) * (0.95 - r);
+    const ang = rand() * Math.PI * 2;
+    const x = Math.cos(ang) * dist;
+    const y = Math.sin(ang) * dist;
+    if (out.some((c) => Math.hypot(c.x - x, c.y - y) < (c.r + r) * 0.8)) continue;
+    out.push({ x, y, r, shade: big ? 0.5 + rand() * 0.3 : 0.3 + rand() * 0.3 });
+  }
+  return out;
+}
