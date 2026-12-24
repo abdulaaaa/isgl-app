@@ -15,7 +15,8 @@
    - If the fetch or parse fails, a warning is logged, stored names are kept, and prayer times sync as usual.
 4. **`sync.ts`** merges the result into `schedules/{YYYY-MM}` and `meta/sync` in a single transaction, with a content hash so unchanged months aren't rewritten. `retryCount` is 0, so a failure never turns into repeated API calls.
 5. **`khateebRefresh.ts` (`refreshKhateebs`, served at `/api/refresh.json`)** runs when someone opens the app. It re-reads only the Khutbah sheet, at most once per 60 s across all users (a slot claimed in `meta/khateebs`), and updates the current and next month if a name changed. It never calls Masjidal. If it overlaps the nightly sync, the newer sheet read wins.
-6. **The app** reads those documents: the saved copy shows at once, then Firestore is re-read on mount, foreground, tab focus and reconnect (at most every 30 s). A failed re-read keeps what is on screen. `firestore.rules` makes them public-read; clients can't write.
+6. **`prayerCalendar.ts` (`prayerCalendar`, served at `/api/prayer-times.ics`)** turns the stored months (last, this and next) into an iCalendar feed that people subscribe to from their calendar app. The builder, `src/domain/calendarFeed.ts`, is shared with the app, which uses it to make the subscription links. Event UIDs are stable (`<date>-<prayer>@isgl-prayer.web.app`), so when ISGL changes a time the subscribed event moves instead of being duplicated. It reads Firestore only and is cached by the CDN for an hour; with nothing stored it answers 503 so calendars keep their last copy.
+7. **The app** reads those documents: the saved copy shows at once, then Firestore is re-read on mount, foreground, tab focus and reconnect (at most every 30 s). A failed re-read keeps what is on screen. `firestore.rules` makes them public-read; clients can't write.
 
 Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 
@@ -59,6 +60,14 @@ The planner builds up to 60 reminders ahead, plus a "keep reminders coming" noti
 - from a background task about every 12 h
 
 If no schedule data is available, existing reminders are kept rather than replaced. Permission is requested only from the Settings toggle.
+
+Time changes (`src/notifications/timeChanges.ts`, on by default, "When times change" in Settings):
+
+- **Heads-up:** at 8 PM the evening before an Iqamah moves, or a Jumu'ah time differs from the Friday before, a scheduled notification says what changes ("Fajr Iqamah 7:05 AM → 7:15 AM"). It is planned like any reminder, so it arrives with the app closed.
+- **Revision:** the app keeps the upcoming Iqamah and Jumu'ah times it last saw (MMKV, `notifications.timesSeen`). When a fresh read shows ISGL edited one, it shows one notification right away. The first run only records.
+- Shifts under 5 minutes are ignored (`src/domain/timeShift.ts`): Maghrib's Iqamah follows sunset and moves a minute most days.
+
+`src/notifications/foreground.ts` sets the notification handler, so a reminder that fires while the app is open is still shown.
 
 ## Web preview
 

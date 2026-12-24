@@ -23,7 +23,11 @@ The app does **not** use your location. Sun, moon and calculated times are compu
 
 ## Notifications
 
-Prayer reminders are scheduled locally on the device. There are no push servers and no device tokens are collected.
+Prayer reminders are scheduled locally on the device. There are no push servers and no device tokens are collected. To notice when ISGL revises an upcoming time, the app keeps the Iqamah and Jumu'ah times it last saw on the device.
+
+## Calendar subscription
+
+If you choose **Add to your calendar**, your calendar app (Google, Apple, Outlook or another) fetches the prayer-times feed from ISGL's Firebase site every few hours. The link holds only the options you picked (which prayers, Iqamah or Athan, how early and how long). It carries no personal data. The calendar provider's servers, not your device, make those requests, so ISGL's site sees the provider's address, not yours.
 
 ## Backend secrets
 

@@ -29,6 +29,13 @@
         }
       },
       {
+        "source": "/api/prayer-times.ics",
+        "function": {
+          "functionId": "prayerCalendar",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "**/!(*.*)",
         "destination": "/index.html"
       }

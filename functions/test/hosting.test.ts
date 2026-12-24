@@ -42,12 +42,22 @@ describe('hosting rewrites', () => {
     expect(at('/api/refresh.json')).toBeLessThan(at('**/!(*.*)'));
   });
 
-  it('deploys both functions together with the site, so no path points at nothing', () => {
+  it('sends the prayer calendar feed to its function, ahead of the app shell', () => {
+    const at = (source: string) => hosting.rewrites.findIndex((r) => r.source === source);
+    expect(hosting.rewrites[at('/api/prayer-times.ics')]).toEqual({
+      source: '/api/prayer-times.ics',
+      function: { functionId: 'prayerCalendar', region: 'us-central1' },
+    });
+    expect(at('/api/prayer-times.ics')).toBeGreaterThanOrEqual(0);
+    expect(at('/api/prayer-times.ics')).toBeLessThan(at('**/!(*.*)'));
+  });
+
+  it('deploys every rewritten function together with the site, so no path points at nothing', () => {
     const pkg = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
     expect(pkg.scripts['deploy:web']).toContain(
-      '--only functions:msaEvents,functions:refreshKhateebs,hosting',
+      '--only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,hosting',
     );
   });
 });

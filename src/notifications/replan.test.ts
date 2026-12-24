@@ -1,6 +1,8 @@
 import { PLANNER_OWNER, type NotificationsApi, type ScheduledRequest } from './scheduler';
-import { allOn, at, decDays, decExtras } from './fixtures.testutil';
-import { replan } from './replan';
+import { allOn, at, decDayDocs, decDays, decExtras, notif } from './fixtures.testutil';
+import { noticeRevisions, replan, type SnapshotStore } from './replan';
+import { MASJID } from '../config/masjid';
+import { resolveDay } from '../domain/time';
 import { planNotifications } from './planner';
 import type { PermissionsApi } from './permissions';
 
@@ -15,6 +17,7 @@ function fakeApi(initial: ScheduledRequest[] = []) {
       store.set(req.identifier, req);
     }),
     ensureChannels: jest.fn(async () => {}),
+    present: jest.fn(async () => {}),
   };
   return { api, store };
 }
@@ -40,6 +43,7 @@ const input = (enabled: boolean) => ({
   days: decDays,
   extras: decExtras,
   settings: { ...allOn(), enabled },
+  snapshots: memoryStore(),
 });
 
 describe('replan', () => {
@@ -73,4 +77,63 @@ describe('replan', () => {
       expect(p.requestPermissions).not.toHaveBeenCalled();
     },
   );
+});
+
+function memoryStore(): SnapshotStore & { value: ReturnType<SnapshotStore['read']> } {
+  const box = {
+    value: null as ReturnType<SnapshotStore['read']>,
+    read: () => box.value,
+    write: (v: NonNullable<ReturnType<SnapshotStore['read']>>) => {
+      box.value = v;
+    },
+  };
+  return box;
+}
+
+describe('noticeRevisions', () => {
+  const now = at('2026-12-10', '09:00');
+  const revised = decDayDocs.map((d) =>
+    resolveDay(
+      d.date === '2026-12-18' ? { ...d, iqamah: { ...d.iqamah, fajr: '07:30' } } : d,
+      MASJID.timeZone,
+    ),
+  );
+
+  it('records on the first run without alerting, then alerts once for a revised time', async () => {
+    const { api } = fakeApi();
+    const store = memoryStore();
+    const settings = notif();
+    expect(await noticeRevisions({ now, days: decDays, settings, api, store })).toBe(0);
+    expect(api.present).not.toHaveBeenCalled();
+
+    expect(await noticeRevisions({ now, days: revised, settings, api, store })).toBe(1);
+    expect(api.present).toHaveBeenCalledWith({
+      title: 'ISGL updated a prayer time',
+      body: 'Fri, Dec 18: Fajr Iqamah 7:15 AM → 7:30 AM',
+      sound: true,
+    });
+
+    // Already announced: the next read with the same times is quiet.
+    expect(await noticeRevisions({ now, days: revised, settings, api, store })).toBe(0);
+    expect(api.present).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays quiet when time-change alerts are off, but keeps what it saw up to date', async () => {
+    const { api } = fakeApi();
+    const store = memoryStore();
+    const settings = notif({ timeChanges: false });
+    await noticeRevisions({ now, days: decDays, settings, api, store });
+    await noticeRevisions({ now, days: revised, settings, api, store });
+    expect(api.present).not.toHaveBeenCalled();
+    expect(store.value!['2026-12-18']!.fajr).toBe('07:30');
+  });
+
+  it('keeps the last snapshot when there is no data', async () => {
+    const { api } = fakeApi();
+    const store = memoryStore();
+    await noticeRevisions({ now, days: decDays, settings: notif(), api, store });
+    const kept = store.value;
+    await noticeRevisions({ now, days: [], settings: notif(), api, store });
+    expect(store.value).toBe(kept);
+  });
 });

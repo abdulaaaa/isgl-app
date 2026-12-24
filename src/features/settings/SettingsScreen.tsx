@@ -11,16 +11,23 @@ import { useNow } from '../../hooks/useNow';
 import { ensurePermission } from '../../notifications/permissions';
 import { buildPlanInputs, replan } from '../../notifications/replan';
 import { remindersSupported } from '../../notifications/support';
-import { PRAYERS, useSettings, type PrayerKey, type SettingsData } from '../../state/settings';
+import {
+  LEAD_MINUTES,
+  PRAYERS,
+  useSettings,
+  type PrayerKey,
+  type SettingsData,
+} from '../../state/settings';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { LogoLink } from '../../ui/Logo';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
+import { CalendarFeedSection } from './CalendarFeedSection';
 import { LinkRow, Row, Section, Segmented, SwitchRow, StepperRow } from './controls';
 
 const centered = { textAlign: 'center' } as const;
-const LEADS = [0, 5, 10, 15, 30] as const;
+const LEADS = LEAD_MINUTES;
 const JUMUAH_LEADS = [0, 5, 10, 15, 30, 60] as const;
 const PRAYER_NAMES: Record<PrayerKey, string> = {
   fajr: 'Fajr',
@@ -237,6 +244,23 @@ export function SettingsScreen() {
 
                   <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
                     <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
+                      Time changes
+                    </Text>
+                  </View>
+                  <SwitchRow
+                    indent={32}
+                    label="When times change"
+                    detail={
+                      'The evening before an Iqamah or Jumu\u2019ah time moves, and whenever ' +
+                      'ISGL updates an upcoming time'
+                    }
+                    value={n.timeChanges}
+                    onValueChange={s.setTimeChanges}
+                    testID="switch-time-changes"
+                  />
+
+                  <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+                    <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
                       Extras
                     </Text>
                   </View>
@@ -284,6 +308,8 @@ export function SettingsScreen() {
             </>
           )}
         </Section>
+
+        <CalendarFeedSection />
 
         <Section title="Times" name="times">
           <StepperRow

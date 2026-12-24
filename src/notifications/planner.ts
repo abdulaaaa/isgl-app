@@ -3,13 +3,14 @@ import { MASJID } from '../config/masjid';
 import { buildTimeline } from '../domain/countdown';
 import type { PrayerEvent, ResolvedDay } from '../domain/types';
 import type { SettingsData } from '../state/settings';
+import { findDayChanges, headsUpFor } from './timeChanges';
 
 /** iOS caps pending local notifications at 64; keep headroom. */
 export const MAX_SCHEDULED = 60;
 export const KEEP_ALIVE_TITLE = 'Open ISGL to keep prayer reminders coming';
 
 export type PlannedKind =
-  'athan' | 'iqamah' | 'jumuah' | 'sunrise' | 'duha' | 'lastThird' | 'keepAlive';
+  'athan' | 'iqamah' | 'jumuah' | 'sunrise' | 'duha' | 'lastThird' | 'timeChange' | 'keepAlive';
 
 export interface PlannedNotification {
   /** Stable across replans: `${eventId}:${leadMinutes}`. */
@@ -148,6 +149,23 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
       sound,
       eventAt: ev.at,
     });
+  }
+
+  // The evening before an Iqamah or Jumu'ah time moves.
+  if (settings.timeChanges) {
+    for (const dc of findDayChanges(days)) {
+      const h = headsUpFor(dc);
+      if (h.fireAt.getTime() <= now.getTime()) continue;
+      real.push({
+        id: `timeChange:${dc.date}`,
+        fireAt: h.fireAt,
+        title: h.title,
+        body: h.body,
+        kind: 'timeChange',
+        sound,
+        eventAt: h.fireAt,
+      });
+    }
   }
 
   real.sort((a, b) => a.fireAt.getTime() - b.fireAt.getTime() || (a.id < b.id ? -1 : 1));

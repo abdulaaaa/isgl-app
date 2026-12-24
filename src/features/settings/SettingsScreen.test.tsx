@@ -273,4 +273,56 @@ describe('SettingsScreen', () => {
     ).toBeTruthy();
     (remindersSupported as jest.Mock).mockReturnValue(true);
   });
+
+  it('time-change alerts are on by default and can be turned off', async () => {
+    useSettings.getState().setNotificationsEnabled(true);
+    await setup();
+    expect(screen.getByTestId('switch-time-changes').props.value).toBe(true);
+    await fireEvent(screen.getByTestId('switch-time-changes'), 'valueChange', false);
+    expect(useSettings.getState().notifications.timeChanges).toBe(false);
+  });
+
+  describe('add to your calendar', () => {
+    const googleFeed = async () => {
+      const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      await fireEvent.press(screen.getByRole('link', { name: 'Subscribe in Google Calendar' }));
+      const url = new URL(open.mock.calls[0]![0]);
+      open.mockRestore();
+      return new URL(url.searchParams.get('cid')!.replace(/^webcal:/, 'https:'));
+    };
+
+    it('is available without turning reminders on, on every platform', async () => {
+      (remindersSupported as jest.Mock).mockReturnValue(false);
+      await setup();
+      expect(screen.getByRole('link', { name: 'Subscribe in Google Calendar' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Subscribe in Outlook' })).toBeTruthy();
+      (remindersSupported as jest.Mock).mockReturnValue(true);
+    });
+
+    it('subscribes to a feed that follows the chosen options', async () => {
+      await setup();
+      expect((await googleFeed()).searchParams.get('p')).toBe('fajr,dhuhr,asr,maghrib,isha,jumuah');
+
+      await fireEvent(screen.getByTestId('feed-dhuhr'), 'valueChange', false);
+      await fireEvent.press(screen.getByTestId('feed-anchor-athan'));
+      await fireEvent.press(screen.getByTestId('feed-before-inc'));
+      await fireEvent.press(screen.getByTestId('feed-length-dec'));
+
+      const feed = await googleFeed();
+      expect(feed.origin + feed.pathname).toBe('https://isgl-prayer.web.app/api/prayer-times.ics');
+      expect(Object.fromEntries(feed.searchParams)).toEqual({
+        p: 'fajr,asr,maghrib,isha,jumuah',
+        at: 'athan',
+        before: '10',
+        len: '20',
+      });
+    });
+
+    it('keeps at least one prayer in the calendar', async () => {
+      useSettings.getState().updateCalendarFeed({ items: ['fajr'] });
+      await setup();
+      await fireEvent(screen.getByTestId('feed-fajr'), 'valueChange', false);
+      expect(useSettings.getState().calendarFeed.items).toEqual(['fajr']);
+    });
+  });
 });

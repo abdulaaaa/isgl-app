@@ -1,6 +1,6 @@
 // Test helper: Dec 2026 Masjidal fixture -> ResolvedDay[] + extras. Not shipped logic.
 import fixtureJson from '../../functions/test/fixtures/masjidal-2026-12.json';
-import type { DayScheduleDoc } from '../../shared/schema';
+import type { DayScheduleDoc, MonthScheduleDoc } from '../../shared/schema';
 import { MASJID } from '../config/masjid';
 import { computeExtraTimes } from '../domain/extraTimes';
 import { resolveDay } from '../domain/time';
@@ -58,7 +58,18 @@ function toDoc(raw: RawDay, index: number): DayScheduleDoc {
 
 const raw = (fixtureJson as unknown as { data: { timings: RawDay[] } }).data.timings;
 
-export const decDays: ResolvedDay[] = raw.map((r, i) => resolveDay(toDoc(r, i), MASJID.timeZone));
+export const decDayDocs: DayScheduleDoc[] = raw.map((r, i) => toDoc(r, i));
+export const decDays: ResolvedDay[] = decDayDocs.map((d) => resolveDay(d, MASJID.timeZone));
+
+/** The recorded December as the stored Firestore document. */
+export const decMonth: MonthScheduleDoc = {
+  month: '2026-12',
+  timezone: MASJID.timeZone,
+  days: decDayDocs,
+  hash: 'fixture',
+  fetchedAt: '2026-12-01T07:00:00.000Z',
+  schemaVersion: 1,
+};
 
 export function extrasFor(days: ResolvedDay[]): ExtrasByDate {
   const out: ExtrasByDate = {};
