@@ -464,9 +464,10 @@ describe('SettingsScreen', () => {
         await setup();
         await copy();
         expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/api/prayer-times.ics?p='));
-        expect(screen.getByText('Link copied').props['aria-live']).toBe('polite');
+        expect(screen.getByTestId('feed-announce')).toHaveTextContent('Link copied');
+        expect(screen.getByTestId('feed-announce').props['aria-live']).toBe('polite');
         await wait(1999);
-        expect(screen.getByText('Link copied')).toBeTruthy();
+        expect(screen.getAllByText('Link copied')).toHaveLength(2); // shown and read out
         await wait(1);
         expect(screen.getByText('Copy link')).toBeTruthy();
       });
@@ -477,7 +478,7 @@ describe('SettingsScreen', () => {
         await wait(1500);
         await copy();
         await wait(1500);
-        expect(screen.getByText('Link copied')).toBeTruthy();
+        expect(screen.getAllByText('Link copied')).toHaveLength(2); // shown and read out
       });
 
       it('takes it back at once when an option changes', async () => {
@@ -490,7 +491,7 @@ describe('SettingsScreen', () => {
           () => fireEvent.press(screen.getByTestId('feed-length-dec')),
         ]) {
           await copy();
-          expect(screen.getByText('Link copied')).toBeTruthy();
+          expect(screen.getAllByText('Link copied')).toHaveLength(2); // shown and read out
           await change();
           expect(screen.getByText('Copy link')).toBeTruthy();
         }
@@ -514,7 +515,9 @@ describe('SettingsScreen', () => {
         arrange();
         await setup();
         await copy();
-        expect(screen.getByText('Couldn\u2019t copy the link').props['aria-live']).toBe('polite');
+        expect(screen.getByTestId('feed-announce')).toHaveTextContent(
+          'Couldn\u2019t copy the link',
+        );
         await wait(2000);
         expect(screen.getByText('Copy link')).toBeTruthy();
       });
