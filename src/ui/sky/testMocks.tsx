@@ -61,8 +61,18 @@ export function reanimatedMock() {
       return { setActive: reanimatedSpies.frame.setActive, isActive: false, callbackId: 0 };
     },
     withTiming: (to: number, config?: unknown) => reanimatedSpies.withTiming(to, config),
-    // Animated styles are computed once, from the current shared values.
-    useAnimatedStyle: <T,>(fn: () => T) => fn(),
+    // Like the real thing, an animated style follows its shared values: each property is read
+    // from them when the style is read, not frozen at render time.
+    useAnimatedStyle: <T extends object>(fn: () => T): T => {
+      const style = {} as T;
+      for (const key of Object.keys(fn())) {
+        Object.defineProperty(style, key, {
+          enumerable: true,
+          get: () => fn()[key as keyof T],
+        });
+      }
+      return style;
+    },
     default: { View: animatedView },
   };
 }
