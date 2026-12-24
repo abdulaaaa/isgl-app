@@ -30,6 +30,7 @@ export const PURDUE_CALENDAR = {
     span('2026-12-14', '2026-12-19', 'Fall term final exams'),
     day('2026-12-19', 'Fall term ends'),
     day('2026-12-20', 'Winter commencement'),
+    day('2026-12-21', 'Winter term classes begin'),
     span('2026-12-24', '2026-12-25', 'Christmas holiday (university closed)'),
     span('2026-12-28', '2026-12-30', 'Winter recess (university closed)'),
     day('2026-12-31', "President's Designated Holiday (university closed)"),

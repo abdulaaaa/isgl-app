@@ -19,6 +19,7 @@ describe('Purdue academic calendar', () => {
       'Winter recess (university closed)',
     ]);
     expect(purdueEventsOn('2026-12-26')).toEqual([]);
+    expect(purdueEventsOn('2026-12-21').map((e) => e.name)).toEqual(['Winter term classes begin']);
   });
 
   it('lists events overlapping a month, in date order', () => {
