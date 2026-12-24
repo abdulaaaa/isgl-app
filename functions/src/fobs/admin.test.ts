@@ -4,15 +4,14 @@ import {
   type Fob,
   type FobRequest,
 } from '../../../shared/fobs';
-import {
-  handleAdmin,
-  type AdminDeps,
-  type DetailReply,
-  type FobsReply,
-  type OverviewReply,
-  type RequestsReply,
-  type VisitorsReply,
-} from './admin';
+import type {
+  DetailReply,
+  FobsReply,
+  OverviewReply,
+  RequestsReply,
+  VisitorsReply,
+} from '../../../shared/fobReplies';
+import { handleAdmin, type AdminDeps } from './admin';
 import { memoryFobStore } from './memoryStore.testutil';
 import { fobManager } from './roles';
 import { personKey } from './store';

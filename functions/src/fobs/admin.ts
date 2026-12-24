@@ -15,6 +15,15 @@ import {
   type RequestKind,
   type RequestStatus,
 } from '../../../shared/fobs';
+import type {
+  AdminReply,
+  AdminRow,
+  DetailReply,
+  FobsReply,
+  OverviewReply,
+  RequestsReply,
+  VisitorsReply,
+} from '../../../shared/fobReplies';
 import { changeFobStatus, changeRequest, moveRepeats, repeatsOf } from './changes';
 import type { EmailedChange } from './email';
 import type { FobManager } from './roles';
@@ -29,42 +38,6 @@ export type AdminDeps = {
   isManager: (uid: string) => Promise<boolean>;
   notify: (r: FobRequest, change: EmailedChange) => Promise<boolean>;
 };
-
-export type OverviewReply = {
-  manager: { name: string };
-  counts: { pending: number; ready: number; doorUpdates: number; visitsPending: number };
-};
-
-export type AdminRow = {
-  request: FobRequest;
-  fob: Fob | null;
-  status: RequestStatus | 'expired';
-  doorUpdate: boolean;
-};
-
-export type AdminFobRow = {
-  key: string;
-  fob: Fob;
-  status: FobStatus | 'expired';
-  doorUpdate: boolean;
-  requestId: string;
-};
-
-export type RequestsReply = { requests: AdminRow[] };
-export type FobsReply = { fobs: AdminFobRow[] };
-export type VisitorsReply = { visitors: AdminRow[] };
-
-export type DetailReply = {
-  row: AdminRow;
-  /** Newest first. */
-  events: FobEvent[];
-  others: { id: string; kind: RequestKind; status: RequestStatus | 'expired'; createdAt: number }[];
-  blocked: boolean;
-  canLink: boolean;
-  heldFobs: { key: string; number: string }[];
-};
-
-export type AdminReply = OverviewReply | RequestsReply | FobsReply | VisitorsReply | DetailReply;
 
 type Action<A extends AdminAction['action']> = Extract<AdminAction, { action: A }>;
 
