@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MASJID } from '../../config/masjid';
 import {
@@ -15,7 +14,11 @@ import { occasionsBetween, type DatedOccasion } from '../../domain/occasions';
 import { localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
+import { Glass } from '../../ui/Glass';
+import { ScreenBackground } from '../../ui/ScreenBackground';
+import { ScreenHeader } from '../../ui/ScreenHeader';
 import { SegmentedControl } from '../../ui/SegmentedControl';
+import { useTabBarClearance } from '../../ui/tabs';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import {
   buildGregorianMonth,
@@ -70,9 +73,9 @@ export function shortRangeLabel(start: string, end: string): string {
 const purdueColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#D9BE7C' : '#8A6A14');
 
 export function CalendarScreen({ now: nowProp }: { now?: Date }) {
-  const { palette, type } = useTheme();
+  const { palette, type, tokens } = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
+  const clearance = useTabBarClearance();
   const clock = useNow(60_000);
   const now = nowProp ?? clock;
   const todayDate = localDateOf(now, MASJID.timeZone);
@@ -192,14 +195,13 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   };
 
   const roundButton = (label: string, glyph: string, onPress: () => void) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={4}
-      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Text style={{ fontSize: 28, color: palette.ink, lineHeight: 32 }}>{glyph}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}>
+      <Glass
+        radius={tokens.radii.pill}
+        style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={{ fontSize: 26, color: palette.ink, lineHeight: 30 }}>{glyph}</Text>
+      </Glass>
     </Pressable>
   );
 
@@ -221,11 +223,11 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   );
 
   const sectionHeader = (label: string, color: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 16 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
       {dot(`legend-${label}`, color)}
       <Text
         accessibilityRole="header"
-        style={[type.overline, { color: palette.ink, marginLeft: 8 }]}
+        style={[type.overline, { color: palette.inkMuted, marginLeft: 8 }]}
       >
         {label}
       </Text>
@@ -288,270 +290,278 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: palette.background }}
-      contentContainerStyle={{
-        paddingHorizontal: 16,
-        paddingTop: insets.top + 8,
-        paddingBottom: insets.bottom + 24,
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Choose month and year"
-          accessibilityState={{ expanded: pickerOpen }}
-          onPress={openPicker}
-          style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}
-        >
-          <Text style={[type.title, { color: palette.ink }]}>{title}</Text>
-          {subtitle ? (
-            <Text style={[type.callout, { color: palette.accent }]}>{subtitle}</Text>
-          ) : null}
-          {mode === 'hijri' ? (
-            <Text style={[type.caption, { color: palette.inkMuted }]}>
-              Month start calculated (Umm al-Qura); ISGL may announce it differently
-            </Text>
-          ) : null}
-        </Pressable>
-        {!isCurrent ? (
+    <ScreenBackground>
+      <ScrollView
+        contentContainerStyle={{
+          paddingBottom: clearance,
+        }}
+      >
+        <ScreenHeader
+          title={title}
+          subtitle={subtitle || undefined}
+          accessory={
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {!isCurrent ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Go to current month"
+                  onPress={() => {
+                    setAnchor(todayDate);
+                    setSelected(null);
+                  }}
+                  hitSlop={4}
+                >
+                  <Glass
+                    radius={tokens.radii.pill}
+                    style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}
+                  >
+                    <Text style={[type.callout, { color: palette.accent }]}>Today</Text>
+                  </Glass>
+                </Pressable>
+              ) : null}
+              {roundButton('Previous month', '\u2039', () => step(-1))}
+              {roundButton('Next month', '\u203A', () => step(1))}
+            </View>
+          }
+        />
+        <View style={{ paddingHorizontal: 20, gap: 4 }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Go to current month"
-            onPress={() => {
-              setAnchor(todayDate);
-              setSelected(null);
-            }}
-            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 }}
+            accessibilityLabel="Choose month and year"
+            accessibilityState={{ expanded: pickerOpen }}
+            onPress={openPicker}
+            style={{ minHeight: 44, justifyContent: 'center' }}
           >
-            <Text style={[type.callout, { color: palette.accent }]}>Today</Text>
+            <Text style={[type.callout, { color: palette.inkMuted }]}>
+              {pickerOpen ? 'Hide month picker \u25B4' : 'Pick month and year \u25BE'}
+            </Text>
+            {mode === 'hijri' ? (
+              <Text style={[type.caption, { color: palette.inkMuted }]}>
+                Month start calculated (Umm al-Qura); ISGL may announce it differently
+              </Text>
+            ) : null}
           </Pressable>
-        ) : null}
-        {roundButton('Previous month', '\u2039', () => step(-1))}
-        {roundButton('Next month', '\u203A', () => step(1))}
-      </View>
-
-      <SegmentedControl
-        options={MODES}
-        value={mode}
-        onChange={changeMode}
-        style={{ marginTop: 12 }}
-      />
-
-      {pickerOpen ? (
-        <View
-          testID="month-picker"
-          style={{
-            marginTop: 12,
-            padding: 12,
-            borderRadius: 12,
-            backgroundColor: palette.surface,
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-            {roundButton('Previous year', '\u2039', () => setPickerYear((y) => y - 1))}
-            <Text
-              accessibilityLiveRegion="polite"
-              style={[type.title, { color: palette.ink, minWidth: 96, textAlign: 'center' }]}
-            >
-              {pickerYear}
-            </Text>
-            {roundButton('Next year', '\u203A', () => setPickerYear((y) => y + 1))}
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
-            {(mode === 'gregorian' ? GREGORIAN_MONTHS : HIJRI_MONTHS).map((name, i) => (
-              <Pressable
-                key={name}
-                accessibilityRole="button"
-                accessibilityLabel={`${name} ${pickerYear}`}
-                onPress={() => pick(i)}
-                style={{
-                  width: '33.33%',
-                  minHeight: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Text style={[type.callout, { color: palette.ink }]} numberOfLines={1}>
-                  {name}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <SegmentedControl options={MODES} value={mode} onChange={changeMode} />
         </View>
-      ) : null}
 
-      <View style={{ flexDirection: 'row', marginTop: 16 }}>
-        {WEEKDAY_LETTERS.map((l, i) => (
-          <View
-            key={i}
-            accessible
-            accessibilityLabel={WEEKDAY_NAMES[i]}
-            style={{ flex: 1, alignItems: 'center', paddingBottom: 6 }}
-          >
-            <Text
-              maxFontSizeMultiplier={maxFontSizeMultiplier}
-              style={[type.caption, { color: palette.inkMuted }]}
-            >
-              {l}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <View testID="calendar-grid" style={{ borderTopWidth: 1, borderTopColor: palette.hairline }}>
-        {weeks.map((week, wi) => (
-          <View key={wi} style={{ flexDirection: 'row' }}>
-            {week.map((cell) => {
-              if (!cell.inMonth) return <View key={cell.date} style={{ flex: 1, height: 60 }} />;
-              const occ = byDate.get(cell.date) ?? [];
-              const purdue = purdueOn(cell.date);
-              const extras = [...purdue.map((e) => `Purdue: ${e.name}`)];
-              const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
-              const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
-              const isSel = selected === cell.date;
-              return (
+        {pickerOpen ? (
+          <Glass testID="month-picker" style={{ marginHorizontal: 16, marginTop: 12, padding: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+              {roundButton('Previous year', '\u2039', () => setPickerYear((y) => y - 1))}
+              <Text
+                accessibilityLiveRegion="polite"
+                style={[type.title, { color: palette.ink, minWidth: 96, textAlign: 'center' }]}
+              >
+                {pickerYear}
+              </Text>
+              {roundButton('Next year', '\u203A', () => setPickerYear((y) => y + 1))}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+              {(mode === 'gregorian' ? GREGORIAN_MONTHS : HIJRI_MONTHS).map((name, i) => (
                 <Pressable
-                  key={cell.date}
-                  testID={`cell-${cell.date}`}
+                  key={name}
                   accessibilityRole="button"
-                  accessibilityLabel={cellA11yLabel(cell, occ.length, extras)}
-                  accessibilityState={{ selected: isSel }}
-                  onPress={() => onCellPress(cell)}
+                  accessibilityLabel={`${name} ${pickerYear}`}
+                  onPress={() => pick(i)}
                   style={{
-                    flex: 1,
-                    height: 60,
-                    paddingBottom: 8,
-                    minWidth: 44,
+                    width: '33.33%',
+                    minHeight: 44,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: 10,
-                    backgroundColor: isSel ? palette.surfaceMuted : 'transparent',
                   }}
                 >
-                  <View
-                    testID={cell.isToday ? `today-${cell.date}` : undefined}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 15,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: cell.isToday ? palette.accent : 'transparent',
-                    }}
-                  >
-                    <Text
-                      maxFontSizeMultiplier={maxFontSizeMultiplier}
-                      style={[type.body, { color: cell.isToday ? palette.accentInk : palette.ink }]}
-                    >
-                      {big}
-                    </Text>
-                  </View>
-                  <Text
-                    maxFontSizeMultiplier={maxFontSizeMultiplier}
-                    style={[type.caption, { color: palette.accent, fontSize: 11 }]}
-                  >
-                    {small}
+                  <Text style={[type.callout, { color: palette.ink }]} numberOfLines={1}>
+                    {name}
                   </Text>
-                  {occ.length > 0 || purdue.length > 0 ? (
-                    <View
+                </Pressable>
+              ))}
+            </View>
+          </Glass>
+        ) : null}
+
+        <Glass style={{ marginHorizontal: 16, marginTop: 16, padding: 12 }}>
+          <View style={{ flexDirection: 'row' }}>
+            {WEEKDAY_LETTERS.map((l, i) => (
+              <View
+                key={i}
+                accessible
+                accessibilityLabel={WEEKDAY_NAMES[i]}
+                style={{ flex: 1, alignItems: 'center', paddingBottom: 6 }}
+              >
+                <Text
+                  maxFontSizeMultiplier={maxFontSizeMultiplier}
+                  style={[type.caption, { color: palette.inkMuted }]}
+                >
+                  {l}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <View
+            testID="calendar-grid"
+            style={{ borderTopWidth: tokens.hairline, borderTopColor: palette.glassBorder }}
+          >
+            {weeks.map((week, wi) => (
+              <View key={wi} style={{ flexDirection: 'row' }}>
+                {week.map((cell) => {
+                  if (!cell.inMonth)
+                    return <View key={cell.date} style={{ flex: 1, height: 60 }} />;
+                  const occ = byDate.get(cell.date) ?? [];
+                  const purdue = purdueOn(cell.date);
+                  const extras = [...purdue.map((e) => `Purdue: ${e.name}`)];
+                  const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
+                  const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
+                  const isSel = selected === cell.date;
+                  return (
+                    <Pressable
+                      key={cell.date}
+                      testID={`cell-${cell.date}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={cellA11yLabel(cell, occ.length, extras)}
+                      accessibilityState={{ selected: isSel }}
+                      onPress={() => onCellPress(cell)}
                       style={{
-                        position: 'absolute',
-                        bottom: 3,
-                        left: 0,
-                        right: 0,
-                        flexDirection: 'row',
+                        flex: 1,
+                        height: 60,
+                        paddingBottom: 8,
+                        minWidth: 44,
+                        alignItems: 'center',
                         justifyContent: 'center',
+                        borderRadius: tokens.radii.sm,
+                        backgroundColor: isSel ? palette.glassStrong : 'transparent',
                       }}
                     >
-                      {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
-                      {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
-                    </View>
-                  ) : null}
-                </Pressable>
-              );
-            })}
+                      <View
+                        testID={cell.isToday ? `today-${cell.date}` : undefined}
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 15,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: cell.isToday ? palette.accent : 'transparent',
+                        }}
+                      >
+                        <Text
+                          maxFontSizeMultiplier={maxFontSizeMultiplier}
+                          style={[
+                            type.body,
+                            { color: cell.isToday ? palette.accentInk : palette.ink },
+                          ]}
+                        >
+                          {big}
+                        </Text>
+                      </View>
+                      <Text
+                        maxFontSizeMultiplier={maxFontSizeMultiplier}
+                        style={[type.caption, { color: palette.accent, fontSize: 11 }]}
+                      >
+                        {small}
+                      </Text>
+                      {occ.length > 0 || purdue.length > 0 ? (
+                        <View
+                          style={{
+                            position: 'absolute',
+                            bottom: 3,
+                            left: 0,
+                            right: 0,
+                            flexDirection: 'row',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
+                          {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
+                        </View>
+                      ) : null}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
+        </Glass>
 
-      {selectedCell ? (
-        <View
-          testID="day-panel"
-          style={{
-            marginTop: 16,
-            padding: 12,
-            borderRadius: 12,
-            backgroundColor: palette.surface,
-          }}
+        {selectedCell ? (
+          <Glass
+            strong
+            testID="day-panel"
+            style={{ marginHorizontal: 16, marginTop: 16, padding: 16 }}
+          >
+            <Text style={[type.headline, { color: palette.ink }]}>
+              {`${WEEKDAY_NAMES[new Date(`${selectedCell.date}T00:00:00Z`).getUTCDay()]}, ${occasionDate(selectedCell.date)}`}
+            </Text>
+            <Text style={[type.callout, { color: palette.accent }]}>
+              {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
+            </Text>
+            {selectedOccasions.length === 0 && selectedPurdue.length === 0 ? (
+              <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
+                No occasions
+              </Text>
+            ) : (
+              <View style={{ marginTop: 6 }}>
+                {selectedOccasions.map((o) => occasionRow(o, false))}
+                {selectedPurdue.map((e) => purdueRow(e, false))}
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open day"
+              onPress={() => openDay(selectedCell.date)}
+              style={{
+                marginTop: 10,
+                minHeight: 44,
+                borderRadius: tokens.radii.pill,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: palette.accent,
+              }}
+            >
+              <Text style={[type.callout, { color: palette.accentInk }]}>Open day</Text>
+            </Pressable>
+          </Glass>
+        ) : null}
+
+        <Glass
+          testID="occasion-list"
+          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
         >
-          <Text style={[type.headline, { color: palette.ink }]}>
-            {`${WEEKDAY_NAMES[new Date(`${selectedCell.date}T00:00:00Z`).getUTCDay()]}, ${occasionDate(selectedCell.date)}`}
-          </Text>
-          <Text style={[type.callout, { color: palette.accent }]}>
-            {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
-          </Text>
-          {selectedOccasions.length === 0 && selectedPurdue.length === 0 ? (
-            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
-              No occasions
+          {sectionHeader('Islamic occasions', palette.accent)}
+          {occasions.length === 0 ? (
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+              No occasions this month
             </Text>
           ) : (
-            <View style={{ marginTop: 6 }}>
-              {selectedOccasions.map((o) => occasionRow(o, false))}
-              {selectedPurdue.map((e) => purdueRow(e, false))}
-            </View>
+            occasions.map((o) => occasionRow(o, true))
           )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open day"
-            onPress={() => openDay(selectedCell.date)}
-            style={{
-              marginTop: 10,
-              minHeight: 44,
-              borderRadius: 10,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: palette.accent,
-            }}
-          >
-            <Text style={[type.callout, { color: palette.accentInk }]}>Open day</Text>
-          </Pressable>
-        </View>
-      ) : null}
+        </Glass>
 
-      <View testID="occasion-list" style={{ marginTop: 4 }}>
-        {sectionHeader('Islamic occasions', palette.accent)}
-        {occasions.length === 0 ? (
-          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-            No occasions this month
-          </Text>
-        ) : (
-          occasions.map((o) => occasionRow(o, true))
-        )}
-      </View>
-
-      <View testID="purdue-list">
-        {sectionHeader('Purdue calendar', pColor)}
-        {purdueEvents.length === 0 ? (
-          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-            No Purdue dates this month
-          </Text>
-        ) : (
-          purdueEvents.map((e) => purdueRow(e, true))
-        )}
-        <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
-          {PURDUE_CALENDAR.note}
-        </Text>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Purdue Registrar academic calendar"
-          onPress={() => Linking.openURL(PURDUE_CALENDAR.sourceUrl).catch(() => undefined)}
-          style={{ minHeight: 44, justifyContent: 'center' }}
+        <Glass
+          testID="purdue-list"
+          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
         >
-          <Text style={[type.callout, { color: palette.accent }]}>
-            Check the Purdue Registrar calendar
+          {sectionHeader('Purdue calendar', pColor)}
+          {purdueEvents.length === 0 ? (
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+              No Purdue dates this month
+            </Text>
+          ) : (
+            purdueEvents.map((e) => purdueRow(e, true))
+          )}
+          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
+            {PURDUE_CALENDAR.note}
           </Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Purdue Registrar academic calendar"
+            onPress={() => Linking.openURL(PURDUE_CALENDAR.sourceUrl).catch(() => undefined)}
+            style={{ minHeight: 44, justifyContent: 'center' }}
+          >
+            <Text style={[type.callout, { color: palette.accent }]}>
+              Check the Purdue Registrar calendar
+            </Text>
+          </Pressable>
+        </Glass>
+      </ScrollView>
+    </ScreenBackground>
   );
 }
