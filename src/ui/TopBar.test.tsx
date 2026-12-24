@@ -21,6 +21,8 @@ describe('TopBar logo', () => {
     const link = screen.getByLabelText(`${MASJID.name} website`);
     expect(link.props.href).toBe('https://www.masjidisgl.org/index');
     expect(link).toHaveStyle({ minHeight: 44 });
+    // The parent places it: left here, centred in Settings.
+    expect(link).not.toHaveStyle({ alignSelf: 'flex-start' });
     expect(screen.getByTestId('top-logo')).toBeTruthy();
   });
 

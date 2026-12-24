@@ -10,7 +10,7 @@ import { LogoLink } from './Logo';
 export function TopBar({ right }: { right?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 }}>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, alignItems: 'flex-start' }}>
         <LogoLink height={34} testID="top-logo" />
       </View>
       {right}
