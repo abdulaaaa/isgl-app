@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -21,6 +21,11 @@ jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
 /* eslint-enable @typescript-eslint/no-require-imports */
+jest.mock('expo-symbols', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View: MockView } = require('react-native');
+  return { SymbolView: (props: object) => <MockView testID="symbol" {...props} /> };
+});
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 
 // Wednesday 23 Dec 2026, 11:30 in Indianapolis (UTC-5).
@@ -131,6 +136,26 @@ describe('TodayScreen', () => {
     expect(screen.getByText('Iqamah', { includeHiddenElements: true })).toBeTruthy();
     // Past prayers are dimmed, not ticked: a tick reads as "prayed", not "time has passed".
     expect(screen.queryByText('\u2713')).toBeNull();
+  });
+
+  it('splits the countdown into a small label and a larger time', async () => {
+    await renderToday();
+    const label = await screen.findByTestId('countdown-label');
+    const time = screen.getByTestId('countdown-time');
+    expect(label.props.children).toBe('Dhuhr Athan in');
+    expect(time.props.children).toBe('1h 17m 00s');
+    const size = (n: { props: Record<string, any> }) =>
+      (Object.assign({}, ...[n.props.style].flat(5).filter(Boolean)) as { fontSize: number })
+        .fontSize;
+    expect(size(time)).toBeGreaterThan(size(label));
+  });
+
+  it('shows trailing chevrons on the tappable rows', async () => {
+    await renderToday();
+    const row = await screen.findByLabelText('Monthly timetable');
+    expect(within(row).getByTestId('symbol', { includeHiddenElements: true })).toBeTruthy();
+    const jumuah = await screen.findByLabelText(/^Jumu.ah, Fri 25 Dec\./);
+    expect(within(jumuah).getByTestId('symbol', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('shows the Gregorian and calculated Hijri date', async () => {

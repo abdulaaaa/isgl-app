@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { Linking } from 'react-native';
 
 import { fakeSource } from '../../data/testUtils';
 import { appStorage } from '../../state/storage';
@@ -14,6 +15,11 @@ jest.mock('@react-native-community/netinfo', () =>
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+jest.mock('expo-symbols', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { View: MockView } = require('react-native');
+  return { SymbolView: (props: object) => <MockView testID="symbol" {...props} /> };
+});
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) },
 }));
@@ -37,6 +43,17 @@ describe('JumuahScreen', () => {
     expect(screen.getByText(/1022 1st Street/)).toBeTruthy();
     expect(screen.queryByText(/khutbah/i)).toBeNull();
     expect(screen.queryByText(/Next congregation in/)).toBeNull();
+  });
+
+  it('has a Directions link that opens maps for the masjid address', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+    await render(<JumuahScreen />, { wrapper: makeWrap() });
+    const link = await screen.findByRole('link', { name: 'Directions to ISGL' });
+    fireEvent.press(link);
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining('google.com/maps/search/?api=1&query=1022%201st%20Street'),
+    );
+    open.mockRestore();
   });
 
   it('is honest when the Friday is unpublished', async () => {
