@@ -102,15 +102,9 @@ export function Button({
 }) {
   const { palette, type } = useTheme();
   const off = busy || disabled;
-  const color =
-    kind === 'primary'
-      ? palette.accentInk
-      : kind === 'danger'
-        ? palette.danger
-        : kind === 'quiet'
-          ? palette.ink
-          : palette.accent;
   const quiet = kind === 'quiet';
+  const fill = kind === 'primary' ? palette.accent : kind === 'danger' ? palette.danger : undefined;
+  const color = fill ? palette.accentInk : quiet ? palette.ink : palette.accent;
   return (
     <Pressable
       testID={testID}
@@ -130,9 +124,8 @@ export function Button({
           alignItems: 'center',
           justifyContent: 'center',
           gap: 8,
-          backgroundColor:
-            kind === 'primary' ? palette.accent : quiet ? 'transparent' : palette.surface,
-          borderWidth: kind === 'primary' || quiet ? 0 : 1,
+          backgroundColor: fill ?? (quiet ? 'transparent' : palette.surface),
+          borderWidth: fill || quiet ? 0 : 1,
           borderColor: color,
           opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
         },

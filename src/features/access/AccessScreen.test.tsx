@@ -424,13 +424,13 @@ describe('manager and account', () => {
     serve(homeReply([], { isManager: true }));
     await show();
     expect(await screen.findByTestId('link:/access/manage')).toBeOnTheScreen();
-    expect(screen.getByText('Manage requests')).toBeOnTheScreen();
+    expect(screen.getByText('Manage key fobs')).toBeOnTheScreen();
   });
 
   it('has no manage row for members, and can sign out', async () => {
     await show();
     await screen.findByRole('button', { name: 'Request a key fob' });
-    expect(screen.queryByText('Manage requests')).toBeNull();
+    expect(screen.queryByText('Manage key fobs')).toBeNull();
     expect(screen.getByText('amina@example.com')).toBeOnTheScreen();
     await press('I\u2019m visiting');
     expect(router.push).toHaveBeenCalledWith('/access/visit');

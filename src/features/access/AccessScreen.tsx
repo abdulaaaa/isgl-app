@@ -11,7 +11,7 @@ import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { useTabBarClearance } from '../../ui/tabs';
-import { useTheme } from '../../ui/theme';
+import { fontFamily, useTheme } from '../../ui/theme';
 import { Account } from './Account';
 import { Earlier, RequestCard } from './cards';
 import { actionsFor, splitRequests } from './items';
@@ -37,16 +37,26 @@ function ManageRow() {
       <Link href={'/access/manage' as Href} asChild>
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel="Manage requests"
+          accessibilityLabel="Manage key fobs"
+          accessibilityHint="Requests, fobs, visitors and managers"
           style={{
-            minHeight: 52,
+            minHeight: 68,
             paddingHorizontal: 20,
+            paddingVertical: 12,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 12,
           }}
         >
-          <Text style={[type.body, { flex: 1, color: palette.ink }]}>Manage requests</Text>
+          <Icon name="key" size={22} color={palette.accent} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
+              Manage key fobs
+            </Text>
+            <Text style={[type.callout, { color: palette.inkMuted }]}>
+              Requests, fobs, visitors and managers
+            </Text>
+          </View>
           <Icon name="chevron" size={16} color={palette.inkMuted} />
         </Pressable>
       </Link>

@@ -60,7 +60,10 @@ function ItemRow({ item, first, last }: { item: ListItem; first: boolean; last: 
         <Text style={[type.callout, { color: palette.inkMuted }]}>{item.context}</Text>
         {item.test ? <TestLabel /> : null}
       </View>
-      <StatusPill label={item.pill.label} tone={item.pill.tone} />
+      {/* The pill lines itself up with the top of its parent; this centres it in the row. */}
+      <View>
+        <StatusPill label={item.pill.label} tone={item.pill.tone} />
+      </View>
     </Pressable>
   );
 }

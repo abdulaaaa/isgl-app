@@ -39,6 +39,10 @@ const PRAYER_NAMES: Record<PrayerKey, string> = {
 
 const stamp = (at: Date) => formatInTimeZone(at, MASJID.timeZone, 'MMM d, h:mm a');
 
+/** "+1 day", "0 days", "\u22122 days" */
+const dayText = (d: number) =>
+  `${d > 0 ? '+' : d < 0 ? '\u2212' : ''}${Math.abs(d)} ${Math.abs(d) === 1 ? 'day' : 'days'}`;
+
 const leadText = (m: number) => (m === 0 ? 'At the time' : `${m} min before`);
 
 function step<T extends number>(values: readonly T[], current: T, dir: 1 | -1): T {
@@ -292,7 +296,7 @@ export function SettingsScreen() {
         label="Hijri date adjustment"
         detail={`Today: ${hijriToday}`}
         testID="stepper-hijri"
-        valueText={s.hijriOffsetDays > 0 ? `+${s.hijriOffsetDays} d` : `${s.hijriOffsetDays} d`}
+        valueText={dayText(s.hijriOffsetDays)}
         canDecrement={s.hijriOffsetDays > -2}
         canIncrement={s.hijriOffsetDays < 2}
         onDecrement={() => s.setHijriOffset(s.hijriOffsetDays - 1)}
