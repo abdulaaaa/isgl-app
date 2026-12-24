@@ -36,7 +36,7 @@ A 31-day range returned HTTP 200, 11 KB. No rate-limit headers were returned.
 - **Dhuhr** is called `zuhr`.
 - **Jumu'ah**: up to 3 congregations in `iqamah.jummah1..3`. `"N/A"` means that congregation doesn't exist. The values appear on **every** day (they are the current Jumu'ah schedule) and only apply on Fridays. There is **one time per congregation** and no separate khutbah time, so the app labels it "Jumu'ah" and never invents a khutbah time. Dhuhr Iqamah is a separate value and is kept as-is (Dec 2026: Dhuhr Iqamah 1:30 PM vs Jumu'ah 12:45 PM / 1:30 PM).
   → **T5b (admin Jumu'ah doc) is not needed.**
-- **Hijri** comes from the masjid (Dec 23 2026 = 14 Rajab 1448, matching the inspo). It wins over our calculation wherever it exists; T8's calculation is used only for dates outside published data, and is labelled "calculated".
+- **Hijri** comes from the masjid (e.g. Dec 23 2026 = 14 Rajab 1448). It wins over our calculation wherever it exists; T8's calculation is used only for dates outside published data, and is labelled "calculated".
 - **Iqamah changes** happen mid-month (Fajr Iqamah 7:05 → 7:15 AM on Dec 15). Maghrib Iqamah tracks Maghrib + 10 min.
 - **Not provided:** Duha, Islamic midnight, last third, solar noon → computed (T4).
 
