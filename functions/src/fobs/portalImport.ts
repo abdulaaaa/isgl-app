@@ -85,6 +85,8 @@ function parseRow(raw: unknown): Entry | null {
   // Firestore reserves __x__ as a field name, and the id is one in the state document.
   if (!portalId || portalId.length > 500 || /^__.*__$/.test(portalId)) return null;
   if (!name || !status) return null;
+  const type = text(row.requestType);
+  if (type && type !== 'Key Fob') return null;
   const number = text(row.fobNumber);
   const fields = {
     id: `portal-${portalId.replace(/[^A-Za-z0-9_-]/g, '_')}`.slice(0, 128),
@@ -215,7 +217,7 @@ async function applyGroup(
   }
   const settle = (id: string, fobKey: string | null) => {
     const current = next.get(id) ?? stored.get(id)!;
-    const numberMissing = fobKey === null;
+    const numberMissing = fobKey === null && (RANK[current.status as FobStatus] ?? 0) >= 2;
     if (current.fobKey === fobKey && current.numberMissing === numberMissing) return;
     next.set(id, { ...current, fobKey, numberMissing });
   };
