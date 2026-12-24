@@ -9,8 +9,6 @@ import type { SkyState } from '../../../domain/sky';
 import type { PrayerEvent } from '../../../domain/types';
 import { weatherLabel, type Weather } from '../../../domain/weather';
 import { useCountdown } from '../../../hooks/useCountdown';
-import { SkyDial } from '../../../ui/dial/SkyDial';
-import type { DialMarker } from '../../../ui/dial/dialGeometry';
 import { Glass } from '../../../ui/Glass';
 import { Icon, type IconName } from '../../../ui/Icon';
 import { useTheme } from '../../../ui/theme';
@@ -21,10 +19,8 @@ type Props = {
   sky: SkyState;
   weather: Weather | null;
   timeline: PrayerEvent[];
-  dialDate: string;
-  dialMarkers: DialMarker[];
-  dialNow: Date;
-  width: number;
+  /** Window height; the hero fills most of the first screen so the sky shows. */
+  height: number;
   /** Optional brand mark shown top-left (the masjid logo). */
   logo?: React.ReactNode;
 };
@@ -75,26 +71,18 @@ function Chip({
 }
 
 /**
- * Top of Today: where we are in the day, the live countdown inside the 24-hour sky dial, and the
+ * Top of Today: where we are in the day, a large live countdown over the sky, and the
  * weather and moon at the masjid. Always reflects now, not the browsed date.
  */
-export function Hero({
-  sky,
-  weather,
-  timeline,
-  dialDate,
-  dialMarkers,
-  dialNow,
-  width,
-  logo,
-}: Props) {
+export function Hero({ sky, weather, timeline, height, logo }: Props) {
   const { palette, type, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   const cd = useCountdown(timeline);
   const next = cd.next;
   const remaining = next && cd.remainingMs !== null ? formatRemaining(cd.remainingMs) : null;
   const moon = moonSummary(sky.moon.phase, sky.moon.illumination);
-  const dialSize = Math.min(width - tokens.spacing[6] * 2, 320);
+  // Leave the top of the screen mostly to the sky.
+  const minHeight = Math.max(420, Math.round(height * 0.58));
 
   // Announce only when the target changes, never every second.
   const targetId = next?.id ?? null;
@@ -109,23 +97,22 @@ export function Hero({
     if (Platform.OS === 'ios' && targetText) AccessibilityInfo.announceForAccessibility(targetText);
   }, [targetId, targetText]);
 
-  const digit = {
-    ...type.numeral,
-    fontSize: 52,
-    lineHeight: 60,
-    letterSpacing: -1,
-    color: palette.ink,
-  };
+  const digit = { ...type.numeral, color: palette.ink };
   const unit = {
-    ...type.headline,
+    ...type.title,
     fontFamily: type.numeralSmall.fontFamily,
     color: palette.inkMuted,
-    marginBottom: 9,
+    marginBottom: 12,
+    marginRight: 6,
   };
 
   return (
     <View
-      style={{ paddingTop: insets.top + tokens.spacing[3], paddingHorizontal: tokens.spacing[5] }}
+      style={{
+        minHeight,
+        paddingTop: insets.top + tokens.spacing[3],
+        paddingHorizontal: tokens.spacing[5],
+      }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36 }}>
         <View style={{ flex: 1 }}>
@@ -150,49 +137,36 @@ export function Hero({
         </Text>
       </View>
 
-      <View style={{ alignItems: 'center', paddingTop: tokens.spacing[4] }}>
-        <SkyDial
-          size={dialSize}
-          date={dialDate}
-          markers={dialMarkers}
-          now={dialNow}
-          palette={palette}
-          testID="sky-dial"
+      <View style={{ flex: 1 }} />
+
+      {next && remaining ? (
+        <View
+          accessible
+          accessibilityLabel={`${next.label} in ${remaining.a11y}`}
+          style={{ gap: 2 }}
         >
-          {next && remaining ? (
-            <View
-              accessible
-              accessibilityLabel={`${next.label} in ${remaining.a11y}`}
-              style={{ alignItems: 'center', gap: 2 }}
-            >
-              <Text
-                testID="countdown-label"
-                importantForAccessibility="no"
-                style={[type.caption, { color: palette.inkMuted }]}
-              >{`${next.label} in`}</Text>
-              <RollingNumber
-                testID="countdown-time"
-                text={remaining.text}
-                style={digit}
-                unitStyle={unit}
-              />
-              <Text
-                importantForAccessibility="no"
-                style={[type.caption, { color: palette.accent }]}
-              >
-                {formatTime(next.at)}
-              </Text>
-            </View>
-          ) : null}
-        </SkyDial>
-      </View>
+          <Text
+            testID="countdown-label"
+            importantForAccessibility="no"
+            style={[type.callout, { color: palette.inkMuted }]}
+          >{`${next.label} in`}</Text>
+          <RollingNumber
+            testID="countdown-time"
+            text={remaining.text}
+            style={digit}
+            unitStyle={unit}
+          />
+          <Text importantForAccessibility="no" style={[type.callout, { color: palette.accent }]}>
+            {`at ${formatTime(next.at)}`}
+          </Text>
+        </View>
+      ) : null}
 
       <View
         style={{
           flexDirection: 'row',
-          justifyContent: 'center',
-          gap: tokens.spacing[2],
-          paddingTop: tokens.spacing[4],
+          paddingTop: tokens.spacing[5],
+          paddingBottom: tokens.spacing[6],
         }}
       >
         <Chip

@@ -39,41 +39,117 @@ function Badge({ text, tone }: { text: string; tone: 'accent' | 'ink' }) {
   );
 }
 
-function PrayerRow({ row, hideCongregations }: { row: TodayRow; hideCongregations: boolean }) {
+/** How a row's piece of the time rail looks: line above and below its centre, and the "now" dot. */
+export type RailPiece = {
+  above: 'solid' | 'faint';
+  below: 'solid' | 'faint';
+  dot: 'none' | 'middle' | 'top';
+};
+
+/**
+ * The rail down the card's left edge fills to now: solid through every period that has begun,
+ * faint after, with a glowing dot in the current period (or above the first row before Fajr).
+ * Returns null when the day isn't today (no row has a time state), so no rail is drawn.
+ */
+export function railPieces(rows: TodayRow[]): RailPiece[] | null {
+  if (rows.every((r) => r.state === 'none')) return null;
+  const anyCurrent = rows.some((r) => r.state === 'current');
+  return rows.map((r, i) => {
+    if (r.state === 'passed') return { above: 'solid', below: 'solid', dot: 'none' };
+    if (r.state === 'current') return { above: 'solid', below: 'faint', dot: 'middle' };
+    return { above: 'faint', below: 'faint', dot: !anyCurrent && i === 0 ? 'top' : 'none' };
+  });
+}
+
+const RAIL_X = 14;
+const DOT = 10;
+
+function Rail({ piece }: { piece: RailPiece }) {
+  const { palette } = useTheme();
+  // The faint part uses the muted ink at low opacity so it shows on light and dark glass alike.
+  const color = (k: 'solid' | 'faint') => (k === 'solid' ? palette.ink : palette.inkMuted);
+  const line = { position: 'absolute' as const, left: RAIL_X, width: 2, borderRadius: 1 };
+  return (
+    <View
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: RAIL_X * 2 }}
+    >
+      <View
+        testID={`rail-${piece.above}`}
+        style={[
+          line,
+          {
+            top: 0,
+            height: '50%',
+            backgroundColor: color(piece.above),
+            opacity: piece.above === 'solid' ? 0.7 : 0.25,
+          },
+        ]}
+      />
+      <View
+        style={[
+          line,
+          {
+            top: '50%',
+            bottom: 0,
+            backgroundColor: color(piece.below),
+            opacity: piece.below === 'solid' ? 0.7 : 0.25,
+          },
+        ]}
+      />
+      {piece.dot !== 'none' ? (
+        <View
+          testID="rail-now"
+          style={{
+            position: 'absolute',
+            left: RAIL_X + 1 - DOT / 2,
+            top: piece.dot === 'top' ? -DOT / 2 : '50%',
+            marginTop: piece.dot === 'top' ? 0 : -DOT / 2,
+            width: DOT,
+            height: DOT,
+            borderRadius: DOT / 2,
+            backgroundColor: palette.accent,
+            shadowColor: palette.accent,
+            shadowOpacity: 0.9,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 0 },
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function PrayerRow({
+  row,
+  hideCongregations,
+  rail,
+}: {
+  row: TodayRow;
+  hideCongregations: boolean;
+  rail: RailPiece | null;
+}) {
   const { palette, type, tokens } = useTheme();
   const { state } = row;
-  // Past prayers are only dimmed. No tick: a tick reads as "prayed", not "time has passed".
+  // Past prayers are only dimmed, and stay fully readable. No tick: a tick reads as "prayed",
+  // not "time has passed".
   const muted = state === 'passed';
   const current = state === 'current';
-  const ink = muted ? palette.inkFaint : palette.ink;
+  const ink = muted ? palette.inkMuted : palette.ink;
   const timeColor = state === 'next' ? palette.accent : ink;
   return (
     <View
       accessible
       accessibilityLabel={row.a11yLabel}
       style={{
-        marginHorizontal: tokens.spacing[2],
         paddingVertical: tokens.spacing[3],
-        paddingHorizontal: tokens.spacing[3],
-        borderRadius: tokens.radii.md,
-        backgroundColor: current ? palette.glassStrong : 'transparent',
-        borderWidth: current ? 1 : 0,
-        borderColor: palette.glassBorder,
+        paddingLeft: rail ? RAIL_X * 2 + tokens.spacing[1] : tokens.spacing[5],
+        paddingRight: tokens.spacing[5],
       }}
     >
-      {current ? (
-        <View
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: tokens.spacing[3],
-            bottom: tokens.spacing[3],
-            width: 3,
-            borderRadius: 2,
-            backgroundColor: palette.accent,
-          }}
-        />
-      ) : null}
+      {rail ? <Rail piece={rail} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, gap: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing[2] }}>
@@ -85,14 +161,7 @@ function PrayerRow({ row, hideCongregations }: { row: TodayRow; hideCongregation
             {/* Separate runs: mixing Arabic and Latin in one Text lets the bidi algorithm reorder them. */}
             <Text
               importantForAccessibility="no"
-              style={[
-                type.arabic,
-                {
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: muted ? palette.inkFaint : palette.inkMuted,
-                },
-              ]}
+              style={[type.arabic, { fontSize: 13, lineHeight: 18, color: palette.inkMuted }]}
             >
               {ARABIC_NAMES[row.id]}
             </Text>
@@ -143,12 +212,14 @@ type Props = {
 export function PrayerList({ rows, night, hideCongregations = false }: Props) {
   const { palette, type, tokens } = useTheme();
   const [showNight, setShowNight] = useState(false);
+  const rail = railPieces(rows);
   const divider = (
     <View
       style={{
         height: tokens.hairline,
         backgroundColor: palette.glassBorder,
-        marginHorizontal: tokens.spacing[5],
+        marginLeft: rail ? RAIL_X * 2 + tokens.spacing[1] : tokens.spacing[5],
+        marginRight: tokens.spacing[5],
       }}
     />
   );
@@ -162,7 +233,8 @@ export function PrayerList({ rows, night, hideCongregations = false }: Props) {
         importantForAccessibility="no-hide-descendants"
         style={{
           flexDirection: 'row',
-          paddingHorizontal: tokens.spacing[5],
+          paddingLeft: rail ? RAIL_X * 2 + tokens.spacing[1] : tokens.spacing[5],
+          paddingRight: tokens.spacing[5],
           paddingTop: tokens.spacing[2],
           paddingBottom: tokens.spacing[1],
         }}
@@ -177,8 +249,8 @@ export function PrayerList({ rows, night, hideCongregations = false }: Props) {
       </View>
       {rows.map((row, i) => (
         <View key={row.id}>
-          {i > 0 && row.state !== 'current' && rows[i - 1]!.state !== 'current' ? divider : null}
-          <PrayerRow row={row} hideCongregations={hideCongregations} />
+          {i > 0 ? divider : null}
+          <PrayerRow row={row} hideCongregations={hideCongregations} rail={rail?.[i] ?? null} />
         </View>
       ))}
       {night.length > 0 ? (

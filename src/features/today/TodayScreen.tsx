@@ -4,7 +4,6 @@ import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
-import { buildTimeline } from '../../domain/countdown';
 import { hijriFor } from '../../domain/hijri';
 import { addLocalDays } from '../../domain/time';
 import { useExtraTimes, useStableDay } from '../../hooks/useExtraTimes';
@@ -13,6 +12,7 @@ import { useWeather } from '../../hooks/useWeather';
 import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icon';
+import { Logo } from '../../ui/Logo';
 import { SkyBackdrop } from '../../ui/sky/SkyBackdrop';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
@@ -71,20 +71,6 @@ export default function TodayScreen() {
       buildNightRows({ midnight: extras?.midnight ?? null, lastThird: extras?.lastThird ?? null }),
     [extras],
   );
-  const dialMarkers = useMemo(
-    () =>
-      shownDay
-        ? buildTimeline([shownDay])
-            .filter((e) => e.kind === 'athan' || e.kind === 'sunrise')
-            .map((e) => ({
-              id: e.id,
-              at: e.at,
-              label: e.label.replace(/ Athan$/, ''),
-              kind: e.kind as 'athan' | 'sunrise',
-            }))
-        : [],
-    [shownDay],
-  );
 
   const hijri = shownDay ? hijriFor(shownDate, shownDay.hijri, hijriOffset) : null;
   const banner =
@@ -131,12 +117,9 @@ export default function TodayScreen() {
             sky={sky}
             weather={weather}
             timeline={timeline}
-            dialDate={shownDate}
-            dialMarkers={dialMarkers}
-            dialNow={now}
-            width={Math.min(width, MAX_CONTENT_WIDTH)}
+            height={height}
+            logo={<Logo height={34} testID="hero-logo" />}
           />
-          <View style={{ height: tokens.spacing[8] }} />
           <DateSwitcher
             date={shownDate}
             hijri={hijri}

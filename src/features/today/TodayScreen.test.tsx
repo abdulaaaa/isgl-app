@@ -133,11 +133,29 @@ afterEach(() => {
 });
 
 describe('TodayScreen', () => {
-  it('draws the 24-hour sky dial with the passed and next prayers', async () => {
+  it('fills the time rail to now: solid through passed periods, a dot in the current one', async () => {
     await renderToday();
-    expect(
-      await screen.findByLabelText(/^Day dial\. Passed: Fajr\. Next: Dhuhr at 12:47 PM\.$/),
-    ).toBeTruthy();
+    await screen.findByLabelText(/^Fajr\. /);
+    // 11:30: Fajr and Sunrise have passed, we are in Duha, Dhuhr is next.
+    const solid = screen.getAllByTestId('rail-solid', { includeHiddenElements: true });
+    expect(solid).toHaveLength(3); // tops of Fajr, Sunrise, Duha
+    expect(screen.getAllByTestId('rail-now', { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it('keeps passed prayer times readable', async () => {
+    await renderToday();
+    const fajr = await screen.findByLabelText(/^Fajr\. .*Time has passed\.$/);
+    expect(within(fajr).getByText('6:46 AM')).toBeTruthy();
+    expect(within(fajr).getByText('7:15 AM')).toBeTruthy();
+  });
+
+  it('draws no rail on a browsed day', async () => {
+    await renderToday();
+    await screen.findByLabelText(/^Fajr\. /);
+    await fireEvent.press(screen.getByLabelText('Next day'));
+    await screen.findByText('Thursday 24 December');
+    expect(screen.queryAllByTestId('rail-now', { includeHiddenElements: true })).toHaveLength(0);
+    expect(screen.queryAllByTestId('rail-solid', { includeHiddenElements: true })).toHaveLength(0);
   });
 
   it('shows the moon phase, and the weather when it is known', async () => {

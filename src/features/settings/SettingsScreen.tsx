@@ -13,6 +13,7 @@ import { buildPlanInputs, replan } from '../../notifications/replan';
 import { remindersSupported } from '../../notifications/support';
 import { PRAYERS, useSettings, type PrayerKey, type SettingsData } from '../../state/settings';
 import { ScreenBackground } from '../../ui/ScreenBackground';
+import { Logo } from '../../ui/Logo';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
@@ -90,7 +91,7 @@ function PrayerRows({ prayer }: { prayer: PrayerKey }) {
 }
 
 export function SettingsScreen() {
-  const { palette, type } = useTheme();
+  const { palette, type, tokens } = useTheme();
   const clearance = useTabBarClearance();
   const s = useSettings();
   const now = useNow(60_000);
@@ -362,6 +363,15 @@ export function SettingsScreen() {
         </Section>
 
         <Section title="About" name="about">
+          <View
+            style={{
+              alignItems: 'center',
+              paddingTop: tokens.spacing[5],
+              paddingBottom: tokens.spacing[2],
+            }}
+          >
+            <Logo variant="full" height={88} testID="about-logo" />
+          </View>
           <Row>
             <View style={{ flex: 1 }}>
               <Text style={[type.body, { color: palette.ink }]}>{MASJID.name}</Text>
