@@ -23,10 +23,6 @@ export function nativeGlassAvailable(): boolean {
   }
 }
 
-// Web gets a real backdrop blur; react-native-web passes this style through.
-const webBlur =
-  Platform.OS === 'web' ? ({ backdropFilter: 'blur(24px) saturate(160%)' } as ViewStyle) : null;
-
 /**
  * Frosted card over the sky. iOS 26+ uses the system glass. Everywhere else it is a translucent
  * fill with a light hairline edge, whose contrast is checked in __tests__/contrast.test.ts.
@@ -57,7 +53,6 @@ export function Glass({ children, style, strong = false, radius, testID }: Props
           borderWidth: tokens.hairline,
           borderColor: palette.glassBorder,
         },
-        webBlur,
         style,
       ]}
     >
