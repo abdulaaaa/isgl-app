@@ -9,6 +9,14 @@ import type { SettingsData } from '../state/settings';
 import { type PermissionsApi } from './permissions';
 import { planNotifications, type ExtrasByDate } from './planner';
 import { applyPlan, defaultNotificationsApi, type NotificationsApi } from './scheduler';
+import {
+  diffSnapshots,
+  mergeSnapshots,
+  revisionNotice,
+  snapshotTimes,
+  type TimesSnapshot,
+} from './timeChanges';
+import { appStorage } from '../state/storage';
 import * as Notifications from 'expo-notifications';
 
 export type ReplanResult =
@@ -21,6 +29,51 @@ export interface ReplanInput {
   extras: ExtrasByDate;
   api?: NotificationsApi;
   permissions?: Pick<PermissionsApi, 'getPermissions'>;
+  snapshots?: SnapshotStore;
+}
+
+/** Where the Iqamah times last seen are kept, to notice when ISGL revises one. */
+export interface SnapshotStore {
+  read(): TimesSnapshot | null;
+  write(s: TimesSnapshot): void;
+}
+
+export const SNAPSHOT_KEY = 'notifications.timesSeen';
+
+export const defaultSnapshotStore: SnapshotStore = {
+  read() {
+    try {
+      const raw = appStorage.getString(SNAPSHOT_KEY);
+      return raw ? (JSON.parse(raw) as TimesSnapshot) : null;
+    } catch {
+      return null;
+    }
+  },
+  write: (s) => appStorage.set(SNAPSHOT_KEY, JSON.stringify(s)),
+};
+
+/**
+ * Compare the times in `days` with the ones last seen and alert once if ISGL revised any upcoming
+ * one. The first run only records. A revision is announced once: the new times become "seen".
+ */
+export async function noticeRevisions(input: {
+  now: Date;
+  days: ResolvedDay[];
+  settings: SettingsData['notifications'];
+  api: NotificationsApi;
+  store: SnapshotStore;
+}): Promise<number> {
+  const { now, days, settings, api, store } = input;
+  if (days.length === 0) return 0;
+  const today = localDateOf(now, MASJID.timeZone);
+  const next = snapshotTimes(days, today);
+  const prev = store.read();
+  const revs = prev && settings.timeChanges ? diffSnapshots(prev, next, today) : [];
+  store.write(mergeSnapshots(prev ?? {}, next, today));
+  if (revs.length > 0 && api.present) {
+    await api.present({ ...revisionNotice(revs), sound: settings.sound !== 'silent' });
+  }
+  return revs.length;
 }
 
 const defaultPermissions: Pick<PermissionsApi, 'getPermissions'> = {
@@ -38,6 +91,13 @@ export async function replan(input: ReplanInput): Promise<ReplanResult> {
   if (!(perm.granted || perm.status === 'granted')) return { status: 'no-permission' };
   const plan = planNotifications({ now, days, extras, settings });
   await applyPlan(plan, api);
+  await noticeRevisions({
+    now,
+    days,
+    settings,
+    api,
+    store: input.snapshots ?? defaultSnapshotStore,
+  }).catch(() => 0);
   return { status: 'scheduled', count: plan.length };
 }
 
