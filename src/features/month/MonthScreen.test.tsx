@@ -75,6 +75,20 @@ describe('MonthScreen', () => {
     spy.mockRestore();
   });
 
+  it('scrolls to today again once the list has laid out, and only once', async () => {
+    const spy = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
+    await setup({ '2026-12': DEC() });
+    await waitFor(() => expect(rowCount()).toBe(31));
+    expect(spy).toHaveBeenCalledTimes(1);
+    const list = screen.getByTestId('month-list');
+    await fireEvent(list, 'contentSizeChange', 390, 2400);
+    expect(spy).toHaveBeenCalledTimes(2);
+    expect(spy.mock.calls[1]![0]).toMatchObject({ index: 22 });
+    await fireEvent(list, 'contentSizeChange', 390, 2500);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+
   it('labels weekdays with two letters so Tuesday/Thursday and Saturday/Sunday differ', async () => {
     await setup({ '2026-12': DEC() });
     await waitFor(() => expect(rowCount()).toBe(31));

@@ -77,16 +77,27 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
 
   const listRef = useRef<FlatList<MonthRow>>(null);
   const scrolledFor = useRef<string | null>(null);
+  // On web the list may not be laid out yet when the rows first render, so the first scroll can
+  // be a no-op; the pending index is scrolled to again once the list reports its content size.
+  const pendingScroll = useRef<number | null>(null);
   const todayIndex = month === currentMonth ? rows.findIndex((r) => r.isToday) : -1;
   useEffect(() => {
     if (todayIndex < 0) {
       scrolledFor.current = null;
+      pendingScroll.current = null;
       return;
     }
     if (scrolledFor.current === month) return;
     scrolledFor.current = month;
+    pendingScroll.current = todayIndex;
     listRef.current?.scrollToIndex({ index: todayIndex, viewPosition: 0, animated: false });
   }, [todayIndex, month]);
+  const onContentSizeChange = () => {
+    const index = pendingScroll.current;
+    if (index === null) return;
+    pendingScroll.current = null;
+    listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false });
+  };
 
   const columns = columnsFor(view);
   const wide = fontScale > 1.3;
@@ -270,6 +281,8 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
     body = (
       <FlatList<MonthRow>
         ref={listRef}
+        testID="month-list"
+        onContentSizeChange={onContentSizeChange}
         onScrollToIndexFailed={({ index, averageItemLength }) =>
           listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
         }
