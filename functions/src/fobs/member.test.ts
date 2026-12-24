@@ -1,4 +1,5 @@
 import {
+  MAX_SAME_DAY_VISITS,
   localDate,
   memberActionSchema,
   type Fob,
@@ -7,6 +8,7 @@ import {
 } from '../../../shared/fobs';
 import { handleMember, type Member, type MemberDeps, type MemberReplies } from './member';
 import { memoryFobStore } from './memoryStore.testutil';
+import { personKey } from './store';
 
 // Noon on 2026-12-24 at the masjid.
 const NOW = Date.parse('2026-12-24T17:00:00Z');
@@ -282,7 +284,7 @@ describe('home', () => {
   it('does not offer the PIN to a blocked member', async () => {
     const t = setup();
     t.put(visit('r1'));
-    t.mem.seed(`fobBlocks/${amina.uid}`, { by: 'A Manager', at: 1 });
+    t.mem.seed(`fobBlocks/${personKey(amina.email)}`, { by: 'A Manager', at: 1 });
     expect((await t.call(home)).canViewPinToday).toBeNull();
   });
 
@@ -437,36 +439,44 @@ describe('requestVisit', () => {
     expect(t.events()).toEqual([['created', reply.request.id, 'Member']]);
   });
 
-  const earlier = (id: string, daysAgo: number, patch: Partial<FobRequest> = {}) => {
-    const createdAt = NOW - daysAgo * DAY;
-    const date = localDate(new Date(createdAt));
-    return visit(id, { visitStart: date, visitEnd: date, createdAt, ...patch });
-  };
+  const allow = (t: ReturnType<typeof setup>, ...daysAgo: number[]) =>
+    t.mem.seed(`fobState/visits-${personKey(amina.email)}`, {
+      dates: daysAgo.map((d) => localDate(new Date(NOW - d * DAY))),
+    });
 
-  it('limits same-day visits within the window', async () => {
+  it('sends the visit after the last allowed one to a manager', async () => {
     const t = setup();
-    t.put(
-      earlier('v1', 1),
-      earlier('v2', 10, { status: 'cancelled' }),
-      earlier('v3', 29, { status: 'revoked', uid: null }),
-    );
+    for (let i = 0; i < MAX_SAME_DAY_VISITS; i++) {
+      const { request: r, needsApproval } = await t.call(askVisit());
+      expect(needsApproval).toBe(false);
+      await t.call({ action: 'cancelRequest', requestId: r.id });
+    }
     const reply = await t.call(askVisit());
     expect(reply).toMatchObject({ needsApproval: true, request: { status: 'pending' } });
-    expect(t.events()).toEqual([['created', reply.request.id, 'Member']]);
   });
 
-  it('does not count old, rejected, booked-ahead or other people’s visits', async () => {
+  it('forgets visits older than the window', async () => {
     const t = setup();
-    t.put(
-      earlier('v1', 1),
-      earlier('v2', 2),
-      earlier('v3', 30),
-      earlier('v4', 3, { status: 'rejected' }),
-      earlier('v5', 4, { visitStart: '2026-12-22', visitEnd: '2026-12-22' }),
-      earlier('v6', 5, { uid: bilal.uid }),
-      earlier('v7', 6, { uid: null, accountDeleted: true }),
-    );
+    allow(t, 30, 29, 2);
     expect((await t.call(askVisit())).needsApproval).toBe(false);
+    const u = setup();
+    allow(u, 29, 10, 2);
+    expect((await u.call(askVisit())).needsApproval).toBe(true);
+  });
+
+  it('keeps the limit and the block when someone deletes their account and returns', async () => {
+    const t = setup();
+    const again: Member = { ...amina, uid: 'uAminaAgain' };
+    allow(t, 1, 2, 3);
+    await t.call({ action: 'deleteAccount', confirm: 'DELETE' });
+    const reply = await t.call(askVisit(), again);
+    expect(reply.needsApproval).toBe(true);
+    await t.call({ action: 'cancelRequest', requestId: reply.request.id }, again);
+    t.mem.seed(`fobBlocks/${personKey(amina.email)}`, { by: 'A Manager', at: 1 });
+    await expect(t.call(askVisit(), again)).rejects.toMatchObject({ code: 'blocked' });
+    expect(JSON.stringify(t.mem.get(`fobState/visits-${personKey(amina.email)}`))).not.toMatch(
+      /amina/i,
+    );
   });
 
   it.each([
@@ -488,7 +498,7 @@ describe('requestVisit', () => {
 
   it('refuses a blocked member', async () => {
     const t = setup();
-    t.mem.seed(`fobBlocks/${amina.uid}`, { by: 'A Manager', at: 1 });
+    t.mem.seed(`fobBlocks/${personKey(amina.email)}`, { by: 'A Manager', at: 1 });
     await expect(t.call(askVisit())).rejects.toMatchObject({ code: 'blocked' });
     expect(t.mem.writes()).toBe(0);
   });
@@ -639,7 +649,7 @@ describe('viewPin', () => {
   it('refuses a blocked member without reading the PIN', async () => {
     const t = setup();
     t.put(visit('r1'));
-    t.mem.seed(`fobBlocks/${amina.uid}`, { by: 'A Manager', at: 1 });
+    t.mem.seed(`fobBlocks/${personKey(amina.email)}`, { by: 'A Manager', at: 1 });
     await expect(t.call(view)).rejects.toMatchObject({ code: 'blocked' });
     expect(t.deps.readPinDirectory).not.toHaveBeenCalled();
     expect(t.mem.writes()).toBe(0);
@@ -648,7 +658,7 @@ describe('viewPin', () => {
   it('checks again after reading the PIN', async () => {
     const t = setup({
       readPinDirectory: async () => {
-        t.mem.seed(`fobBlocks/${amina.uid}`, { by: 'A Manager', at: 1 });
+        t.mem.seed(`fobBlocks/${personKey(amina.email)}`, { by: 'A Manager', at: 1 });
         return schedule();
       },
     });
@@ -708,7 +718,7 @@ describe('deleteAccount', () => {
       fob('rOld', { status: 'lost', doorUpdate: { state: 'needed', by: null, at: null } }),
     );
     t.putFob('3', fob('rActive', { status: 'active' }));
-    t.mem.seed(`fobBlocks/${amina.uid}`, { by: 'A Manager', at: 1 });
+    t.mem.seed(`fobBlocks/${personKey(amina.email)}`, { by: 'A Manager', at: 1 });
     return t;
   }
 
@@ -756,7 +766,7 @@ describe('deleteAccount', () => {
         note: null,
       });
     }
-    expect(t.mem.blocks()).toEqual([amina.uid]);
+    expect(t.mem.blocks()).toEqual([personKey(amina.email)]);
     expect(t.deps.deleteAuthUser).toHaveBeenCalledWith(amina.uid);
   });
 
@@ -787,5 +797,27 @@ describe('deleteAccount', () => {
     await expect(t.call(erase)).rejects.toMatchObject({ code: 'manager-account' });
     expect(t.mem.writes()).toBe(0);
     expect(t.deps.deleteAuthUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('repeat portal records of one fob', () => {
+  const repeats = () => {
+    const t = setup();
+    const row = { source: 'portal', appManaged: false, status: 'active', fobKey: '42' } as const;
+    t.put(request('main', row), request('extra', { ...row, createdAt: NOW - DAY }));
+    t.putFob('42', fob('main', { status: 'active', otherRequestIds: ['extra'] }));
+    return t;
+  };
+
+  it('are shown once', async () => {
+    expect((await repeats().call(home)).requests.map((r) => r.id)).toEqual(['main']);
+  });
+
+  it('losing the fob marks the real one, and a new one can then be asked for', async () => {
+    const t = repeats();
+    const { request: asked } = await t.call({ ...askFob, reason: 'lost' });
+    expect(t.getFob('42')).toMatchObject({ status: 'lost', doorUpdate: { state: 'needed' } });
+    await t.call({ action: 'cancelRequest', requestId: asked.id });
+    await expect(t.call(askFob)).resolves.toBeDefined();
   });
 });
