@@ -167,7 +167,7 @@ export function buildTodayRows(
       isPrayer: true,
       spoken: `Jumu'ah. Dhuhr Athan ${fmt(day.athan.dhuhr)}. Congregations: ${congregations
         .map((c) => `${c.label} ${c.time}, khateeb ${c.khateeb}`)
-        .join(', ')}.`,
+        .join('; ')}.`,
     });
   } else {
     prayer('dhuhr', 'Dhuhr');

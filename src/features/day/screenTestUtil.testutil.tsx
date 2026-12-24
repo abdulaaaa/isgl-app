@@ -38,7 +38,12 @@ export function decMonth(): MonthScheduleDoc {
         maghrib: hhmm(d.iqamah.maghrib),
         isha: hhmm(d.iqamah.isha),
       },
-      jumuah: d.jumuah.map((j) => ({ label: j.label, time: hhmm(j.at)! })),
+      jumuah: d.jumuah.map((j, i) => ({
+        label: j.label,
+        time: hhmm(j.at)!,
+        // Only the 1st congregation has a name in the fixture; the 2nd shows Unknown.
+        khateeb: i === 0 ? 'Br. Example' : null,
+      })),
     })),
     hash: 'h-2026-12',
     fetchedAt: '2026-12-22T05:00:00.000Z',
