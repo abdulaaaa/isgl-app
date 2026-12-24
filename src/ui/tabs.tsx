@@ -8,6 +8,7 @@ export const TABS = [
   { name: 'index', title: 'Today', icon: 'today' },
   { name: 'month', title: 'Month', icon: 'month' },
   { name: 'calendar', title: 'Calendar', icon: 'calendar' },
+  { name: 'access', title: 'Access', icon: 'key' },
   { name: 'settings', title: 'Settings', icon: 'settings' },
 ] as const satisfies readonly { name: string; title: string; icon: IconName }[];
 
@@ -36,7 +37,9 @@ export function useTabBarClearance() {
 const webBlur =
   Platform.OS === 'web' ? ({ backdropFilter: 'blur(24px) saturate(160%)' } as ViewStyle) : null;
 
-/** Floating glass pill, lifted above the home indicator. */
+/** Below this width five labels only fit with the bar pulled out towards the edges. */
+const NARROW_WIDTH = 360;
+
 /** Content and the tab bar never grow wider than a large phone; wide screens centre them. */
 export const MAX_CONTENT_WIDTH = 560;
 
@@ -45,6 +48,7 @@ export function barSideInset(windowWidth: number): number {
   return Math.max(TAB_BAR_MARGIN, (windowWidth - MAX_CONTENT_WIDTH) / 2);
 }
 
+/** Floating glass pill, lifted above the home indicator. */
 export function tabBarScreenOptions(
   palette: Palette,
   tokens: Tokens,
@@ -52,7 +56,8 @@ export function tabBarScreenOptions(
   windowWidth = 0,
 ) {
   const pill = tokens.radii.pill;
-  const side = barSideInset(windowWidth);
+  const narrow = windowWidth > 0 && windowWidth < NARROW_WIDTH;
+  const side = narrow ? TAB_BAR_MARGIN / 2 : barSideInset(windowWidth);
   return {
     headerShown: false,
     tabBarActiveTintColor: palette.accent,
@@ -66,7 +71,7 @@ export function tabBarScreenOptions(
       height: TAB_BAR_HEIGHT,
       paddingTop: 0,
       paddingBottom: 0,
-      paddingHorizontal: 6,
+      paddingHorizontal: narrow ? 2 : 4,
       borderRadius: pill,
       borderTopWidth: 0,
       borderWidth: tokens.hairline,
@@ -88,11 +93,14 @@ export function tabBarScreenOptions(
       borderRadius: pill,
       overflow: 'hidden',
       marginVertical: 5,
-      marginHorizontal: 2,
+      marginHorizontal: narrow ? 0 : 1,
       paddingVertical: 0,
       justifyContent: 'center',
     } as ViewStyle,
     tabBarIconStyle: { height: TAB_ICON_SLOT },
+    // The bar has a fixed height: scaled labels would be cut off. Each tab keeps its icon and
+    // accessible name.
+    tabBarAllowFontScaling: false,
     tabBarLabelStyle: {
       fontFamily: fontFamily.semibold,
       fontSize: 11,
