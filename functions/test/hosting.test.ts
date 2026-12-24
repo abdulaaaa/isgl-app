@@ -42,10 +42,12 @@ describe('hosting rewrites', () => {
     expect(at('/api/refresh.json')).toBeLessThan(at('**/!(*.*)'));
   });
 
-  it('deploys that function together with the site, so the path never points at nothing', () => {
+  it('deploys both functions together with the site, so no path points at nothing', () => {
     const pkg = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8')) as {
       scripts: Record<string, string>;
     };
-    expect(pkg.scripts['deploy:web']).toContain('--only functions:msaEvents,hosting');
+    expect(pkg.scripts['deploy:web']).toContain(
+      '--only functions:msaEvents,functions:refreshKhateebs,hosting',
+    );
   });
 });

@@ -427,6 +427,22 @@ describe('fresh data on every open', () => {
     expect(ready(result.current).month.hash).toBe('h-newer');
   });
 
+  it('re-reads a month whose download was already under way when it changed', async () => {
+    const { result, source, client } = await setup();
+    let finishOldRead!: () => void;
+    source.getMonth
+      .mockImplementationOnce(() => new Promise((r) => (finishOldRead = () => r(DEC))))
+      .mockResolvedValue(NEWER);
+    source.getSyncMeta.mockResolvedValue(META_NEWER);
+    await act(async () => {
+      void client.invalidateQueries({ queryKey: monthKey(MONTH) });
+      await client.refetchQueries({ queryKey: SYNC_META_KEY });
+    });
+    await act(async () => finishOldRead());
+    await advance(10);
+    expect(ready(result.current).month.hash).toBe('h-newer');
+  });
+
   describe('khateeb refresh', () => {
     const originalFetch = globalThis.fetch;
     let fetchMock: jest.Mock;
