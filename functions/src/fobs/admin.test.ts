@@ -590,6 +590,17 @@ describe('the other changes', () => {
     expect(t.types()).toEqual(['revoked']);
   });
 
+  it('taking a number back closes the repeat records of that fob', async () => {
+    const t = setup();
+    t.holding('r1', 'ready', '100', {}, { otherRequestIds: ['r2'] });
+    t.addRequest(request('r2', { status: 'ready', fobKey: '100' }));
+    await t.run({ action: 'undoAssign', requestId: 'r1' });
+    expect(t.getFob('100')).toBeNull();
+    expect(t.req('r1')).toMatchObject({ status: 'pending', fobKey: null });
+    expect(t.req('r2')).toMatchObject({ status: 'cancelled', fobKey: null });
+    expect(t.types()).toEqual(['unassigned']);
+  });
+
   it('says to add a found fob back when it was already off the door', async () => {
     const t = setup();
     const doorUpdate = { state: 'done', by: 'A', at: 1 } as const;

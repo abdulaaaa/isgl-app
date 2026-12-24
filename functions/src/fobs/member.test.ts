@@ -822,4 +822,16 @@ describe('repeat portal records of one fob', () => {
     await t.call({ action: 'cancelRequest', requestId: asked.id });
     await expect(t.call(askFob)).resolves.toBeDefined();
   });
+
+  it('cancelling before pickup closes them all', async () => {
+    const t = setup();
+    const row = { source: 'portal', status: 'ready', fobKey: '42' } as const;
+    t.put(request('main', row), request('extra', row));
+    t.putFob('42', fob('main', { otherRequestIds: ['extra'] }));
+    await t.call({ action: 'cancelRequest', requestId: 'main' });
+    expect(t.getFob('42')).toBeNull();
+    for (const id of ['main', 'extra']) {
+      expect(t.req(id)).toMatchObject({ status: 'cancelled', fobKey: null });
+    }
+  });
 });

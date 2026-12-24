@@ -14,9 +14,11 @@ export { ICONS, type IconName };
  *     --output-file=assets/fonts/icons-subset.ttf
  */
 export const WEB_GLYPHS = {
+  add: 0xe145,
   bedtime: 0xef44,
   calendar_month: 0xebcc,
   call: 0xe0b0,
+  check: 0xe5ca,
   chevron_right: 0xe5cc,
   clear_day: 0xf157,
   cloud: 0xe2bd,
@@ -26,6 +28,7 @@ export const WEB_GLYPHS = {
   forum: 0xe0bf,
   groups: 0xf233,
   info: 0xe88e,
+  key: 0xe73c,
   language: 0xe894,
   mail: 0xe158,
   nights_stay: 0xea46,
@@ -34,10 +37,12 @@ export const WEB_GLYPHS = {
   photo_camera: 0xe412,
   rainy: 0xf176,
   rainy_light: 0xf61e,
+  search: 0xe8b6,
   settings: 0xe8b8,
   smart_display: 0xf06a,
   table_rows: 0xf101,
   thunderstorm: 0xebdb,
+  warning: 0xe002,
   wb_sunny: 0xe430,
   weather_snowy: 0xe2cd,
 } as const;

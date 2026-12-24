@@ -62,3 +62,12 @@ export function moveRepeats(tx: FobTx, repeats: FobRequest[], to: FobStatus, now
     if (canTransition(r.kind, r.status, to)) tx.putRequest(changeRequest(r, { status: to }, now));
   }
 }
+
+/** A fob that was never handed over is free again, so its repeat records have nothing to wait for. */
+export function closeRepeats(tx: FobTx, repeats: FobRequest[], now: number) {
+  for (const r of repeats) {
+    if (canTransition(r.kind, r.status, 'cancelled')) {
+      tx.putRequest(changeRequest(r, { status: 'cancelled', fobKey: null }, now));
+    }
+  }
+}

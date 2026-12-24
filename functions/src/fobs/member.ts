@@ -28,6 +28,7 @@ import type {
 import {
   changeFobStatus,
   changeRequest,
+  closeRepeats,
   moveRepeats,
   repeatsOf,
   scrubFob,
@@ -339,6 +340,7 @@ function cancelRequest(deps: MemberDeps, me: Caller, requestId: string): Promise
     if (!canTransition(r.kind, r.status, 'cancelled')) throw new FobError('wrong-status');
     const held = await fobOf(tx, r);
     const release = held?.fob.status === 'ready';
+    const repeats = release ? await repeatsOf(tx, held.fob) : [];
     const next = changeRequest(
       r,
       { status: 'cancelled', ...(release ? { fobKey: null } : {}) },
@@ -346,6 +348,7 @@ function cancelRequest(deps: MemberDeps, me: Caller, requestId: string): Promise
     );
     tx.putRequest(next);
     if (release) tx.deleteFob(held.key);
+    closeRepeats(tx, repeats, now);
     record(tx, 'cancelled', r, now, byMember(me));
     return { request: view(next, release ? null : (held?.fob ?? null), now) };
   });
