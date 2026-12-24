@@ -250,15 +250,21 @@ export function CalendarFeedSection() {
         <Row>
           <Icon name="external" size={20} color={palette.accent} />
           <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-            <Text aria-live="polite" style={[type.body, { color: palette.ink }]}>
-              {shareText}
-            </Text>
+            <Text style={[type.body, { color: palette.ink }]}>{shareText}</Text>
             <Text style={[type.caption, { color: palette.inkMuted }]}>
               For any other calendar app
             </Text>
           </View>
         </Row>
       </Pressable>
+      {/* Read out from here: the button's own label hides text changes inside it. */}
+      <Text
+        testID="feed-announce"
+        aria-live="polite"
+        style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}
+      >
+        {notice ? shareText : ''}
+      </Text>
     </Section>
   );
 }
