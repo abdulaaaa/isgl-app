@@ -33,6 +33,7 @@
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-mmkv": "^4.3.2",
+    "react-native-nitro-google-signin": "^2.3.1",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
@@ -69,6 +70,15 @@
     "web:demo": "npm run web:setup && EXPO_PUBLIC_DEMO_SCHEDULE=1 expo start --web",
     "build:web": "npm run web:setup && expo export -p web --output-dir dist && node scripts/check-web-bundle.js dist",
     "deploy:web": "npm run build:web && npx --prefix functions firebase deploy --only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,hosting --project isgl-community-portal"
+  },
+  "expo": {
+    "autolinking": {
+      "ios": {
+        "exclude": [
+          "react-native-nitro-google-signin"
+        ]
+      }
+    }
   },
   "private": true
 }

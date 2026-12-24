@@ -182,6 +182,8 @@ export const FobRequestSchema = z
     source: RequestSourceSchema,
     portalId: z.string().nullable(),
     appManaged: z.boolean(),
+    /** The member deleted their account while holding this fob; cleared when the fob comes back. */
+    accountDeleted: z.literal(true).optional(),
     createdAt: Millis,
     updatedAt: Millis,
   })
