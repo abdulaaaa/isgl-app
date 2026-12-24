@@ -1,5 +1,6 @@
 import {
   arcPoint,
+  moonCraters,
   moonPosition,
   moonTerminator,
   seededStars,
@@ -132,5 +133,23 @@ describe('stepClock', () => {
   it('ignores a huge delta after a pause', () => {
     const r = stepClock({ elapsed: 0, sinceWrite: 0 }, 60_000, 50, loop);
     expect(r.elapsed).toBeLessThanOrEqual(1000);
+  });
+});
+
+describe('moonCraters', () => {
+  it('is deterministic with about 7 craters fully inside the unit disc', () => {
+    const a = moonCraters();
+    expect(a).toEqual(moonCraters());
+    expect(a.length).toBeGreaterThanOrEqual(6);
+    expect(a.length).toBeLessThanOrEqual(8);
+    for (const c of a) {
+      expect(Math.hypot(c.x, c.y) + c.r).toBeLessThanOrEqual(0.95);
+      expect(c.r).toBeGreaterThan(0);
+      expect(c.shade).toBeGreaterThan(0);
+      expect(c.shade).toBeLessThanOrEqual(1);
+    }
+  });
+  it('varies with the seed', () => {
+    expect(moonCraters(1)).not.toEqual(moonCraters(2));
   });
 });
