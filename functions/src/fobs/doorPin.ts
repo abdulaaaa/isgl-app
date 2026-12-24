@@ -111,6 +111,12 @@ function weeklyWindow(row: Row, now: number): Window | null {
   return null;
 }
 
+/** Older versions of the other system publish no `kind`: a weekday then means a weekly schedule. */
+function kindOf(row: Row): unknown {
+  if (row.kind !== undefined && row.kind !== null && row.kind !== '') return row.kind;
+  return text(row.weekday) ? 'weekly' : 'range';
+}
+
 function matchOf(key: string, row: unknown, now: number): Match | null {
   if (!isObject(row) || row.active !== true) return null;
   const { issues } = row;
@@ -119,12 +125,9 @@ function matchOf(key: string, row: unknown, now: number): Match | null {
   }
   const pin = text(row.pin);
   if (!/^[0-9*#]{1,32}$/.test(pin)) return null;
+  const kind = kindOf(row);
   const window =
-    row.kind === 'range'
-      ? rangeWindow(row, now)
-      : row.kind === 'weekly'
-        ? weeklyWindow(row, now)
-        : null;
+    kind === 'range' ? rangeWindow(row, now) : kind === 'weekly' ? weeklyWindow(row, now) : null;
   return window && { ...window, pin, scheduleId: text(row.id) || key };
 }
 

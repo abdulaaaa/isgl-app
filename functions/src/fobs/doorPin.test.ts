@@ -265,3 +265,35 @@ describe('untrusted input', () => {
     expect(currentPin(directory, at(MONDAY))).toMatchObject({ scheduleId: 'k1' });
   });
 });
+
+describe('schedules without a kind, as older versions publish them', () => {
+  const now = Date.parse('2026-12-24T17:00:00Z'); // Thursday noon at the masjid
+  const row = { id: 'a', pin: '1111', active: true };
+
+  it('reads one with a weekday as weekly', () => {
+    const weekly = {
+      ...row,
+      weekday: 'Thursday',
+      startTime: '00:00',
+      endTime: '23:59',
+      activeFrom: '',
+      activeUntil: '',
+    };
+    expect(currentPin({ schedules: { a: weekly } }, now)).toMatchObject({
+      kind: 'pin',
+      pin: '1111',
+    });
+    expect(currentPin({ schedules: { a: { ...weekly, weekday: 'Friday' } } }, now)).toEqual({
+      kind: 'none',
+    });
+  });
+
+  it('reads one with only start and end as a range', () => {
+    const range = { ...row, start: now - 1000, end: now + 1000 };
+    expect(currentPin({ schedules: { a: range } }, now)).toMatchObject({ kind: 'pin' });
+  });
+
+  it('gives nothing when there is neither', () => {
+    expect(currentPin({ schedules: { a: row } }, now)).toEqual({ kind: 'none' });
+  });
+});
