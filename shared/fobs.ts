@@ -1,0 +1,348 @@
+// Key fob contract. Single owner: used by Firebase functions and the app.
+// Pure TS + zod only (no React / React Native).
+import { z } from 'zod';
+
+import { DateStringSchema } from './schema';
+
+export const FOB_TIME_ZONE = 'America/Indiana/Indianapolis';
+
+/** Same-day visit allowance: at most this many within the window. */
+export const MAX_SAME_DAY_VISITS = 3;
+export const SAME_DAY_WINDOW_DAYS = 30;
+
+const MAX_VISIT_DAYS = 30;
+
+export const FOB_ERRORS = [
+  'not-manager',
+  'not-found',
+  'already-open',
+  'fob-held',
+  'bad-number',
+  'wrong-status',
+  'blocked',
+  'needs-approval',
+  'no-pin-now',
+  'not-today',
+  'limit',
+  'manager-account',
+  'unverified-email',
+] as const;
+export type FobErrorCode = (typeof FOB_ERRORS)[number];
+
+// Normalisers
+
+/** Canonical fob number (no leading zeros), or null when the text is not a number. */
+export function normaliseFobNumber(raw: string): string | null {
+  const text = raw.trim();
+  if (!/^\d([\d -]*\d)?$/.test(text)) return null;
+  const digits = text.replace(/[ -]/g, '').replace(/^0+/, '');
+  return digits.length >= 1 && digits.length <= 12 ? digits : null;
+}
+
+export function normaliseEmail(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function normalisePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  return digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+}
+
+// Statuses
+
+export const RequestKindSchema = z.enum(['permanent', 'visit']);
+export type RequestKind = z.infer<typeof RequestKindSchema>;
+
+export const PermanentStatusSchema = z.enum([
+  'pending',
+  'ready',
+  'active',
+  'rejected',
+  'cancelled',
+  'returned',
+  'lost',
+  'revoked',
+]);
+export type PermanentStatus = z.infer<typeof PermanentStatusSchema>;
+
+export const VisitStatusSchema = z.enum([
+  'pending',
+  'approved',
+  'rejected',
+  'cancelled',
+  'revoked',
+]);
+export type VisitStatus = z.infer<typeof VisitStatusSchema>;
+
+export type RequestStatus = PermanentStatus | VisitStatus;
+
+export const FobStatusSchema = z.enum(['ready', 'active', 'returned', 'lost', 'revoked']);
+export type FobStatus = z.infer<typeof FobStatusSchema>;
+
+export const RequestSourceSchema = z.enum(['app', 'portal', 'admin']);
+export type RequestSource = z.infer<typeof RequestSourceSchema>;
+
+export const RequestReasonSchema = z.enum(['new', 'lost']);
+export type RequestReason = z.infer<typeof RequestReasonSchema>;
+
+const PERMANENT_TRANSITIONS: Record<PermanentStatus, readonly PermanentStatus[]> = {
+  pending: ['ready', 'active', 'rejected', 'cancelled'],
+  ready: ['active', 'cancelled', 'revoked', 'lost', 'pending'], // pending: undo assignment
+  active: ['returned', 'lost', 'revoked'],
+  rejected: [],
+  cancelled: [],
+  returned: [],
+  lost: ['active'], // found again
+  revoked: [],
+};
+
+const VISIT_TRANSITIONS: Record<VisitStatus, readonly VisitStatus[]> = {
+  pending: ['approved', 'rejected', 'cancelled'],
+  approved: ['revoked', 'cancelled'],
+  rejected: [],
+  cancelled: [],
+  revoked: [],
+};
+
+export function canTransition(kind: RequestKind, from: RequestStatus, to: RequestStatus): boolean {
+  const table: Partial<Record<RequestStatus, readonly RequestStatus[]>> =
+    kind === 'permanent' ? PERMANENT_TRANSITIONS : VISIT_TRANSITIONS;
+  return table[from]?.includes(to) ?? false;
+}
+
+// Dates and expiry
+
+const dayFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: FOB_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** "YYYY-MM-DD" on the masjid's calendar. */
+export function localDate(now: Date): string {
+  const p: Record<string, string> = {};
+  for (const part of dayFormat.formatToParts(now)) p[part.type] = part.value;
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** The end date is inclusive. */
+export function isExpired(endDate: string | null | undefined, now: Date): boolean {
+  return endDate != null && localDate(now) > endDate;
+}
+
+/** Stored status, or 'expired' for an approved visit or active record that has run out. */
+export function displayStatus<S extends RequestStatus | FobStatus>(
+  request: { status: S; visitEnd?: string | null; expiresAt?: string | null },
+  now: Date,
+): S | 'expired' {
+  const { status } = request;
+  if (status === 'approved' && isExpired(request.visitEnd, now)) return 'expired';
+  if (status === 'active' && isExpired(request.expiresAt, now)) return 'expired';
+  return status;
+}
+
+export function needsDoorUpdate(
+  fob: Pick<Fob, 'status' | 'expiresAt' | 'doorUpdate'>,
+  now: Date,
+): boolean {
+  const shouldNotOpen =
+    fob.status === 'lost' ||
+    fob.status === 'revoked' ||
+    (fob.status === 'active' && isExpired(fob.expiresAt, now));
+  return shouldNotOpen && fob.doorUpdate.state !== 'done';
+}
+
+// Stored documents. Timestamps are epoch milliseconds.
+
+const Millis = z.number().int().nonnegative();
+const PartySize = z.number().int().min(1).max(20);
+
+export const FobRequestSchema = z.object({
+  id: z.string().min(1),
+  uid: z.string().min(1).nullable(),
+  kind: RequestKindSchema,
+  status: z.enum([...PermanentStatusSchema.options, 'approved']),
+  name: z.string(),
+  email: z.string(),
+  phone: z.string(),
+  reason: RequestReasonSchema.nullable(),
+  /** The requester's own optional message. */
+  note: z.string().max(500),
+  visitStart: DateStringSchema.nullable(),
+  visitEnd: DateStringSchema.nullable(),
+  partySize: PartySize.nullable(),
+  purpose: z.string().nullable(),
+  /** The manager's message to the requester. */
+  message: z.string().nullable(),
+  fobKey: z.string().min(1).nullable(),
+  numberMissing: z.boolean(),
+  isTest: z.boolean(),
+  source: RequestSourceSchema,
+  portalId: z.string().nullable(),
+  appManaged: z.boolean(),
+  createdAt: Millis,
+  updatedAt: Millis,
+});
+export type FobRequest = z.infer<typeof FobRequestSchema>;
+
+export const DoorUpdateSchema = z.object({
+  state: z.enum(['none', 'needed', 'done']),
+  /** Actor name. */
+  by: z.string().nullable(),
+  at: Millis.nullable(),
+});
+export type DoorUpdate = z.infer<typeof DoorUpdateSchema>;
+
+export const FobSchema = z.object({
+  /** Display string. */
+  number: z.string().min(1),
+  status: FobStatusSchema,
+  uid: z.string().min(1).nullable(),
+  holderName: z.string(),
+  holderEmail: z.string(),
+  holderPhone: z.string(),
+  requestId: z.string().min(1),
+  otherRequestIds: z.array(z.string().min(1)),
+  issuedAt: Millis.nullable(),
+  expiresAt: DateStringSchema.nullable(),
+  doorUpdate: DoorUpdateSchema,
+  updatedAt: Millis,
+});
+export type Fob = z.infer<typeof FobSchema>;
+
+export const FobEventTypeSchema = z.enum([
+  'created',
+  'approved',
+  'rejected',
+  'cancelled',
+  'assigned',
+  'unassigned',
+  'handedOver',
+  'pickedUp',
+  'returned',
+  'lost',
+  'found',
+  'revoked',
+  'doorUpdated',
+  'note',
+  'message',
+  'imported',
+  'linked',
+  'expiryChanged',
+  'pinViewed',
+  'blocked',
+  'unblocked',
+  'deletedMember',
+  'emailFailed',
+]);
+export type FobEventType = z.infer<typeof FobEventTypeSchema>;
+
+export const FobEventSchema = z.object({
+  id: z.string().min(1),
+  requestId: z.string().min(1).nullable(),
+  fobKey: z.string().min(1).nullable(),
+  type: FobEventTypeSchema,
+  actorUid: z.string().min(1).nullable(),
+  actorName: z.string(),
+  note: z.string().nullable(),
+  at: Millis,
+});
+export type FobEvent = z.infer<typeof FobEventSchema>;
+
+// Actions sent by the app. Strict: the caller's identity never comes from the payload.
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const optionalText = (max: number) => z.string().trim().max(max).optional();
+const RequestId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'bad request id');
+const Name = text(100);
+const Phone = z
+  .string()
+  .trim()
+  .min(7)
+  .max(20)
+  .refine((s) => s.replace(/\D/g, '').length >= 7, 'expected at least 7 digits');
+const Email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+/** Raw text; run through normaliseFobNumber to answer 'bad-number'. */
+const FobNumber = text(40);
+
+const act = <A extends string, S extends z.ZodRawShape>(action: A, shape: S) =>
+  z.strictObject({ action: z.literal(action), ...shape });
+
+const onRequest = <A extends string>(action: A) => act(action, { requestId: RequestId });
+
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+
+const RequestVisit = act('requestVisit', {
+  name: Name,
+  phone: Phone,
+  visitStart: DateStringSchema,
+  visitEnd: DateStringSchema,
+  partySize: PartySize,
+  purpose: text(200),
+}).superRefine((v, ctx) => {
+  const days = dayNumber(v.visitEnd) - dayNumber(v.visitStart) + 1;
+  if (days < 1) {
+    ctx.addIssue({ code: 'custom', path: ['visitEnd'], message: 'ends before it starts' });
+  } else if (days > MAX_VISIT_DAYS) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['visitEnd'],
+      message: `a visit is at most ${MAX_VISIT_DAYS} days`,
+    });
+  }
+});
+
+export const memberActionSchema = z.discriminatedUnion('action', [
+  act('home', {}),
+  act('requestFob', {
+    name: Name,
+    phone: Phone,
+    reason: RequestReasonSchema,
+    note: optionalText(500),
+  }),
+  RequestVisit,
+  onRequest('cancelRequest'),
+  onRequest('confirmPickup'),
+  onRequest('reportLost'),
+  onRequest('viewPin'),
+  act('deleteAccount', { confirm: z.literal('DELETE') }),
+]);
+export type MemberAction = z.infer<typeof memberActionSchema>;
+
+export const adminActionSchema = z.discriminatedUnion('action', [
+  act('overview', {}),
+  act('list', { view: z.enum(['requests', 'fobs', 'visitors']) }),
+  onRequest('detail'),
+  act('approve', {
+    requestId: RequestId,
+    /** Permanent requests only. */
+    fobNumber: FobNumber.optional(),
+    expiresAt: DateStringSchema.optional(),
+    message: optionalText(500),
+  }),
+  act('reject', { requestId: RequestId, message: z.string().trim().min(3).max(500) }),
+  onRequest('handOver'),
+  onRequest('undoAssign'),
+  act('createForPerson', {
+    name: Name,
+    email: Email.optional(),
+    phone: Phone.optional(),
+    fobNumber: FobNumber,
+    expiresAt: DateStringSchema.optional(),
+    note: optionalText(1000),
+  }),
+  act('setFobNumber', { requestId: RequestId, fobNumber: FobNumber }),
+  act('changeFob', {
+    requestId: RequestId,
+    to: z.enum(['returned', 'lost', 'revoked', 'active']),
+    note: optionalText(1000),
+  }),
+  act('revokeVisit', { requestId: RequestId, message: optionalText(500) }),
+  act('setExpiry', { requestId: RequestId, expiresAt: DateStringSchema.nullable() }),
+  onRequest('confirmDoorUpdate'),
+  act('addNote', { requestId: RequestId, note: text(1000) }),
+  act('linkMember', { requestId: RequestId, email: Email }),
+  act('setBlocked', { requestId: RequestId, blocked: z.boolean(), note: optionalText(1000) }),
+]);
+export type AdminAction = z.infer<typeof adminActionSchema>;
