@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Linking, Pressable, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 import { Glass } from '../../ui/Glass';
 import { Icon, type IconName } from '../../ui/Icon';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { timeText, tokens, useTheme } from '../../ui/theme';
+import { Toggle } from '../../ui/Toggle';
 
 export function Section({
   title,
@@ -70,6 +71,7 @@ export function SwitchRow({
   detail,
   testID,
   indent,
+  disabled,
 }: {
   label: string;
   value: boolean;
@@ -77,6 +79,7 @@ export function SwitchRow({
   detail?: string;
   testID?: string;
   indent?: number;
+  disabled?: boolean;
 }) {
   const { palette, type } = useTheme();
   return (
@@ -85,12 +88,12 @@ export function SwitchRow({
         <Text style={[type.body, { color: palette.ink }]}>{label}</Text>
         {detail ? <Text style={[type.caption, { color: palette.inkMuted }]}>{detail}</Text> : null}
       </View>
-      <Switch
+      <Toggle
         testID={testID}
         accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ true: palette.accent, false: palette.glassStrong }}
+        disabled={disabled}
       />
     </Row>
   );
