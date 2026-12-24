@@ -18,7 +18,7 @@ import {
 } from '../../../shared/fobs';
 import { changeFobStatus, changeRequest, scrubFob, scrubRequest } from './changes';
 import { currentPin } from './doorPin';
-import { FobError, type FobStore, type FobTx } from './store';
+import { FobError, personKey, type FobStore, type FobTx } from './store';
 
 /** From the verified token only. */
 export type Member = { uid: string; email: string; emailVerified: boolean; name: string };
@@ -124,6 +124,12 @@ async function fobOf(tx: FobTx, r: FobRequest): Promise<{ key: string; fob: Fob 
   return fob && fob.requestId === r.id ? { key: r.fobKey, fob } : null;
 }
 
+/**
+ * A second portal record of a fob the person already has under another request. It says nothing new,
+ * so members never see it and it never counts as a fob of its own.
+ */
+const isRepeat = (r: FobRequest, held: unknown) => r.status === 'active' && !!r.fobKey && !held;
+
 function view(r: FobRequest, fob: Fob | null, now: number): MemberRequest {
   return {
     id: r.id,
@@ -220,7 +226,7 @@ async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
       const held = await fobOf(tx, r);
       if (held) fobs.set(r.id, held);
     }
-    const blocked = (await tx.block(me.uid)) !== null;
+    const blocked = (await tx.block(personKey(me.email))) !== null;
 
     // Linking is not a change to the record, so appManaged and updatedAt stay as they are.
     for (const r of linked) {
@@ -232,7 +238,9 @@ async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
 
     const latest = (field: 'name' | 'phone') => requests.find((r) => r[field])?.[field];
     return {
-      requests: requests.map((r) => view(r, fobs.get(r.id)?.fob ?? null, now)),
+      requests: requests
+        .filter((r) => !isRepeat(r, fobs.get(r.id)))
+        .map((r) => view(r, fobs.get(r.id)?.fob ?? null, now)),
       isManager,
       profile: { name: latest('name') ?? me.name, phone: latest('phone') ?? '' },
       canViewPinToday: blocked ? null : (requests.find((r) => !pinRefusal(r, now))?.id ?? null),
@@ -256,6 +264,7 @@ function requestFob(
       [];
     for (const r of permanent.filter((p) => p.status === 'active')) {
       const held = await fobOf(tx, r);
+      if (isRepeat(r, held)) continue;
       active.push({ r, held, expired: isExpired(held?.fob.expiresAt, new Date(now)) });
     }
     if (action.reason === 'new' && active.some((a) => !a.expired)) {
@@ -304,8 +313,12 @@ function requestVisit(
     if (visitStart < today || visitStart > addDays(today, MAX_DAYS_AHEAD)) {
       throw new FobError('not-today');
     }
-    if (await tx.block(me.uid)) throw new FobError('blocked');
+    if (await tx.block(personKey(me.email))) throw new FobError('blocked');
 
+    // Dates of visits approved without a manager. Kept apart from the requests, which are cleared when
+    // an account is deleted.
+    const allowanceKey = `visits-${personKey(me.email)}`;
+    const allowance = await tx.state<{ dates: string[] }>(allowanceKey);
     const visits = (await allMine(tx, me)).filter((r) => r.kind === 'visit');
     const clashes = (r: FobRequest) =>
       r.status === 'pending' ||
@@ -317,17 +330,8 @@ function requestVisit(
 
     const sameDay = visitStart === today && visitEnd === today;
     const windowStart = addDays(today, 1 - SAME_DAY_WINDOW_DAYS);
-    // A one-day visit asked for on its own day counts as self-approved unless rejected.
-    const used = visits.filter((r) => {
-      const asked = localDate(new Date(r.createdAt));
-      return (
-        r.status !== 'rejected' &&
-        r.visitStart === r.visitEnd &&
-        r.visitStart === asked &&
-        asked >= windowStart
-      );
-    }).length;
-    const approved = sameDay && used < MAX_SAME_DAY_VISITS;
+    const recent = (allowance?.dates ?? []).filter((d) => d >= windowStart);
+    const approved = sameDay && recent.length < MAX_SAME_DAY_VISITS;
 
     const created = newRequest(me, id, now, {
       kind: 'visit',
@@ -341,7 +345,10 @@ function requestVisit(
     });
     tx.putRequest(created);
     record(tx, 'created', created, now, byMember(me));
-    if (approved) record(tx, 'approved', created, now, { uid: null, name: 'Automatic' });
+    if (approved) {
+      tx.putState(allowanceKey, { dates: [...recent, today] });
+      record(tx, 'approved', created, now, { uid: null, name: 'Automatic' });
+    }
     return { request: view(created, null, now), needsApproval: !approved };
   });
 }
@@ -394,7 +401,7 @@ async function viewPin(deps: MemberDeps, me: Caller, requestId: string): Promise
     const r = await ownRequest(tx, me, requestId);
     const refusal = pinRefusal(r, deps.now());
     if (refusal) throw new FobError(refusal);
-    if (await tx.block(me.uid)) throw new FobError('blocked');
+    if (await tx.block(personKey(me.email))) throw new FobError('blocked');
     return r;
   };
   // Refused callers never cause the PIN to be read.
