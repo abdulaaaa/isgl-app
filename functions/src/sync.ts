@@ -189,8 +189,8 @@ export async function syncSchedules(deps: {
     const state = await tx.getKhateebState();
     const meta = await tx.getMeta();
     const stored = await Promise.all(fetched.map(([month]) => tx.getMonth(month)));
-    // A refresh that read the sheet after this run did has newer names than ours.
-    const outdated = sheetReadAt !== null && (state?.readAt ?? '') > sheetReadAt;
+    // A refresh that read the sheet after this run did (or in the same millisecond) wins.
+    const outdated = sheetReadAt !== null && (state?.readAt ?? '') >= sheetReadAt;
     const metaMonths: SyncMetaDoc['months'] = { ...meta?.months };
     const changed: MonthScheduleDoc[] = [];
     fetched.forEach(([month, days], i) => {
