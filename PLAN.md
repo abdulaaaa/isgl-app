@@ -1,18 +1,21 @@
 # Khateeb names for each Jumu'ah
 
 ## Goal
+
 Next to each Jumu'ah time, the app shows the khateeb for that congregation, taken from ISGL's
 Khutbah schedule Google Sheet. 1st Jumu'ah uses the sheet's "First Khutbah" column and
 2nd Jumu'ah uses "Second Khutbah". A congregation with no name shows "Unknown". The sheet is read
 once a day by the existing 02:00 sync. Also: app pages stop being cached for an hour after a deploy.
 
 ## Non-goals
+
 - No editing of the sheet from the app, and no Google sign-in anywhere.
 - No new Firestore collection and no change to the Firestore security rules.
 - No khateeb names in the Month table (space is too tight); no topics or titles.
 - No more-frequent sync (user chose once a day).
 
 ## Approach
+
 The sync function already writes each day's Jumu'ah congregations into `schedules/{YYYY-MM}`.
 It will also fetch the sheet's public CSV export (one GET per run) and add an optional
 `khateeb: string | null` to each Friday congregation, by order: congregation 1 gets "First Khutbah",
@@ -43,13 +46,16 @@ keys, so the field is optional and backward compatible: older app copies ignore 
   `Cache-Control: no-cache`; the hashed `/_expo/static/**` assets keep their 1-year immutable header.
 
 ## Tasks
+
 ### T1: Schema field
+
 - Files: shared/schema.ts, shared/schema.test.ts (create if absent)
 - Test: a day doc with `jumuah[i].khateeb` set to a name, to null, or absent all parse, and
   `khateeb: ''` is rejected.
 - Depends on: none
 
 ### T2: Sheet parser and fetcher (functions)
+
 - Files: functions/src/khateebs.ts, functions/src/khateebs.test.ts
 - Test: on a synthetic CSV fixture (made-up names, two header blocks, a "5/27/26 Eid" row, blank
   rows, trailing spaces), `parseKhateebCsv` returns a `Map<YYYY-MM-DD, {first, second}>` for Fridays
@@ -60,12 +66,14 @@ keys, so the field is optional and backward compatible: older app copies ignore 
 - Depends on: none
 
 ### T3: Hosting cache headers
+
 - Files: firebase.json
 - Test: a small node check (in functions/test or a script under scripts/) asserts the header rules:
   `/` and extensionless routes are no-cache, and `/_expo/static/**` is immutable.
 - Depends on: none
 
 ### T4: Sync attaches khateebs
+
 - Files: functions/src/sync.ts, functions/src/sync.test.ts, functions/src/index.ts
 - Test: `syncSchedules` with a `fetchKhateebs` stub sets `khateeb` on Friday congregations by
   order: first name on congregation 1, second on 2, null when missing. When the stub throws, existing
@@ -74,6 +82,7 @@ keys, so the field is optional and backward compatible: older app copies ignore 
 - Depends on: T1, T2
 
 ### T5: App domain and view model
+
 - Files: src/domain/types.ts, src/domain/time.ts, src/domain/time.test.ts,
   src/features/today/viewModel.ts, src/features/today/viewModel.test.ts, src/data/demoSource.ts
 - Test: resolving a Friday doc carries `khateeb` through to `ResolvedDay.jumuah`. View-model
@@ -81,6 +90,7 @@ keys, so the field is optional and backward compatible: older app copies ignore 
 - Depends on: T1
 
 ### T6: UI
+
 - Files: src/features/today/components/JumuahSection.tsx, src/features/today/components/PrayerList.tsx,
   src/features/jumuah/JumuahScreen.tsx, plus their tests (TodayScreen.test.tsx,
   JumuahScreen.test.tsx, DayScreen.test.tsx)
@@ -90,17 +100,20 @@ keys, so the field is optional and backward compatible: older app copies ignore 
 - Depends on: T5
 
 ### T7: Docs
+
 - Files: README.md, docs/architecture.md
 - Test: n/a (docs). Describe the sheet source, the secret, and the column rule.
 - Depends on: T4
 
 ## Rollout (after merge, each step needs the user's approval)
+
 1. Set secret `KHUTBAH_SHEET_CSV_URL` (the CSV export URL for the schedule tab).
 2. Deploy `syncMasjidal` and give the compute service account access to the new secret.
 3. Run the sync once from Cloud Scheduler (one Masjidal call, same as a normal night).
 4. `npm run deploy:web` (also ships the cache-header fix).
 
 ## Risks
+
 - **Someone renames or moves the header columns:** parsing is header-driven. If no header is found
   it throws, and stored names are kept, with a warning in the logs.
 - **The sheet stops being link-shared:** the fetch returns non-200 or an HTML login page. That's
