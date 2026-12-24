@@ -215,6 +215,23 @@ describe('SettingsScreen', () => {
       expect(screen.getByText('(765) 233-2878')).toBeTruthy();
     });
 
+    it('labels every link by name, each with a second line', async () => {
+      await setup();
+      for (const [label, detail] of [
+        ['Website', 'masjidisgl.org'],
+        ['Phone', '(765) 233-2878'],
+        ['Instagram', '@isgllafayette'],
+        ['YouTube', '@ISGL'],
+      ] as const) {
+        const row = screen.getByRole('link', {
+          name: new RegExp(label === 'Phone' ? 'Call' : label, 'i'),
+        });
+        expect(within(row).getByText(label)).toBeTruthy();
+        expect(within(row).getByText(detail)).toBeTruthy();
+      }
+      expect(screen.getAllByText('Community group')).toHaveLength(2);
+    });
+
     it('does not crash when a link cannot be opened', async () => {
       const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
       await setup();

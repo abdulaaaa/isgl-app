@@ -330,7 +330,7 @@ export function SettingsScreen() {
         <Section title="Contact & community" name="contact">
           <LinkRow
             icon="globe"
-            label="Official website"
+            label="Website"
             detail="masjidisgl.org"
             url={MASJID.contact.website}
             accessibilityLabel="ISGL official website"
@@ -344,26 +344,29 @@ export function SettingsScreen() {
           />
           <LinkRow
             icon="phone"
-            label="Call"
+            label="Phone"
             detail={MASJID.contact.phoneDisplay}
             url={`tel:${MASJID.contact.phoneE164}`}
             accessibilityLabel="Call ISGL"
           />
           <LinkRow
             icon="chat"
-            label="WhatsApp group"
+            label="WhatsApp"
+            detail="Community group"
             url={MASJID.contact.whatsappGroup}
             accessibilityLabel="ISGL WhatsApp group"
           />
           <LinkRow
             icon="group"
-            label="Facebook group"
+            label="Facebook"
+            detail="Community group"
             url={MASJID.contact.facebookGroup}
             accessibilityLabel="ISGL Facebook group"
           />
           <LinkRow
             icon="camera"
             label="Instagram"
+            detail="@isgllafayette"
             url={MASJID.contact.instagram}
             accessibilityLabel="ISGL on Instagram"
           />
