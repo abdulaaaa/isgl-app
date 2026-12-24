@@ -68,13 +68,26 @@ export function SkyHeader({ sky, timeline, arcEvents, arcNow, width, height }: P
               alignSelf: 'flex-start',
               paddingHorizontal: tokens.spacing[4],
               minHeight: tokens.minTouchTarget - 8,
+              flexDirection: 'row',
+              alignItems: 'baseline',
               justifyContent: 'center',
+              gap: tokens.spacing[2],
+              paddingVertical: tokens.spacing[1],
               borderRadius: tokens.radii.pill,
               backgroundColor: palette.surfaceMuted,
             }}
           >
-            <Text style={[type.callout, { color: palette.ink }]}>
-              {next.label} in <Text style={timeText}>{remaining.text}</Text>
+            <Text
+              testID="countdown-label"
+              importantForAccessibility="no"
+              style={[type.caption, { color: palette.inkMuted }]}
+            >{`${next.label} in`}</Text>
+            <Text
+              testID="countdown-time"
+              importantForAccessibility="no"
+              style={[type.headline, timeText, { color: palette.ink }]}
+            >
+              {remaining.text}
             </Text>
           </View>
         ) : null}

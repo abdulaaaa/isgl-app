@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react';
 import { Linking, Pressable, Switch, Text, View } from 'react-native';
 
-import { fontFamily, useTheme } from '../../ui/theme';
+import { Icon, type IconName } from '../../ui/Icon';
+import { SegmentedControl } from '../../ui/SegmentedControl';
+import { tokens, useTheme } from '../../ui/theme';
 
 export function Section({
   title,
+  name,
   footer,
   children,
 }: {
   title: string;
+  name: string;
   footer?: string;
   children: ReactNode;
 }) {
@@ -21,7 +25,18 @@ export function Section({
       >
         {title}
       </Text>
-      <View style={{ borderTopWidth: 1, borderTopColor: palette.hairline }}>{children}</View>
+      <View
+        testID={`settings-group-${name}`}
+        style={{
+          marginHorizontal: 16,
+          backgroundColor: palette.surface,
+          borderRadius: tokens.radii.md,
+          overflow: 'hidden',
+        }}
+      >
+        {/* Negative margin clips the last row's hairline inside the card. */}
+        <View style={{ marginBottom: -1, paddingVertical: 4 }}>{children}</View>
+      </View>
       {footer ? (
         <Text
           style={[type.caption, { color: palette.inkMuted, paddingHorizontal: 16, paddingTop: 8 }]}
@@ -183,52 +198,15 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   testIDPrefix: string;
 }) {
-  const { palette, type } = useTheme();
   return (
-    <View
-      accessibilityRole="tablist"
+    <SegmentedControl
       accessibilityLabel={label}
-      style={{
-        flexDirection: 'row',
-        backgroundColor: palette.surfaceMuted,
-        borderRadius: 12,
-        padding: 2,
-        marginHorizontal: 16,
-        marginVertical: 8,
-      }}
-    >
-      {options.map((o) => {
-        const selected = o.key === value;
-        return (
-          <Pressable
-            key={o.key}
-            testID={`${testIDPrefix}-${o.key}`}
-            accessibilityRole="tab"
-            accessibilityState={{ selected }}
-            onPress={() => onChange(o.key)}
-            style={{
-              flex: 1,
-              minHeight: 44,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 10,
-              paddingHorizontal: 4,
-              backgroundColor: selected ? palette.surface : 'transparent',
-            }}
-          >
-            <Text
-              style={[
-                type.callout,
-                { color: selected ? palette.ink : palette.inkMuted, textAlign: 'center' },
-                selected ? { fontFamily: fontFamily.semibold } : null,
-              ]}
-            >
-              {o.label}
-            </Text>
-          </Pressable>
-        );
-      })}
-    </View>
+      options={options}
+      value={value}
+      onChange={onChange}
+      testIDPrefix={testIDPrefix}
+      style={{ marginHorizontal: 16, marginVertical: 8 }}
+    />
   );
 }
 
@@ -238,7 +216,9 @@ export function LinkRow({
   detail,
   url,
   accessibilityLabel,
+  icon,
 }: {
+  icon: IconName;
   label: string;
   detail?: string;
   url: string;
@@ -255,12 +235,14 @@ export function LinkRow({
       }}
     >
       <Row>
-        <View style={{ flex: 1 }}>
-          <Text style={[type.body, { color: palette.accent }]}>{label}</Text>
+        <Icon name={icon} size={20} color={palette.accent} />
+        <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+          <Text style={[type.body, { color: palette.ink }]}>{label}</Text>
           {detail ? (
             <Text style={[type.caption, { color: palette.inkMuted }]}>{detail}</Text>
           ) : null}
         </View>
+        <Icon name="external" size={16} color={palette.inkMuted} />
       </Row>
     </Pressable>
   );

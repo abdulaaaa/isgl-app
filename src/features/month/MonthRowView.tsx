@@ -96,7 +96,8 @@ export function MonthRowView({
     >
       {row.isToday ? (
         <View
-          testID="today-accent"
+          testID="today-row"
+          accessibilityLabel="Today"
           style={{
             position: 'absolute',
             left: 0,

@@ -1,6 +1,6 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -18,7 +18,8 @@ import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { addMonths, localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
-import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
+import { SegmentedControl } from '../../ui/SegmentedControl';
+import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import { needsFreshnessNotice } from '../today/viewModel';
 import { MonthRowView, type Columns } from './MonthRowView';
 import {
@@ -74,6 +75,30 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
     () => (doc ? buildMonthRows(doc, { todayDate, hijriOffset }) : []),
     [doc, todayDate, hijriOffset],
   );
+
+  const listRef = useRef<FlatList<MonthRow>>(null);
+  const scrolledFor = useRef<string | null>(null);
+  // On web the list may not be laid out yet when the rows first render, so the first scroll can
+  // be a no-op; the pending index is scrolled to again once the list reports its content size.
+  const pendingScroll = useRef<number | null>(null);
+  const todayIndex = month === currentMonth ? rows.findIndex((r) => r.isToday) : -1;
+  useEffect(() => {
+    if (todayIndex < 0) {
+      scrolledFor.current = null;
+      pendingScroll.current = null;
+      return;
+    }
+    if (scrolledFor.current === month) return;
+    scrolledFor.current = month;
+    pendingScroll.current = todayIndex;
+    listRef.current?.scrollToIndex({ index: todayIndex, viewPosition: 0, animated: false });
+  }, [todayIndex, month]);
+  const onContentSizeChange = () => {
+    const index = pendingScroll.current;
+    if (index === null) return;
+    pendingScroll.current = null;
+    listRef.current?.scrollToIndex({ index, viewPosition: 0, animated: false });
+  };
 
   const columns = columnsFor(view);
   const wide = fontScale > 1.3;
@@ -136,46 +161,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
         {navButton('Previous month', '\u2039', -1)}
         {navButton('Next month', '\u203A', 1)}
       </View>
-      <View
-        accessibilityRole="tablist"
-        style={{
-          flexDirection: 'row',
-          backgroundColor: palette.surfaceMuted,
-          borderRadius: 12,
-          padding: 2,
-          marginTop: 12,
-        }}
-      >
-        {VIEWS.map((v) => {
-          const selected = v.key === view;
-          return (
-            <Pressable
-              key={v.key}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => setView(v.key)}
-              style={{
-                flex: 1,
-                minHeight: 44,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: 10,
-                backgroundColor: selected ? palette.surface : 'transparent',
-              }}
-            >
-              <Text
-                style={[
-                  type.callout,
-                  { color: selected ? palette.ink : palette.inkMuted },
-                  selected ? { fontFamily: fontFamily.semibold } : null,
-                ]}
-              >
-                {v.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <SegmentedControl options={VIEWS} value={view} onChange={setView} style={{ marginTop: 12 }} />
       {banner ? (
         <Text style={[type.caption, { color: palette.inkMuted, marginTop: 8 }]}>{banner}</Text>
       ) : null}
@@ -256,6 +242,12 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   } else {
     body = (
       <FlatList<MonthRow>
+        ref={listRef}
+        testID="month-list"
+        onContentSizeChange={onContentSizeChange}
+        onScrollToIndexFailed={({ index, averageItemLength }) =>
+          listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
+        }
         data={rows}
         keyExtractor={(r) => r.date}
         extraData={{ view, expanded }}

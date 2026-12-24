@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
+import { Icon } from '../../../ui/Icon';
 import { timeText, useTheme } from '../../../ui/theme';
 import type { JumuahInfo } from '../viewModel';
 
@@ -38,13 +39,16 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
         onPress={open}
         style={{
           minHeight: tokens.minTouchTarget,
-          justifyContent: 'center',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: tokens.spacing[2],
           paddingHorizontal: tokens.spacing[6],
         }}
       >
-        <Text style={[type.callout, timeText, { color: palette.ink }]}>
+        <Text style={[type.callout, timeText, { flex: 1, color: palette.ink }]}>
           {`Jumu\u2019ah \u00b7 ${info.dateLabel} \u00b7 ${times.join(' \u00b7 ')}`}
         </Text>
+        <Icon name="chevron" size={16} color={palette.inkMuted} />
       </Pressable>
     );
   }
