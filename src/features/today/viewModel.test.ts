@@ -157,7 +157,7 @@ describe('buildTodayRows on Friday', () => {
       { label: "2nd Jumu'ah", time: '1:30 PM', khateeb: 'Unknown' },
     ]);
     expect(j.a11yLabel).toBe(
-      "Jumu'ah. Dhuhr Athan 12:48 PM. Congregations: 1st Jumu'ah 12:45 PM, khateeb Unknown, 2nd Jumu'ah 1:30 PM, khateeb Unknown. Next.",
+      "Jumu'ah. Dhuhr Athan 12:48 PM. Congregations: 1st Jumu'ah 12:45 PM, khateeb Unknown; 2nd Jumu'ah 1:30 PM, khateeb Unknown. Next.",
     );
   });
 
