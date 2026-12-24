@@ -9,6 +9,7 @@ import { addLocalDays } from '../../domain/time';
 import { useExtraTimes, useStableDay } from '../../hooks/useExtraTimes';
 import { useSkyState } from '../../hooks/useSkyState';
 import { useSettings } from '../../state/settings';
+import { Icon } from '../../ui/Icon';
 import { useTheme } from '../../ui/theme';
 import { DateSwitcher } from './components/DateSwitcher';
 import { JumuahSection } from './components/JumuahSection';
@@ -154,7 +155,7 @@ export default function TodayScreen() {
         }}
       >
         <Text style={[type.callout, { color: palette.ink }]}>Monthly timetable</Text>
-        <Text style={[type.callout, { color: palette.accent }]}>{'\u203a'}</Text>
+        <Icon name="chevron" size={16} color={palette.inkMuted} />
       </Pressable>
     </ScrollView>
   );

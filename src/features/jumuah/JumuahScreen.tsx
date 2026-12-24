@@ -1,4 +1,4 @@
-import { ScrollView, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { MASJID } from '../../config/masjid';
 import { formatRemaining } from '../../domain/countdown';
@@ -8,6 +8,7 @@ import { useDaySchedule } from '../../data/useDaySchedule';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
 import { BackBar } from '../../ui/BackBar';
+import { Icon } from '../../ui/Icon';
 import { timeText, useTheme } from '../../ui/theme';
 import { useToday } from '../today/hooks';
 import {
@@ -126,6 +127,21 @@ export default function JumuahScreen() {
           </Text>
         ) : null}
         <Text style={[type.callout, { color: palette.inkMuted }]}>{MASJID.address}</Text>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Directions to ISGL"
+          onPress={() => void Linking.openURL(MASJID.mapsUrl).catch(() => undefined)}
+          style={{
+            minHeight: tokens.minTouchTarget,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: tokens.spacing[2],
+          }}
+        >
+          <Icon name="directions" size={18} color={palette.accent} />
+          <Text style={[type.callout, { flex: 1, color: palette.ink }]}>Directions</Text>
+          <Icon name="external" size={16} color={palette.inkMuted} />
+        </Pressable>
       </View>
       {nextAt ? <Countdown target={nextAt} /> : null}
       <Congregations info={info} large />
