@@ -34,6 +34,20 @@ describe('ScreenBackground', () => {
     // The backdrop comes before the content, so the content paints on top of it.
     const root = screen.toJSON() as ReactTestRendererJSON;
     const order = (root.children ?? []).map((c) => (typeof c === 'string' ? c : c.type));
-    expect(order).toEqual(['View', 'Text']);
+    expect(order).toEqual(['View', 'View']);
+    expect((root.children![0] as ReactTestRendererJSON).props.testID).toBe('screen-background');
+  });
+
+  it('centres content in a phone-width column on wide screens', async () => {
+    await render(
+      <ThemeProvider appearance="light" skyPhase="midday">
+        <ScreenBackground>
+          <Text>content</Text>
+        </ScreenBackground>
+      </ThemeProvider>,
+    );
+    const root = screen.toJSON() as ReactTestRendererJSON;
+    const column = root.children![1] as ReactTestRendererJSON;
+    expect(column.props.style).toMatchObject({ maxWidth: 560, alignSelf: 'center' });
   });
 });

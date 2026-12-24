@@ -51,6 +51,8 @@ const STAR_LEVEL: Record<SkyPhase, number> = {
   lastThird: 1,
 };
 
+export const MOON_THROUGH_CLOUD = 0.3;
+
 type Look = {
   palette: Palette;
   stars: number;
@@ -97,7 +99,9 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
   const still = reducedMotion ?? systemReduced;
   const { sun, moon, phase } = state;
   const wl = lookForWeather(weather, phase);
-  const showMoon = moon.aboveHorizon && !sun.aboveHorizon && wl.cloudCover <= 0.85;
+  const moonUp = moon.aboveHorizon && !sun.aboveHorizon;
+  // Under heavy cloud the moon glows faintly through instead of vanishing, so its phase still shows.
+  const moonLevel = !moonUp ? 0 : wl.cloudCover > 0.85 ? MOON_THROUGH_CLOUD : 1;
 
   // One transition progress (0 = previous look, 1 = current) drives every layer.
   const fade = useSharedValue(1);
@@ -105,7 +109,7 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
     palette,
     stars: STAR_LEVEL[phase] * wl.dimStars,
     sun: sun.aboveHorizon && !wl.hideSun ? 1 : 0,
-    moon: showMoon ? 1 : 0,
+    moon: moonLevel,
     cover: wl.cloudCover,
     tone: wl.cloudTone,
     rain: wl.rain,

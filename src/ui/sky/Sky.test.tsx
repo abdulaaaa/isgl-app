@@ -4,8 +4,7 @@ import { AppState } from 'react-native';
 import type { SkyState } from '../../domain/sky';
 import { dark, light, skyPalettes, type SkyPhase } from '../theme';
 import type { Weather, WeatherCondition } from '../../domain/weather';
-import { DayArc } from './DayArc';
-import { Sky } from './Sky';
+import { MOON_THROUGH_CLOUD, Sky } from './Sky';
 import { reanimatedSpies } from './testMocks';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -249,6 +248,10 @@ describe('<Sky> weather', () => {
       fog: findAll(json, 'SkiaOval').filter((o) => o.props.width === 390 * 1.4).length,
       lightning: findAll(json, 'SkiaRect').filter((r) => r.props.color === '#f4f7ff').length,
       moon: findAll(json, 'SkiaCircle').filter((c) => c.props.r > 50).length,
+      // Opacity of the moon's outer group (the first group holding the moon disc).
+      moonOpacity: findAll(json, 'SkiaGroup').find((g) =>
+        findAll(g, 'SkiaCircle').some((c) => c.props.r > 50),
+      )?.props.opacity?.value as number | undefined,
     };
   };
 
@@ -279,9 +282,13 @@ describe('<Sky> weather', () => {
     expect(r.lightning).toBe(1);
     expect(r.rain).toBe(1);
   });
-  it('shows the moon at night and hides it under heavy overcast', async () => {
-    expect((await draw('night', null)).moon).toBeGreaterThan(0);
-    expect((await draw('night', weather('overcast'))).moon).toBe(0);
+  it('shows the moon at night, glowing faintly through heavy overcast', async () => {
+    const clear = await draw('night', null);
+    expect(clear.moon).toBeGreaterThan(0);
+    expect(clear.moonOpacity).toBe(1);
+    const overcast = await draw('night', weather('overcast'));
+    expect(overcast.moon).toBeGreaterThan(0);
+    expect(overcast.moonOpacity).toBeCloseTo(MOON_THROUGH_CLOUD, 5);
   });
   it('reduced motion stops the clock and draws no lightning', async () => {
     const r = await draw('night', weather('thunder'), true);
@@ -303,35 +310,5 @@ describe('<Sky> weather', () => {
       />,
     );
     expect(reanimatedSpies.withTiming).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('<DayArc>', () => {
-  const at = (h: number, m = 0) => new Date(2026, 11, 23, h, m);
-  const events = [
-    { id: 'fajr', at: at(6, 15), label: 'Fajr', kind: 'athan' },
-    { id: 'sunrise', at: at(7, 45), label: 'Sunrise', kind: 'sun' },
-    { id: 'dhuhr', at: at(12, 20), label: 'Dhuhr', kind: 'athan' },
-    { id: 'asr', at: at(14, 30), label: 'Asr', kind: 'athan' },
-    { id: 'maghrib', at: at(16, 40), label: 'Maghrib', kind: 'athan' },
-    { id: 'isha', at: at(18, 5), label: 'Isha', kind: 'athan' },
-  ];
-
-  it('renders with now in the middle and is decorative', async () => {
-    const { toJSON } = await render(
-      <DayArc events={events} width={340} height={90} now={at(13)} palette={light} />,
-    );
-    const json = JSON.stringify(toJSON());
-    expect(json).toContain('no-hide-descendants');
-    expect(json).toContain('"accessibilityElementsHidden":true');
-    // one dot per event plus the two "now" circles
-    expect((json.match(/SkiaCircle/g) ?? []).length).toBe(events.length + 2);
-  });
-
-  it('renders with no events', async () => {
-    const { toJSON } = await render(
-      <DayArc events={[]} width={340} height={90} now={at(13)} palette={dark} />,
-    );
-    expect(toJSON()).toBeTruthy();
   });
 });

@@ -123,11 +123,8 @@ export default function DayScreen({ date }: { date: string | undefined }) {
             {banner}
           </Text>
         ) : null}
-        {day ? (
-          <Glass style={{ marginHorizontal: tokens.spacing[4] }}>
-            <PrayerList rows={rows} night={night} />
-          </Glass>
-        ) : null}
+        {/* PrayerList draws its own glass card. */}
+        {day ? <PrayerList rows={rows} night={night} /> : null}
       </>
     );
   }

@@ -27,6 +27,16 @@ jest.mock('expo-symbols', () => {
   return { SymbolView: (props: object) => <MockView testID="symbol" {...props} /> };
 });
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
+const mockWeather = { current: null as null | Record<string, unknown> };
+jest.mock('../../hooks/useWeather', () => ({ useWeather: () => mockWeather.current }));
+
+/** Visible text of the rolling countdown: digits and units, in order. */
+function rolledText(root: ReturnType<typeof screen.getByTestId>): string {
+  return within(root)
+    .getAllByTestId('rn-char', { includeHiddenElements: true })
+    .map((n) => String(n.props.children))
+    .join('');
+}
 
 // Wednesday 23 Dec 2026, 11:30 in Indianapolis (UTC-5).
 const NOW = new Date('2026-12-23T16:30:00Z');
@@ -118,13 +128,59 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
+afterEach(() => {
+  mockWeather.current = null;
+});
+
 describe('TodayScreen', () => {
+  it('draws the 24-hour sky dial with the passed and next prayers', async () => {
+    await renderToday();
+    expect(
+      await screen.findByLabelText(/^Day dial\. Passed: Fajr\. Next: Dhuhr at 12:47 PM\.$/),
+    ).toBeTruthy();
+  });
+
+  it('shows the moon phase, and the weather when it is known', async () => {
+    await renderToday();
+    expect(await screen.findByLabelText(/moon, \d+ percent lit$/)).toBeTruthy();
+    expect(screen.queryByTestId('weather-chip')).toBeNull();
+  });
+
+  it('shows a weather chip with temperature and conditions', async () => {
+    mockWeather.current = {
+      condition: 'snow',
+      intensity: 'light',
+      freezing: false,
+      cloudCover: 1,
+      temperatureF: 28.4,
+      isDay: true,
+      observedAt: NOW,
+    };
+    await renderToday();
+    expect(
+      await screen.findByLabelText('Weather at the masjid: Light snow, 28 degrees Fahrenheit'),
+    ).toBeTruthy();
+  });
+
+  it('shows Arabic prayer names under the English ones', async () => {
+    await renderToday();
+    await screen.findByLabelText(/^Fajr\. /);
+    expect(
+      screen.getByText('\u0627\u0644\u0641\u062c\u0631', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/\u0627\u0644\u0645\u063a\u0631\u0628/, { includeHiddenElements: true }),
+    ).toBeTruthy();
+  });
+
   it('shows the current period, live countdown and row states', async () => {
     await renderToday();
     expect(await screen.findByRole('header', { name: 'Duha' })).toBeTruthy();
     // 11:30 -> Dhuhr athan 12:47 = 1h 17m 00s
     expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, 0 seconds')).toBeTruthy();
-    expect(screen.getByText('1h 17m 00s')).toBeTruthy();
+    expect(rolledText(screen.getByTestId('countdown-time', { includeHiddenElements: true }))).toBe(
+      '1h 17m 00s',
+    );
 
     expect(
       screen.getByLabelText('Fajr. Athan 6:46 AM, Iqamah 7:15 AM. Time has passed.'),
@@ -140,10 +196,12 @@ describe('TodayScreen', () => {
 
   it('splits the countdown into a small label and a larger time', async () => {
     await renderToday();
-    const label = await screen.findByTestId('countdown-label');
-    const time = screen.getByTestId('countdown-time');
+    const label = await screen.findByTestId('countdown-label', { includeHiddenElements: true });
+    const root = screen.getByTestId('countdown-time', { includeHiddenElements: true });
     expect(label.props.children).toBe('Dhuhr Athan in');
-    expect(time.props.children).toBe('1h 17m 00s');
+    expect(rolledText(root)).toBe('1h 17m 00s');
+    // The first rolled character is a digit, drawn in the large numeral style.
+    const time = within(root).getAllByTestId('rn-char', { includeHiddenElements: true })[0]!;
     const size = (n: { props: Record<string, any> }) =>
       (Object.assign({}, ...[n.props.style].flat(5).filter(Boolean)) as { fontSize: number })
         .fontSize;
@@ -164,7 +222,7 @@ describe('TodayScreen', () => {
     await renderToday();
     expect(await screen.findByText('Wednesday 23 December')).toBeTruthy();
     expect(await screen.findByText(/14 Rajab 1448/)).toBeTruthy();
-    expect(screen.getByText(/· calculated/)).toBeTruthy();
+    expect(screen.getByText(/1448 · calculated$/)).toBeTruthy();
     expect(screen.queryByLabelText('Go to today')).toBeNull();
   });
 

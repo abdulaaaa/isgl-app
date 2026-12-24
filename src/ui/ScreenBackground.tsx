@@ -2,6 +2,7 @@ import { Canvas, LinearGradient, Rect, vec } from '@shopify/react-native-skia';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { MAX_CONTENT_WIDTH } from './tabs';
 import { useTheme } from './theme';
 
 /**
@@ -34,7 +35,10 @@ export function ScreenBackground({ children }: { children?: ReactNode }) {
           </Rect>
         </Canvas>
       </View>
-      {children}
+      {/* Wide screens (web, tablets) get a centred phone-width column. */}
+      <View style={{ flex: 1, width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
+        {children}
+      </View>
     </View>
   );
 }
