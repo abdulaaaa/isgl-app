@@ -237,7 +237,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
       numberOfLines={1}
       style={[
         type.callout,
-        { width: 84, color: muted ? palette.inkMuted : palette.accent, paddingRight: 8 },
+        { width: 96, color: muted ? palette.inkMuted : palette.accent, paddingRight: 8 },
       ]}
     >
       {label}
