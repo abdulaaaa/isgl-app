@@ -30,6 +30,8 @@ function parseCsv(text: string): string[][] {
       field = '';
     } else field += c;
   }
+  // A quote still open at the end means the download was cut off: fail, so stored names are kept.
+  if (quoted) throw new Error('Khutbah sheet CSV is malformed (unterminated quoted field)');
   if (field !== '' || row.length > 0) {
     row.push(field);
     rows.push(row);

@@ -51,6 +51,13 @@ describe('parseKhateebCsv', () => {
   });
 });
 
+describe('malformed CSV', () => {
+  it('rejects a quoted field that never closes (a truncated download)', () => {
+    const header = 'Date,First Khutbah,,,,,Second Khutbah\n';
+    expect(() => parseKhateebCsv(`${header}12/25/2026,"Ali Exam`)).toThrow(/unterminated/i);
+  });
+});
+
 describe('fetchKhateebs', () => {
   const resp = (status: number, type: string, body: string) =>
     (async () =>
