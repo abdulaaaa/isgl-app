@@ -6,7 +6,8 @@ import {
   type FobRequest,
   type MemberAction,
 } from '../../../shared/fobs';
-import { handleMember, type Member, type MemberDeps, type MemberReplies } from './member';
+import type { MemberReplies } from '../../../shared/fobReplies';
+import { handleMember, type Member, type MemberDeps } from './member';
 import { memoryFobStore } from './memoryStore.testutil';
 import { personKey } from './store';
 
@@ -102,6 +103,7 @@ function setup(over: Partial<MemberDeps> = {}) {
     now: () => clock.now,
     readPinDirectory: jest.fn(async () => schedule()),
     isManager: jest.fn(async () => false),
+    hasPortalLogin: jest.fn(async () => false),
     deleteAuthUser: jest.fn(async () => {}),
     ...over,
   };
@@ -793,7 +795,7 @@ describe('deleteAccount', () => {
   });
 
   it('refuses a manager and changes nothing', async () => {
-    const t = withHistory({ isManager: async () => true });
+    const t = withHistory({ hasPortalLogin: async () => true });
     await expect(t.call(erase)).rejects.toMatchObject({ code: 'manager-account' });
     expect(t.mem.writes()).toBe(0);
     expect(t.deps.deleteAuthUser).not.toHaveBeenCalled();
@@ -819,5 +821,17 @@ describe('repeat portal records of one fob', () => {
     expect(t.getFob('42')).toMatchObject({ status: 'lost', doorUpdate: { state: 'needed' } });
     await t.call({ action: 'cancelRequest', requestId: asked.id });
     await expect(t.call(askFob)).resolves.toBeDefined();
+  });
+
+  it('cancelling before pickup closes them all', async () => {
+    const t = setup();
+    const row = { source: 'portal', status: 'ready', fobKey: '42' } as const;
+    t.put(request('main', row), request('extra', row));
+    t.putFob('42', fob('main', { otherRequestIds: ['extra'] }));
+    await t.call({ action: 'cancelRequest', requestId: 'main' });
+    expect(t.getFob('42')).toBeNull();
+    for (const id of ['main', 'extra']) {
+      expect(t.req(id)).toMatchObject({ status: 'cancelled', fobKey: null });
+    }
   });
 });

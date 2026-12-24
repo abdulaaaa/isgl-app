@@ -1,4 +1,5 @@
-import type { Fob, FobRequest, FobStatus } from '../../../shared/fobs';
+import { canTransition, type Fob, type FobRequest, type FobStatus } from '../../../shared/fobs';
+import type { FobTx } from './store';
 
 const ENDED: readonly string[] = ['rejected', 'cancelled', 'returned', 'lost', 'revoked'];
 
@@ -43,4 +44,30 @@ export function changeFobStatus(f: Fob, status: FobStatus, r: FobRequest, now: n
     updatedAt: now,
   };
   return r.accountDeleted && ENDED.includes(status) ? scrubFob(next) : next;
+}
+
+/** The holder's other portal records of the same fob. Read these before writing anything. */
+export async function repeatsOf(tx: FobTx, fob: Fob | undefined): Promise<FobRequest[]> {
+  const found: FobRequest[] = [];
+  for (const id of fob?.otherRequestIds ?? []) {
+    const r = await tx.request(id);
+    if (r) found.push(r);
+  }
+  return found;
+}
+
+/** Keeps the repeat records in step with the fob. The history stays on the main request. */
+export function moveRepeats(tx: FobTx, repeats: FobRequest[], to: FobStatus, now: number) {
+  for (const r of repeats) {
+    if (canTransition(r.kind, r.status, to)) tx.putRequest(changeRequest(r, { status: to }, now));
+  }
+}
+
+/** A fob that was never handed over is free again, so its repeat records have nothing to wait for. */
+export function closeRepeats(tx: FobTx, repeats: FobRequest[], now: number) {
+  for (const r of repeats) {
+    if (canTransition(r.kind, r.status, 'cancelled')) {
+      tx.putRequest(changeRequest(r, { status: 'cancelled', fobKey: null }, now));
+    }
+  }
 }

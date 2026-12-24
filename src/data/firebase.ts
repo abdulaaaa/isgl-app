@@ -36,7 +36,7 @@ export function getFirebaseApp(): FirebaseApp {
 export function getDb(): Firestore {
   const db = getFirestore(getFirebaseApp());
   if (!emulatorConnected && isEmulatorMode()) {
-    connectFirestoreEmulator(db, EMULATOR_HOST, 8080);
+    connectFirestoreEmulator(db, EMULATOR_HOST, 8085);
     emulatorConnected = true;
   }
   return db;

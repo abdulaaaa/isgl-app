@@ -57,7 +57,7 @@ describe('hosting rewrites', () => {
       scripts: Record<string, string>;
     };
     expect(pkg.scripts['deploy:web']).toContain(
-      '--only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,hosting',
+      '--only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,hosting',
     );
   });
 });
