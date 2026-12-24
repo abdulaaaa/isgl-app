@@ -1,4 +1,11 @@
-import { Canvas, interpolateColors, LinearGradient, Rect, vec } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Group,
+  interpolateColors,
+  LinearGradient,
+  Rect,
+  vec,
+} from '@shopify/react-native-skia';
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import {
@@ -10,13 +17,20 @@ import {
 } from 'react-native-reanimated';
 
 import type { SkyState } from '../../domain/sky';
+import type { Weather } from '../../domain/weather';
 import { motion, type Palette, type SkyPhase } from '../theme';
-import { Clouds } from './Clouds';
 import { moonPosition, stepClock, sunPosition } from './geometry';
 import { Horizon } from './Horizon';
 import { Moon } from './Moon';
 import { Stars } from './Stars';
 import { Sun } from './Sun';
+import { useBlendedNumber } from './blend';
+import { CloudDeck } from './weather/CloudDeck';
+import { Fog } from './weather/Fog';
+import { Lightning } from './weather/Lightning';
+import { Rain } from './weather/Rain';
+import { Snow } from './weather/Snow';
+import { lookForWeather } from './weatherLook';
 
 /** Length of the shared clock loop. Twinkle cycles are whole numbers per loop. */
 export const SKY_CLOCK_MS = 120_000;
@@ -37,28 +51,39 @@ const STAR_LEVEL: Record<SkyPhase, number> = {
   lastThird: 1,
 };
 
-const CLOUD_LEVEL: Record<SkyPhase, number> = {
-  preDawn: 0,
-  fajrTwilight: 0,
-  sunrise: 0.7,
-  morning: 1,
-  midday: 1,
-  afternoon: 1,
-  goldenHour: 0.8,
-  sunset: 0.6,
-  eveningTwilight: 0,
-  night: 0,
-  lastThird: 0,
-};
+export const MOON_THROUGH_CLOUD = 0.3;
 
-type Look = { palette: Palette; stars: number; clouds: number; sun: number; moon: number };
+type Look = {
+  palette: Palette;
+  stars: number;
+  sun: number;
+  moon: number;
+  cover: number;
+  tone: 'light' | 'grey' | 'dark';
+  rain: number;
+  snow: number;
+  fog: number;
+  lightning: number;
+};
 
 const sameLook = (a: Look, b: Look) =>
   a.palette === b.palette &&
   a.stars === b.stars &&
-  a.clouds === b.clouds &&
   a.sun === b.sun &&
-  a.moon === b.moon;
+  a.moon === b.moon &&
+  a.cover === b.cover &&
+  a.tone === b.tone &&
+  a.rain === b.rain &&
+  a.snow === b.snow &&
+  a.fog === b.fog &&
+  a.lightning === b.lightning;
+
+const CLOUD_TONES = {
+  day: { light: '#FFFFFF', grey: '#9AA3B2', dark: '#4A5163' },
+  night: { light: '#8E9AB8', grey: '#4B5470', dark: '#262C40' },
+} as const;
+const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6' } as const;
+const SNOW_COLOR = { day: '#FFFFFF', night: '#E8EEFA' } as const;
 
 type Props = {
   state: SkyState;
@@ -66,22 +91,31 @@ type Props = {
   width: number;
   height: number;
   reducedMotion?: boolean;
+  weather?: Weather | null;
 };
 
-export function Sky({ state, palette, width, height, reducedMotion }: Props) {
+export function Sky({ state, palette, width, height, reducedMotion, weather = null }: Props) {
   const systemReduced = useReducedMotion();
   const still = reducedMotion ?? systemReduced;
   const { sun, moon, phase } = state;
-  const showMoon = moon.aboveHorizon && !sun.aboveHorizon;
+  const wl = lookForWeather(weather, phase);
+  const moonUp = moon.aboveHorizon && !sun.aboveHorizon;
+  // Under heavy cloud the moon glows faintly through instead of vanishing, so its phase still shows.
+  const moonLevel = !moonUp ? 0 : wl.cloudCover > 0.85 ? MOON_THROUGH_CLOUD : 1;
 
   // One transition progress (0 = previous look, 1 = current) drives every layer.
   const fade = useSharedValue(1);
   const look: Look = {
     palette,
-    stars: STAR_LEVEL[phase],
-    clouds: CLOUD_LEVEL[phase],
-    sun: sun.aboveHorizon ? 1 : 0,
-    moon: showMoon ? 1 : 0,
+    stars: STAR_LEVEL[phase] * wl.dimStars,
+    sun: sun.aboveHorizon && !wl.hideSun ? 1 : 0,
+    moon: moonLevel,
+    cover: wl.cloudCover,
+    tone: wl.cloudTone,
+    rain: wl.rain,
+    snow: wl.snow,
+    fog: wl.fog,
+    lightning: wl.lightning,
   };
   const [pair, setPair] = useState({ from: look, to: look });
   if (!sameLook(pair.to, look)) setPair({ from: pair.to, to: look });
@@ -134,6 +168,20 @@ export function Sky({ state, palette, width, height, reducedMotion }: Props) {
     interpolateColors(fade.value, [0, 1], [from.palette.skyBottom, to.palette.skyBottom]),
   ]);
 
+  const presence = (k: 'cover' | 'rain' | 'snow' | 'fog' | 'lightning') => ({
+    from: from[k] > 0 ? 1 : 0,
+    to: to[k] > 0 ? 1 : 0,
+  });
+  const coverOp = useBlendedNumber(fade, presence('cover').from, presence('cover').to);
+  const rainOp = useBlendedNumber(fade, presence('rain').from, presence('rain').to);
+  const snowOp = useBlendedNumber(fade, presence('snow').from, presence('snow').to);
+  const fogOp = useBlendedNumber(fade, presence('fog').from, presence('fog').to);
+  const lightOp = useBlendedNumber(fade, presence('lightning').from, presence('lightning').to);
+  // Layers keep their last strength while fading out.
+  const latest = (k: 'cover' | 'rain' | 'snow' | 'fog' | 'lightning') => to[k] || from[k];
+  const time = palette.scheme === 'dark' ? 'night' : 'day';
+  const toneLook = to.cover > 0 ? to : from;
+
   const radius = Math.min(width, height) * 0.24;
   const sunPos = sunPosition(sun.dayProgress, sun.altitudeDeg, width, height);
   const moonPos = moonPosition(moon.altitudeDeg, width, height);
@@ -161,14 +209,20 @@ export function Sky({ state, palette, width, height, reducedMotion }: Props) {
           color={pairOf((p) => p.star)}
           clock={clock}
         />
-        <Clouds
-          width={width}
-          height={height}
-          fade={fade}
-          level={{ from: from.clouds, to: to.clouds }}
-          color={pairOf((p) => p.background)}
-          clock={clock}
-        />
+        {latest('cover') > 0 ? (
+          <Group key="clouds">
+            <CloudDeck
+              width={width}
+              height={height}
+              clock={clock}
+              opacity={coverOp}
+              intensity={1}
+              still={still}
+              cover={latest('cover')}
+              tone={CLOUD_TONES[time][toneLook.tone]}
+            />
+          </Group>
+        ) : null}
         {from.sun || to.sun ? (
           <Sun
             x={sunPos.x}
@@ -190,6 +244,56 @@ export function Sky({ state, palette, width, height, reducedMotion }: Props) {
             visible={{ from: from.moon, to: to.moon }}
             color={pairOf((p) => p.moon)}
           />
+        ) : null}
+        {latest('fog') > 0 ? (
+          <Group key="fog">
+            <Fog
+              width={width}
+              height={height}
+              clock={clock}
+              opacity={fogOp}
+              intensity={latest('fog')}
+              still={still}
+            />
+          </Group>
+        ) : null}
+        {latest('rain') > 0 ? (
+          <Group key="rain">
+            <Rain
+              width={width}
+              height={height}
+              clock={clock}
+              opacity={rainOp}
+              intensity={latest('rain')}
+              still={still}
+              color={RAIN_COLOR[time]}
+            />
+          </Group>
+        ) : null}
+        {latest('snow') > 0 ? (
+          <Group key="snow">
+            <Snow
+              width={width}
+              height={height}
+              clock={clock}
+              opacity={snowOp}
+              intensity={latest('snow')}
+              still={still}
+              color={SNOW_COLOR[time]}
+            />
+          </Group>
+        ) : null}
+        {latest('lightning') > 0 ? (
+          <Group key="lightning">
+            <Lightning
+              width={width}
+              height={height}
+              clock={clock}
+              opacity={lightOp}
+              intensity={latest('lightning')}
+              still={still}
+            />
+          </Group>
         ) : null}
         <Horizon
           width={width}

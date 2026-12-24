@@ -24,6 +24,8 @@ export const MASJID = {
     whatsappGroup: 'https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs',
     facebookGroup: 'https://www.facebook.com/groups/isglmasjid',
     instagram: 'https://www.instagram.com/isgllafayette/',
+    youtube: 'https://www.youtube.com/@ISGL',
+    website: 'https://www.masjidisgl.org/index',
   },
   sourceCode: 'https://github.com/abdulaaaa/isgl-app',
 } as const;

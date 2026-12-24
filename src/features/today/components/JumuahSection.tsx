@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
+import { Glass } from '../../../ui/Glass';
 import { Icon } from '../../../ui/Icon';
 import { timeText, useTheme } from '../../../ui/theme';
 import type { JumuahInfo } from '../viewModel';
@@ -37,18 +38,22 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
         accessibilityRole="link"
         accessibilityLabel={spoken}
         onPress={open}
-        style={{
-          minHeight: tokens.minTouchTarget,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: tokens.spacing[2],
-          paddingHorizontal: tokens.spacing[6],
-        }}
+        style={{ marginHorizontal: tokens.spacing[4], marginTop: tokens.spacing[3] }}
       >
-        <Text style={[type.callout, timeText, { flex: 1, color: palette.ink }]}>
-          {`Jumu\u2019ah \u00b7 ${info.dateLabel} \u00b7 ${times.join(' \u00b7 ')}`}
-        </Text>
-        <Icon name="chevron" size={16} color={palette.inkMuted} />
+        <Glass
+          style={{
+            minHeight: tokens.minTouchTarget + 12,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: tokens.spacing[2],
+            paddingHorizontal: tokens.spacing[5],
+          }}
+        >
+          <Text style={[type.callout, timeText, { flex: 1, color: palette.ink }]}>
+            {`Jumu\u2019ah \u00b7 ${info.dateLabel} \u00b7 ${times.join(' \u00b7 ')}`}
+          </Text>
+          <Icon name="chevron" size={16} color={palette.inkMuted} />
+        </Glass>
       </Pressable>
     );
   }
@@ -58,27 +63,24 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
       accessibilityRole="link"
       accessibilityLabel={spoken}
       onPress={open}
-      style={{
-        marginHorizontal: tokens.spacing[4],
-        marginBottom: tokens.spacing[2],
-        padding: tokens.spacing[4],
-        gap: tokens.spacing[1],
-        borderRadius: tokens.radii.md,
-        backgroundColor: palette.surfaceMuted,
-      }}
+      style={{ marginHorizontal: tokens.spacing[4], marginBottom: tokens.spacing[3] }}
     >
-      <Text style={[type.overline, { color: palette.accent }]}>
-        {`Jumu\u2019ah \u00b7 ${info.dateLabel}`}
-      </Text>
-      {info.congregations.map((c) => (
-        <View key={c.label}>
-          <View style={{ flexDirection: 'row' }}>
-            <Text style={[type.body, { flex: 1, color: palette.ink }]}>{c.label}</Text>
-            <Text style={[type.body, timeText, { color: palette.ink }]}>{c.time}</Text>
+      <Glass strong style={{ padding: tokens.spacing[5], gap: tokens.spacing[2] }}>
+        <Text style={[type.overline, { color: palette.accent }]}>
+          {`Jumu\u2019ah \u00b7 ${info.dateLabel}`}
+        </Text>
+        {info.congregations.map((c) => (
+          <View key={c.label}>
+            <View style={{ flexDirection: 'row' }}>
+              <Text style={[type.body, { flex: 1, color: palette.ink }]}>{c.label}</Text>
+              <Text style={[type.body, timeText, { color: palette.ink }]}>{c.time}</Text>
+            </View>
+            <Text
+              style={[type.caption, { color: palette.inkMuted }]}
+            >{`Khateeb: ${c.khateeb}`}</Text>
           </View>
-          <Text style={[type.caption, { color: palette.inkMuted }]}>{`Khateeb: ${c.khateeb}`}</Text>
-        </View>
-      ))}
+        ))}
+      </Glass>
     </Pressable>
   );
 }

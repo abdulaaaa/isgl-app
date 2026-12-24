@@ -13,6 +13,10 @@ These live in the app's local storage and are removed when the app is uninstalle
 
 The app only reads ISGL's published schedule from Firebase (Cloud Firestore). The request carries no personal data. As with any network request, Google's servers see the device's IP address.
 
+The app also fetches the current weather from Open-Meteo (open-meteo.com) for the masjid's fixed coordinates only, to draw rain, snow and clouds in the sky. The request carries no personal data and uses no key. As with any request, Open-Meteo sees the device's IP address.
+
+The Calendar tab fetches the Purdue Muslim Student Association's public events from BoilerLink (boilerlink.purdue.edu), asking only for MSA events in the month on screen. The request carries no personal data and needs no login. As with any request, BoilerLink sees the device's IP address.
+
 ## Location
 
 The app does **not** use your location. Sun, moon and calculated times are computed for the masjid's fixed coordinates.

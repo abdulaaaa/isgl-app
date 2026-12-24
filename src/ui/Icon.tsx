@@ -13,9 +13,21 @@ export type IconName =
   | 'chat'
   | 'group'
   | 'camera'
+  | 'video'
+  | 'globe'
   | 'code'
   | 'directions'
-  | 'info';
+  | 'info'
+  | 'clear'
+  | 'clearNight'
+  | 'partlyCloudy'
+  | 'cloud'
+  | 'fog'
+  | 'drizzle'
+  | 'rain'
+  | 'snow'
+  | 'thunder'
+  | 'moon';
 
 type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
@@ -31,6 +43,8 @@ export const ICONS: Record<IconName, SymbolNames> = {
   chat: { ios: 'bubble.left.and.bubble.right', android: 'forum', web: 'forum' },
   group: { ios: 'person.3', android: 'groups', web: 'groups' },
   camera: { ios: 'camera', android: 'photo_camera', web: 'photo_camera' },
+  video: { ios: 'play.rectangle', android: 'smart_display', web: 'smart_display' },
+  globe: { ios: 'globe', android: 'language', web: 'language' },
   code: {
     ios: 'chevron.left.forwardslash.chevron.right',
     android: 'code',
@@ -38,6 +52,20 @@ export const ICONS: Record<IconName, SymbolNames> = {
   },
   directions: { ios: 'map', android: 'directions', web: 'directions' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
+  clear: { ios: 'sun.max.fill', android: 'clear_day', web: 'clear_day' },
+  clearNight: { ios: 'moon.stars.fill', android: 'nights_stay', web: 'nights_stay' },
+  partlyCloudy: {
+    ios: 'cloud.sun.fill',
+    android: 'partly_cloudy_day',
+    web: 'partly_cloudy_day',
+  },
+  cloud: { ios: 'cloud.fill', android: 'cloud', web: 'cloud' },
+  fog: { ios: 'cloud.fog.fill', android: 'foggy', web: 'foggy' },
+  drizzle: { ios: 'cloud.drizzle.fill', android: 'rainy_light', web: 'rainy_light' },
+  rain: { ios: 'cloud.rain.fill', android: 'rainy', web: 'rainy' },
+  snow: { ios: 'cloud.snow.fill', android: 'weather_snowy', web: 'weather_snowy' },
+  thunder: { ios: 'cloud.bolt.rain.fill', android: 'thunderstorm', web: 'thunderstorm' },
+  moon: { ios: 'moon.fill', android: 'bedtime', web: 'bedtime' },
 };
 
 // Decorative icon: hidden from screen readers; the fixed size box keeps layout

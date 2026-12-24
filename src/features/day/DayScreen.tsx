@@ -9,6 +9,9 @@ import { addLocalDays } from '../../domain/time';
 import { useExtraTimes, useStableDay } from '../../hooks/useExtraTimes';
 import { useSettings } from '../../state/settings';
 import { BackBar } from '../../ui/BackBar';
+import { Glass } from '../../ui/Glass';
+import { ScreenBackground } from '../../ui/ScreenBackground';
+import { useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { PrayerList } from '../today/components/PrayerList';
 import { useToday } from '../today/hooks';
@@ -24,6 +27,7 @@ export function isValidDate(date: string | undefined): date is string {
 export default function DayScreen({ date }: { date: string | undefined }) {
   const { palette, type, tokens } = useTheme();
   const target = tokens.minTouchTarget;
+  const clearance = useTabBarClearance();
   const valid = isValidDate(date);
   const shownDate = valid ? date : '1970-01-01';
   const { today, now } = useToday();
@@ -62,14 +66,13 @@ export default function DayScreen({ date }: { date: string | undefined }) {
       : null;
 
   const iconButton = (label: string, glyph: string, onPress: () => void) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      hitSlop={4}
-      style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Text style={[type.title, { color: palette.ink }]}>{glyph}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}>
+      <Glass
+        radius={tokens.radii.pill}
+        style={{ width: target, height: target, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text style={[type.title, { color: palette.ink }]}>{glyph}</Text>
+      </Glass>
     </Pressable>
   );
   const goTo = (d: string) => router.replace(`/day/${d}` as Href);
@@ -120,72 +123,76 @@ export default function DayScreen({ date }: { date: string | undefined }) {
             {banner}
           </Text>
         ) : null}
+        {/* PrayerList draws its own glass card. */}
         {day ? <PrayerList rows={rows} night={night} /> : null}
       </>
     );
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: palette.background }}
-      contentContainerStyle={{ paddingBottom: tokens.spacing[8] }}
-    >
-      <BackBar />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: tokens.spacing[2],
-          paddingBottom: tokens.spacing[3],
-        }}
-      >
-        {valid ? (
-          iconButton('Previous day', '\u2039', () => goTo(addLocalDays(shownDate, -1)))
-        ) : (
-          <View style={{ width: target }} />
-        )}
-        <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-          <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
-            {valid ? formatDateHeading(shownDate) : 'Day'}
-          </Text>
-          {hijri ? (
-            <Text style={[type.callout, { color: palette.accent }]}>
-              {formatHijri(hijri)}
-              {hijri.source === 'calculated' ? (
-                <Text style={[type.caption, { color: palette.inkMuted }]}> · calculated</Text>
-              ) : null}
-            </Text>
-          ) : null}
-        </View>
-        {valid ? (
-          iconButton('Next day', '\u203a', () => goTo(addLocalDays(shownDate, 1)))
-        ) : (
-          <View style={{ width: target }} />
-        )}
-      </View>
-      {body}
-      {valid && sched.status !== 'loading' ? (
-        <>
-          {occasions.map((o) => (
-            <View
-              key={o.id}
-              accessible
-              style={{
-                marginHorizontal: tokens.spacing[4],
-                marginTop: tokens.spacing[4],
-                padding: tokens.spacing[4],
-                borderRadius: tokens.radii.md,
-                backgroundColor: palette.surfaceMuted,
-                gap: tokens.spacing[1],
-              }}
+    <ScreenBackground sky>
+      <ScrollView contentContainerStyle={{ paddingBottom: clearance }}>
+        <BackBar />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: tokens.spacing[4],
+            paddingVertical: tokens.spacing[3],
+            gap: tokens.spacing[2],
+          }}
+        >
+          {valid ? (
+            iconButton('Previous day', '\u2039', () => goTo(addLocalDays(shownDate, -1)))
+          ) : (
+            <View style={{ width: target }} />
+          )}
+          <View style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+            <Text
+              accessibilityRole="header"
+              style={[type.title, { color: palette.ink, textAlign: 'center' }]}
             >
-              <Text style={[type.headline, { color: palette.ink }]}>{o.name}</Text>
-              <Text style={[type.caption, { color: palette.inkMuted }]}>{o.status}</Text>
-              <Text style={[type.callout, { color: palette.inkMuted }]}>{o.description}</Text>
-            </View>
-          ))}
-        </>
-      ) : null}
-    </ScrollView>
+              {valid ? formatDateHeading(shownDate) : 'Day'}
+            </Text>
+            {hijri ? (
+              <Text style={[type.callout, { color: palette.accent }]}>
+                {formatHijri(hijri)}
+                {hijri.source === 'calculated' ? (
+                  <Text style={[type.caption, { color: palette.inkMuted }]}> · calculated</Text>
+                ) : null}
+              </Text>
+            ) : null}
+          </View>
+          {valid ? (
+            iconButton('Next day', '\u203a', () => goTo(addLocalDays(shownDate, 1)))
+          ) : (
+            <View style={{ width: target }} />
+          )}
+        </View>
+        {body}
+        {valid && sched.status !== 'loading' ? (
+          <>
+            {occasions.map((o) => (
+              <Glass
+                key={o.id}
+                strong
+                style={{
+                  marginHorizontal: tokens.spacing[4],
+                  marginTop: tokens.spacing[4],
+                  padding: tokens.spacing[5],
+                  gap: tokens.spacing[1],
+                }}
+              >
+                <View accessible style={{ gap: tokens.spacing[1] }}>
+                  <Text style={[type.headline, { color: palette.ink }]}>{o.name}</Text>
+                  <Text style={[type.caption, { color: palette.accent }]}>{o.status}</Text>
+                  <Text style={[type.callout, { color: palette.inkMuted }]}>{o.description}</Text>
+                </View>
+              </Glass>
+            ))}
+          </>
+        ) : null}
+      </ScrollView>
+    </ScreenBackground>
   );
 }

@@ -45,6 +45,18 @@ function animatedView(props: Props) {
   return createElement(View, props);
 }
 
+function animatedScrollView(props: Props) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { ScrollView } = require('react-native') as typeof import('react-native');
+  return createElement(ScrollView, props);
+}
+
+function animatedText(props: Props) {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { Text } = require('react-native') as typeof import('react-native');
+  return createElement(Text, props);
+}
+
 export function reanimatedMock() {
   return {
     __esModule: true,
@@ -61,6 +73,8 @@ export function reanimatedMock() {
       return { setActive: reanimatedSpies.frame.setActive, isActive: false, callbackId: 0 };
     },
     withTiming: (to: number, config?: unknown) => reanimatedSpies.withTiming(to, config),
+    withSpring: (to: number) => to,
+    useAnimatedScrollHandler: () => undefined,
     // Like the real thing, an animated style follows its shared values: each property is read
     // from them when the style is read, not frozen at render time.
     useAnimatedStyle: <T extends object>(fn: () => T): T => {
@@ -73,6 +87,6 @@ export function reanimatedMock() {
       }
       return style;
     },
-    default: { View: animatedView },
+    default: { View: animatedView, Text: animatedText, ScrollView: animatedScrollView },
   };
 }

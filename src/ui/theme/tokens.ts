@@ -14,7 +14,7 @@ export const spacing = {
   16: 64,
 } as const;
 
-export const radii = { sm: 8, md: 14, lg: 22, pill: 999 } as const;
+export const radii = { sm: 10, md: 16, lg: 24, xl: 32, pill: 999 } as const;
 
 export const hairline = StyleSheet.hairlineWidth;
 
@@ -24,7 +24,7 @@ const shadow = (opacity: number, radius: number, offsetY: number, elevation: num
   Platform.select<ViewStyle>({
     android: { elevation },
     default: {
-      shadowColor: '#0B1B3A',
+      shadowColor: '#050A1E',
       shadowOpacity: opacity,
       shadowRadius: radius,
       shadowOffset: { width: 0, height: offsetY },
@@ -35,6 +35,7 @@ export const elevation = {
   none: {} as ViewStyle,
   soft: shadow(0.06, 12, 4, 2),
   raised: shadow(0.12, 24, 10, 6),
+  glow: shadow(0.22, 32, 12, 8),
 };
 
 export const motion = {
