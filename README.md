@@ -74,7 +74,7 @@ A web build is live at **https://isgl-prayer.web.app** (a separate Firebase Host
 
 ```bash
 npm run build:web     # static export to dist/
-npm run deploy:web    # build, then deploy only the isgl-prayer hosting site
+npm run deploy:web    # build, then deploy the isgl-prayer site and its msaEvents function
 ```
 
 ## Builds
