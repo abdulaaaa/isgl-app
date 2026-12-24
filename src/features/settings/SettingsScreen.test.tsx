@@ -6,6 +6,7 @@ import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
 import { MASJID } from '../../config/masjid';
 import { ensurePermission } from '../../notifications/permissions';
 import { replan } from '../../notifications/replan';
+import { remindersSupported } from '../../notifications/support';
 import { getDefaults, useSettings } from '../../state/settings';
 import { dark, ThemeProvider, useTheme } from '../../ui/theme';
 import { SettingsScreen } from './SettingsScreen';
@@ -18,6 +19,7 @@ jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
 jest.mock('../../notifications/permissions', () => ({ ensurePermission: jest.fn() }));
+jest.mock('../../notifications/support', () => ({ remindersSupported: jest.fn(() => true) }));
 jest.mock('../../notifications/replan', () => ({
   ...jest.requireActual('../../notifications/replan'),
   replan: jest.fn(),
@@ -190,5 +192,15 @@ describe('SettingsScreen', () => {
       expect(screen.getByRole('link', { name: 'Call ISGL' })).toBeTruthy();
       open.mockRestore();
     });
+  });
+
+  it('explains that reminders need the phone app where they are unsupported (web)', async () => {
+    (remindersSupported as jest.Mock).mockReturnValue(false);
+    await setup();
+    expect(screen.queryByTestId('switch-reminders')).toBeNull();
+    expect(
+      screen.getByText(/Prayer reminders are available in the ISGL app for iPhone and Android/),
+    ).toBeTruthy();
+    (remindersSupported as jest.Mock).mockReturnValue(true);
   });
 });

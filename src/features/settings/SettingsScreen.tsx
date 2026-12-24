@@ -11,6 +11,7 @@ import { localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { ensurePermission } from '../../notifications/permissions';
 import { buildPlanInputs, replan } from '../../notifications/replan';
+import { remindersSupported } from '../../notifications/support';
 import { PRAYERS, useSettings, type PrayerKey, type SettingsData } from '../../state/settings';
 import { useTheme } from '../../ui/theme';
 import { LinkRow, Row, Section, Segmented, SwitchRow, StepperRow } from './controls';
@@ -156,115 +157,125 @@ export function SettingsScreen() {
       </Section>
 
       <Section title="Prayer reminders">
-        <SwitchRow
-          label="Prayer reminders"
-          value={n.enabled}
-          onValueChange={(v) => void onToggleReminders(v)}
-          testID="switch-reminders"
-        />
-        {denied ? (
-          <View style={{ padding: 16, gap: 8 }}>
-            <Text style={[type.callout, { color: palette.danger }]}>
-              Notifications are turned off for ISGL in your device settings. Allow them there to get
-              prayer reminders.
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open Settings"
-              onPress={() => void Linking.openSettings()}
-              style={{ minHeight: 44, justifyContent: 'center' }}
-            >
-              <Text style={[type.callout, { color: palette.accent }]}>Open Settings</Text>
-            </Pressable>
-          </View>
-        ) : null}
-        {n.enabled ? (
+        {!remindersSupported() ? (
+          <Text style={[type.callout, { color: palette.inkMuted, paddingHorizontal: 16 }]}>
+            Prayer reminders are available in the ISGL app for iPhone and Android.
+          </Text>
+        ) : (
           <>
-            {PRAYERS.map((p) => (
-              <PrayerRows key={p} prayer={p} />
-            ))}
-
-            <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
-              <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
-                {'Jumu\u2019ah'}
-              </Text>
-            </View>
             <SwitchRow
-              indent={32}
-              label={'Jumu\u2019ah reminder'}
-              value={n.jumuah.enabled}
-              onValueChange={(v) => s.updateJumuah({ enabled: v })}
-              testID="switch-jumuah"
+              label="Prayer reminders"
+              value={n.enabled}
+              onValueChange={(v) => void onToggleReminders(v)}
+              testID="switch-reminders"
             />
-            {n.jumuah.enabled ? (
+            {denied ? (
+              <View style={{ padding: 16, gap: 8 }}>
+                <Text style={[type.callout, { color: palette.danger }]}>
+                  Notifications are turned off for ISGL in your device settings. Allow them there to
+                  get prayer reminders.
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Settings"
+                  onPress={() => void Linking.openSettings()}
+                  style={{ minHeight: 44, justifyContent: 'center' }}
+                >
+                  <Text style={[type.callout, { color: palette.accent }]}>Open Settings</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {n.enabled ? (
               <>
-                <StepperRow
-                  indent={48}
-                  label={'Jumu\u2019ah reminder lead time'}
-                  testID="lead-jumuah"
-                  valueText={leadText(jl)}
-                  canDecrement={JUMUAH_LEADS.indexOf(jl) > 0}
-                  canIncrement={JUMUAH_LEADS.indexOf(jl) < JUMUAH_LEADS.length - 1}
-                  onDecrement={() => s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, -1) })}
-                  onIncrement={() => s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, 1) })}
+                {PRAYERS.map((p) => (
+                  <PrayerRows key={p} prayer={p} />
+                ))}
+
+                <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+                  <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
+                    {'Jumu\u2019ah'}
+                  </Text>
+                </View>
+                <SwitchRow
+                  indent={32}
+                  label={'Jumu\u2019ah reminder'}
+                  value={n.jumuah.enabled}
+                  onValueChange={(v) => s.updateJumuah({ enabled: v })}
+                  testID="switch-jumuah"
+                />
+                {n.jumuah.enabled ? (
+                  <>
+                    <StepperRow
+                      indent={48}
+                      label={'Jumu\u2019ah reminder lead time'}
+                      testID="lead-jumuah"
+                      valueText={leadText(jl)}
+                      canDecrement={JUMUAH_LEADS.indexOf(jl) > 0}
+                      canIncrement={JUMUAH_LEADS.indexOf(jl) < JUMUAH_LEADS.length - 1}
+                      onDecrement={() =>
+                        s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, -1) })
+                      }
+                      onIncrement={() => s.updateJumuah({ leadMinutes: step(JUMUAH_LEADS, jl, 1) })}
+                    />
+                    <SwitchRow
+                      indent={48}
+                      label="Each congregation"
+                      detail={'Remind for every Jumu\u2019ah, not just the first'}
+                      value={n.jumuah.perCongregation}
+                      onValueChange={(v) => s.updateJumuah({ perCongregation: v })}
+                      testID="switch-jumuah-each"
+                    />
+                  </>
+                ) : null}
+
+                <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
+                  <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
+                    Extras
+                  </Text>
+                </View>
+                <SwitchRow
+                  indent={32}
+                  label="Sunrise"
+                  value={n.extras.sunrise}
+                  onValueChange={(v) => s.updateExtras({ sunrise: v })}
+                  testID="switch-sunrise"
                 />
                 <SwitchRow
-                  indent={48}
-                  label="Each congregation"
-                  detail={'Remind for every Jumu\u2019ah, not just the first'}
-                  value={n.jumuah.perCongregation}
-                  onValueChange={(v) => s.updateJumuah({ perCongregation: v })}
-                  testID="switch-jumuah-each"
+                  indent={32}
+                  label="Duha"
+                  detail="Calculated"
+                  value={n.extras.duha}
+                  onValueChange={(v) => s.updateExtras({ duha: v })}
+                  testID="switch-duha"
                 />
+                <SwitchRow
+                  indent={32}
+                  label="Last third of the night"
+                  detail="Calculated"
+                  value={n.extras.lastThird}
+                  onValueChange={(v) => s.updateExtras({ lastThird: v })}
+                  testID="switch-lastThird"
+                />
+
+                <View style={{ paddingTop: 12 }}>
+                  <Text style={[type.callout, { color: palette.ink, paddingHorizontal: 16 }]}>
+                    Sound
+                  </Text>
+                  <Segmented<SettingsData['notifications']['sound']>
+                    label="Sound"
+                    testIDPrefix="sound"
+                    value={n.sound}
+                    onChange={s.setSound}
+                    options={[
+                      { key: 'default', label: 'Default' },
+                      { key: 'silent', label: 'Silent' },
+                    ]}
+                  />
+                </View>
               </>
             ) : null}
-
-            <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4 }}>
-              <Text accessibilityRole="header" style={[type.callout, { color: palette.ink }]}>
-                Extras
-              </Text>
-            </View>
-            <SwitchRow
-              indent={32}
-              label="Sunrise"
-              value={n.extras.sunrise}
-              onValueChange={(v) => s.updateExtras({ sunrise: v })}
-              testID="switch-sunrise"
-            />
-            <SwitchRow
-              indent={32}
-              label="Duha"
-              detail="Calculated"
-              value={n.extras.duha}
-              onValueChange={(v) => s.updateExtras({ duha: v })}
-              testID="switch-duha"
-            />
-            <SwitchRow
-              indent={32}
-              label="Last third of the night"
-              detail="Calculated"
-              value={n.extras.lastThird}
-              onValueChange={(v) => s.updateExtras({ lastThird: v })}
-              testID="switch-lastThird"
-            />
-
-            <View style={{ paddingTop: 12 }}>
-              <Text style={[type.callout, { color: palette.ink, paddingHorizontal: 16 }]}>
-                Sound
-              </Text>
-              <Segmented<SettingsData['notifications']['sound']>
-                label="Sound"
-                testIDPrefix="sound"
-                value={n.sound}
-                onChange={s.setSound}
-                options={[
-                  { key: 'default', label: 'Default' },
-                  { key: 'silent', label: 'Silent' },
-                ]}
-              />
-            </View>
           </>
-        ) : null}
+        )}
       </Section>
 
       <Section title="Times">
