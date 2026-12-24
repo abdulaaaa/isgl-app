@@ -48,7 +48,10 @@ function Details({ detail: { row } }: { detail: DetailReply }) {
     ['Reason', r.reason === 'lost' ? 'Replacing a lost fob' : r.reason === 'new' && 'New fob'],
     [
       'Visit',
-      visitStart && visitEnd && `${shortDate(visitStart, now)} to ${shortDate(visitEnd, now)}`,
+      visitStart &&
+        (visitEnd && visitEnd !== visitStart
+          ? `${shortDate(visitStart, now)} to ${shortDate(visitEnd, now)}`
+          : shortDate(visitStart, now)),
     ],
     ['People', r.partySize !== null && String(r.partySize)],
     ['Purpose', r.purpose],
