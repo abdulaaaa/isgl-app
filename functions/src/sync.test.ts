@@ -288,6 +288,20 @@ describe('syncSchedules and a concurrent khateeb refresh', () => {
     expect(sheet).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the stored names when a refresh read the sheet in the same millisecond', async () => {
+    const store = await seeded();
+    await refresh(store, T1, 'Sh. New');
+    await syncSchedules({
+      now: T1,
+      clock: () => T1,
+      fetchTimings: masjidal(),
+      fetchKhateebs: async () => names('Sh. Old'),
+      store,
+      log,
+    });
+    expect(firstName(store)).toBe('Sh. New');
+  });
+
   it('a newer nightly read replaces names from an earlier refresh', async () => {
     const store = await seeded();
     await refresh(store, T0, 'Sh. Refresh');
