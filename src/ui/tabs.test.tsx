@@ -21,11 +21,12 @@ jest.mock('expo-symbols', () => {
 });
 
 describe('tabs', () => {
-  it('lists the four tabs in order, each with its own icon', () => {
+  it('lists the five tabs in order, each with its own icon', () => {
     expect(TABS.map((t) => [t.name, t.title, t.icon])).toEqual([
       ['index', 'Today', 'today'],
       ['month', 'Month', 'month'],
       ['calendar', 'Calendar', 'calendar'],
+      ['access', 'Access', 'key'],
       ['settings', 'Settings', 'settings'],
     ]);
   });
@@ -77,5 +78,24 @@ describe('tab bar on wide screens', () => {
     expect(barSideInset(1440)).toBe(440);
     const o = tabBarScreenOptions(light, tokens, 0, 1440);
     expect(o.tabBarStyle).toMatchObject({ left: 440, right: 440 });
+  });
+});
+
+describe('tab labels on the narrowest phones', () => {
+  // Widest label, "Calendar" in Plus Jakarta Sans SemiBold 11 px.
+  const WIDEST = 48.5;
+  // The navigator pads each tab by 5 px on both sides.
+  const ITEM_PADDING = 10;
+
+  it.each([320, 360, 390])('leaves room for every label at %d px', (width) => {
+    const o = tabBarScreenOptions(light, tokens, 0, width);
+    const bar = o.tabBarStyle as { left: number; paddingHorizontal: number; borderWidth: number };
+    const item = o.tabBarItemStyle as { marginHorizontal: number };
+    const slot = (width - 2 * (bar.left + bar.paddingHorizontal + bar.borderWidth)) / TABS.length;
+    expect(slot - 2 * item.marginHorizontal - ITEM_PADDING).toBeGreaterThanOrEqual(WIDEST);
+  });
+
+  it('keeps the labels at one size so the bar never cuts them off', () => {
+    expect(tabBarScreenOptions(light, tokens, 0, 320).tabBarAllowFontScaling).toBe(false);
   });
 });
