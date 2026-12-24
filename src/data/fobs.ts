@@ -8,6 +8,7 @@ import type {
   DetailReply,
   FobsReply,
   HomeReply,
+  ManagersReply,
   MemberReplies,
   OverviewReply,
   RequestsReply,
@@ -42,7 +43,9 @@ const MESSAGES: Record<FobErrorCode, string> = {
   'not-today': 'That date isn\u2019t available.',
   limit: 'You\u2019ve reached the limit for now. Please contact the office.',
   'manager-account':
-    'This account is also a portal manager login, so it can\u2019t be changed here.',
+    'This is a manager\u2019s account, so it can\u2019t be deleted or blocked here.',
+  'not-lead': 'Only a lead can change who the managers are.',
+  'own-access': 'You can\u2019t change your own access. Ask another lead.',
   'unverified-email': 'Your Google email address isn\u2019t verified.',
 };
 
@@ -146,6 +149,39 @@ export function useAdminDetail(requestId: string) {
   });
 }
 
+export function useManagers() {
+  const uid = useUid();
+  return useQuery({
+    ...shared,
+    queryKey: [ROOT, uid, 'admin', 'managers'],
+    queryFn: () => admin<ManagersReply>({ action: 'managers' }),
+    enabled: uid !== null,
+  });
+}
+
+export type ManagerChange = Extract<AdminAction, { action: 'saveManager' | 'removeManager' }>;
+
+/** Adds, changes or removes a manager. The reply is the fresh list. */
+export function useManagerChange() {
+  const client = useQueryClient();
+  const uid = useUid();
+  const key = [ROOT, uid, 'admin', 'managers'];
+  return useMutation({
+    networkMode: 'always',
+    gcTime: 0,
+    mutationFn: (action: ManagerChange) => admin<ManagersReply>(action),
+    onSuccess: (reply) => client.setQueryData(key, reply),
+    // Another lead may have acted first: show what is true now.
+    onError: () => void client.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/** An action on a request, a fob or a visit. */
+export type RecordChange = Exclude<
+  AdminAction,
+  ManagerChange | { action: 'overview' | 'list' | 'detail' | 'managers' }
+>;
+
 /** Any manager change. The reply is the fresh detail, so only the lists are read again. */
 export function useAdminAction() {
   const client = useQueryClient();
@@ -153,8 +189,7 @@ export function useAdminAction() {
   return useMutation({
     networkMode: 'always',
     gcTime: 0,
-    mutationFn: (action: Exclude<AdminAction, { action: 'overview' | 'list' | 'detail' }>) =>
-      admin<DetailReply>(action),
+    mutationFn: (action: RecordChange) => admin<DetailReply>(action),
     onSuccess: (reply, action) => {
       const key = [ROOT, uid, 'admin'];
       const ids = new Set([reply.row.request.id]);

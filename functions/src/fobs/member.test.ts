@@ -102,8 +102,7 @@ function setup(over: Partial<MemberDeps> = {}) {
     store: mem.store,
     now: () => clock.now,
     readPinDirectory: jest.fn(async () => schedule()),
-    isManager: jest.fn(async () => false),
-    hasPortalLogin: jest.fn(async () => false),
+    portalAccess: jest.fn(async () => null),
     deleteAuthUser: jest.fn(async () => {}),
     ...over,
   };
@@ -256,7 +255,9 @@ describe('home', () => {
   });
 
   it('says whether the caller is a manager', async () => {
-    const t = setup({ isManager: jest.fn(async (uid) => uid === amina.uid) });
+    const t = setup({
+      portalAccess: async (uid) => (uid === amina.uid ? { active: true, keyFob: true } : null),
+    });
     expect((await t.call(home)).isManager).toBe(true);
     expect((await t.call(home, bilal)).isManager).toBe(false);
   });
@@ -790,8 +791,27 @@ describe('deleteAccount', () => {
     expect(deleteAuthUser).toHaveBeenCalledTimes(2);
   });
 
-  it('refuses a manager and changes nothing', async () => {
-    const t = withHistory({ hasPortalLogin: async () => true });
+  it('refuses someone on the managers list, and clears a former manager\u2019s details', async () => {
+    const path = `fobManagers/${personKey('amina@example.com')}`;
+    const listed = {
+      email: 'amina@example.com',
+      name: 'Amina Example',
+      role: 'manager',
+      active: true,
+      by: 'Lead Example',
+      at: NOW,
+    };
+    const t = withHistory();
+    t.mem.seed(path, listed);
+    await expect(t.call(erase)).rejects.toMatchObject({ code: 'manager-account' });
+    expect(t.mem.writes()).toBe(0);
+    t.mem.seed(path, { ...listed, active: false });
+    await t.call(erase);
+    expect(t.mem.get(path)).toBeNull();
+  });
+
+  it('refuses a portal manager and changes nothing', async () => {
+    const t = withHistory({ portalAccess: async () => ({ active: false }) });
     await expect(t.call(erase)).rejects.toMatchObject({ code: 'manager-account' });
     expect(t.mem.writes()).toBe(0);
     expect(t.deps.deleteAuthUser).not.toHaveBeenCalled();

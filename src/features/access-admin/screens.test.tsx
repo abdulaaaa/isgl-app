@@ -9,6 +9,7 @@ import DetailScreen from './DetailScreen';
 import { ago, detail, event, fob, fobRow, NOW, row } from './fixtures.testutil';
 import HandOverScreen from './HandOverScreen';
 import ListScreen from './ListScreen';
+import ManagersScreen from './ManagersScreen';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 jest.mock('@react-native-community/netinfo', () =>
@@ -138,6 +139,7 @@ const SCREENS = [
   ['list', <ListScreen key="l" />],
   ['detail', <DetailScreen key="d" requestId="r1" />],
   ['hand over', <HandOverScreen key="n" />],
+  ['managers', <ManagersScreen key="m" />],
 ] as const;
 
 describe.each(SCREENS)('access to the %s screen', (_, ui) => {
@@ -703,5 +705,116 @@ describe('hand over a fob', () => {
     await press('Hand over');
     expect(await found('That fob number is already in use, or it was lost.')).toBeTruthy();
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('managers', () => {
+  const lead = {
+    email: 'bilal@example.com',
+    name: 'Bilal Example',
+    role: 'lead',
+    by: null,
+    at: null,
+    isYou: true,
+  };
+  const sam = {
+    email: 'sam@example.com',
+    name: 'Sam Example',
+    role: 'manager',
+    by: 'Bilal Example',
+    at: ago(2),
+    isYou: false,
+  };
+  const answer = (canEdit = true, change?: (sent: Sent) => unknown) => {
+    let current: object = { managers: [lead, sam], canEdit };
+    mockCall.mockImplementation(async (_: string, sent: Sent) => {
+      if (sent.action !== 'managers' && change) current = (await change(sent)) as object;
+      return current;
+    });
+  };
+  const sent = () =>
+    mockCall.mock.calls.map(([, s]) => s as Sent).filter((s) => s.action !== 'managers');
+
+  it('opens from the list of requests', async () => {
+    await show(<ListScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Managers' }));
+    expect(router.push).toHaveBeenCalledWith('/access/manage/managers');
+  });
+
+  it('adds someone by email and says what they do next', async () => {
+    const kim = { ...sam, email: 'kim@example.com', name: 'Kim Example' };
+    answer(true, () => ({ managers: [lead, sam, kim], canEdit: true }));
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add a manager' }));
+    await press('Add manager');
+    expect(await found('Enter their name.')).toBeTruthy();
+    expect(screen.getByText('Enter a full email address.')).toBeTruthy();
+    expect(sent()).toEqual([]);
+    await type('Name', 'Kim Example');
+    await type('Email', ' Kim@Example.com ');
+    await press('Add manager');
+    expect(await found(/sign in with Google as kim@example.com/)).toBeTruthy();
+    expect(sent()).toEqual([
+      { action: 'saveManager', name: 'Kim Example', email: 'kim@example.com', role: 'manager' },
+    ]);
+    expect(screen.getByText('Kim Example')).toBeTruthy();
+  });
+
+  it('does not add someone who is already listed', async () => {
+    answer();
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add a manager' }));
+    await type('Name', 'Sam');
+    await type('Email', 'SAM@example.com');
+    await press('Add manager');
+    expect(await found('They\u2019re already on the list above.')).toBeTruthy();
+    expect(sent()).toEqual([]);
+  });
+
+  it('removes someone only after asking', async () => {
+    answer(true, () => ({ managers: [lead], canEdit: true }));
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Sam Example/ }));
+    expect(screen.getByText('Added by Bilal Example, Dec 22')).toBeTruthy();
+    await press('Remove');
+    expect(await found('Remove Sam Example?')).toBeTruthy();
+    expect(sent()).toEqual([]);
+    await press('Remove');
+    await waitFor(() => expect(screen.queryByText('sam@example.com')).toBeNull());
+    expect(sent()).toEqual([{ action: 'removeManager', email: 'sam@example.com' }]);
+  });
+
+  it('makes someone a lead', async () => {
+    answer(true, () => ({ managers: [lead, { ...sam, role: 'lead' }], canEdit: true }));
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Sam Example/ }));
+    await press('Make lead');
+    await waitFor(() => expect(screen.getAllByText('Lead')).toHaveLength(2));
+    expect(sent()).toEqual([
+      { action: 'saveManager', email: 'sam@example.com', name: 'Sam Example', role: 'lead' },
+    ]);
+  });
+
+  it('offers no changes to your own row, or to a plain manager', async () => {
+    answer();
+    const { unmount } = await show(<ManagersScreen />);
+    expect(await found('Bilal Example (you)')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Bilal Example/ })).toBeNull();
+    await unmount();
+    answer(false);
+    await show(<ManagersScreen />);
+    expect(await found(/Ask a lead/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Sam Example/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a manager' })).toBeNull();
+  });
+
+  it('says why a change was refused', async () => {
+    answer(true, () => {
+      throw refused('not-lead');
+    });
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Sam Example/ }));
+    await press('Make lead');
+    expect(await found('Only a lead can change who the managers are.')).toBeTruthy();
   });
 });

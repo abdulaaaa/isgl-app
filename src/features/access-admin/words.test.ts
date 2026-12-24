@@ -26,6 +26,9 @@ const SENTENCES: Record<FobEventType, string> = {
   unblocked: 'Bilal Example allowed the door PIN again',
   deletedMember: 'The member deleted their account',
   emailFailed: 'The email could not be sent',
+  managerAdded: 'Bilal Example added a manager',
+  managerRemoved: 'Bilal Example removed a manager',
+  managerRoleChanged: 'Bilal Example changed a manager',
 };
 
 it.each(FobEventTypeSchema.options)('says %s in plain words', (type) => {

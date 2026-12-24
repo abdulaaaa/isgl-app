@@ -26,23 +26,37 @@ import type {
 } from '../../../shared/fobReplies';
 import { changeFobStatus, changeRequest, closeRepeats, moveRepeats, repeatsOf } from './changes';
 import type { EmailedChange } from './email';
-import type { FobManager } from './roles';
+import { changeManager, listManagers } from './managers';
+import { requireManager, type FobManager, type ManagerCaller, type PortalAccess } from './roles';
 import { FobError, personKey, type FobStore, type FobTx } from './store';
 
 export type AdminDeps = {
   store: FobStore;
   now: () => number;
-  manager: (uid: string) => Promise<FobManager | null>;
+  portalAccess: PortalAccess;
+  /** The whole of managerAccess, by uid. */
+  allPortalAccess: () => Promise<unknown>;
   /** Verified accounts only. */
   uidForEmail: (email: string) => Promise<string | null>;
-  isManager: (uid: string) => Promise<boolean>;
   notify: (r: FobRequest, change: EmailedChange) => Promise<boolean>;
 };
 
 type Action<A extends AdminAction['action']> = Extract<AdminAction, { action: A }>;
 
 /** An action on one existing request. */
-type Change = Exclude<AdminAction, { action: 'overview' | 'list' | 'detail' | 'createForPerson' }>;
+type Change = Exclude<
+  AdminAction,
+  {
+    action:
+      | 'overview'
+      | 'list'
+      | 'detail'
+      | 'createForPerson'
+      | 'managers'
+      | 'saveManager'
+      | 'removeManager';
+  }
+>;
 
 /** What a committed change still owes: at most one email. */
 type Done = { request: FobRequest; email?: EmailedChange };
@@ -311,7 +325,12 @@ async function apply(
     case 'setBlocked': {
       ensure(r.email !== '', 'not-found');
       const person = personKey(r.email);
-      if (action.blocked && r.uid) ensure(!(await deps.isManager(r.uid)), 'manager-account');
+      if (action.blocked) {
+        const isManager =
+          (await tx.manager(person))?.active === true ||
+          (r.uid !== null && (await deps.portalAccess(r.uid)) != null);
+        ensure(!isManager, 'manager-account');
+      }
       if (((await tx.block(person)) !== null) === action.blocked) return { request: r };
       if (action.blocked) tx.putBlock(person, { by: by.uid, at: now });
       else tx.deleteBlock(person);
@@ -415,7 +434,7 @@ async function overview(deps: AdminDeps, by: FobManager): Promise<OverviewReply>
   const count = (kind: RequestKind, status: RequestStatus) =>
     real.filter((r) => r.kind === kind && r.status === status).length;
   return {
-    manager: { name: by.name },
+    manager: { name: by.name, role: by.role },
     counts: {
       pending: count('permanent', 'pending'),
       ready: count('permanent', 'ready'),
@@ -505,12 +524,11 @@ async function detail(deps: AdminDeps, requestId: string): Promise<DetailReply> 
 
 export async function handleAdmin(
   deps: AdminDeps,
-  uid: string,
+  caller: ManagerCaller,
   action: AdminAction,
 ): Promise<AdminReply> {
   // Before anything else, reads included.
-  const by = await deps.manager(uid);
-  if (!by) throw new FobError('not-manager');
+  const by = await deps.store.run((tx) => requireManager(tx, deps.portalAccess, caller));
 
   switch (action.action) {
     case 'overview':
@@ -521,6 +539,11 @@ export async function handleAdmin(
       return detail(deps, action.requestId);
     case 'createForPerson':
       return detail(deps, await createForPerson(deps, by, action));
+    case 'managers':
+      return listManagers(deps, caller);
+    case 'saveManager':
+    case 'removeManager':
+      return changeManager(deps, caller, action);
     default: {
       const linkUid = action.action === 'linkMember' ? await deps.uidForEmail(action.email) : null;
       const done = await deps.store.run((tx) => apply(deps, tx, by, action, linkUid));

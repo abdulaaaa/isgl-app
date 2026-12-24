@@ -228,9 +228,45 @@ it('drops a manager as soon as the portal does', async () => {
   await expect(temp.manage({ action: 'overview' })).rejects.toMatchObject(refusal('not-manager'));
 });
 
+it('lets a lead add and remove a manager by email, without the portal', async () => {
+  const [chief, helper] = await Promise.all([person('Chief'), person('Helper')]);
+  await portal.ref(`managerAccess/${chief.uid}`).set({
+    active: true,
+    role: 'Super Admin',
+    name: 'Chief Example',
+    email: chief.email,
+  });
+  const before = (await portal.ref('managerAccess').get()).val();
+  const add = {
+    action: 'saveManager',
+    email: helper.email,
+    name: 'Helper Example',
+    role: 'manager',
+  } as const;
+  await expect(helper.manage({ action: 'managers' })).rejects.toMatchObject(refusal('not-manager'));
+  await expect(boss.manage(add)).rejects.toMatchObject(refusal('not-lead'));
+  await chief.manage(add);
+  await expect(helper.manage({ action: 'overview' })).resolves.toBeDefined();
+  expect((await helper.member({ action: 'home' })).isManager).toBe(true);
+  await expect(helper.manage({ ...add, role: 'lead' })).rejects.toMatchObject(refusal('not-lead'));
+  await expect(helper.member({ action: 'deleteAccount', confirm: 'DELETE' })).rejects.toMatchObject(
+    refusal('manager-account'),
+  );
+  // Same email, not verified.
+  const pretender = await person('Pretender', false);
+  await chief.manage({ ...add, email: pretender.email });
+  await expect(pretender.manage({ action: 'overview' })).rejects.toMatchObject(
+    refusal('not-manager'),
+  );
+  await chief.manage({ action: 'removeManager', email: helper.email });
+  await expect(helper.manage({ action: 'overview' })).rejects.toMatchObject(refusal('not-manager'));
+  expect((await helper.member({ action: 'home' })).isManager).toBe(false);
+  expect((await portal.ref('managerAccess').get()).val()).toEqual(before);
+});
+
 it('lets no one read or write the fob database directly, not even a manager', async () => {
   for (const p of [amina, boss]) {
-    for (const c of ['fobRequests', 'fobs', 'fobEvents', 'fobBlocks', 'fobState']) {
+    for (const c of ['fobRequests', 'fobs', 'fobEvents', 'fobBlocks', 'fobManagers', 'fobState']) {
       await expect(getDocs(collection(p.firestore, c))).rejects.toMatchObject({
         code: 'permission-denied',
       });

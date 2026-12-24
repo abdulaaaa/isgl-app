@@ -25,6 +25,8 @@ export const FOB_ERRORS = [
   'not-today',
   'limit',
   'manager-account',
+  'not-lead',
+  'own-access',
   'unverified-email',
 ] as const;
 export type FobErrorCode = (typeof FOB_ERRORS)[number];
@@ -244,8 +246,27 @@ export const FobEventTypeSchema = z.enum([
   'unblocked',
   'deletedMember',
   'emailFailed',
+  'managerAdded',
+  'managerRemoved',
+  'managerRoleChanged',
 ]);
 export type FobEventType = z.infer<typeof FobEventTypeSchema>;
+
+/** Leads also decide who else is a manager. */
+export const ManagerRoleSchema = z.enum(['lead', 'manager']);
+export type ManagerRole = z.infer<typeof ManagerRoleSchema>;
+
+/** Someone on the app's own list of managers. A removed person stays listed as inactive. */
+export const FobManagerRecordSchema = z.object({
+  email: z.string().min(1),
+  name: z.string(),
+  role: ManagerRoleSchema,
+  active: z.boolean(),
+  /** Name of the lead who last changed this. */
+  by: z.string(),
+  at: Millis,
+});
+export type FobManagerRecord = z.infer<typeof FobManagerRecordSchema>;
 
 export const FobEventSchema = z.object({
   id: z.string().min(1),
@@ -352,6 +373,10 @@ export const adminActionSchema = z.discriminatedUnion('action', [
   onRequest('confirmDoorUpdate'),
   act('addNote', { requestId: RequestId, note: text(1000) }),
   act('linkMember', { requestId: RequestId, email: Email }),
+  act('managers', {}),
+  /** Adds someone, or changes the name or role of someone already there. */
+  act('saveManager', { email: Email, name: Name, role: ManagerRoleSchema }),
+  act('removeManager', { email: Email }),
   act('setBlocked', { requestId: RequestId, blocked: z.boolean(), note: optionalText(1000) }),
 ]);
 export type AdminAction = z.infer<typeof adminActionSchema>;

@@ -8,21 +8,21 @@ function setup(over: Partial<CallDeps> = {}) {
     status: 'done',
   }));
   const warn = jest.fn();
-  const isBoss = async (uid: string) => uid === 'boss';
+  const portalAccess = async (uid: string) =>
+    uid === 'boss' ? { active: true, keyFob: true, name: 'Bilal Example' } : null;
   const deps: CallDeps = {
     member: {
       store,
       now,
       readPinDirectory: async () => null,
-      isManager: isBoss,
-      hasPortalLogin: isBoss,
+      portalAccess,
       deleteAuthUser: async () => {},
     },
     admin: {
       store,
       now,
-      manager: async (uid) => (uid === 'boss' ? { uid, name: 'Bilal Example' } : null),
-      isManager: isBoss,
+      portalAccess,
+      allPortalAccess: async () => null,
       uidForEmail: async () => null,
       notify: async () => true,
     },
@@ -91,7 +91,7 @@ it('still answers when the portal cannot be read', async () => {
 
 it('hides the cause of an unexpected failure, and keeps personal details out of the log', async () => {
   const t = setup();
-  t.deps.member.isManager = async () => {
+  t.deps.member.portalAccess = async () => {
     throw new Error('amina@example.com 765-555-0101');
   };
   const failure = memberCall(t.deps, amina, { action: 'home' });

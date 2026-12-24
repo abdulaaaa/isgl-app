@@ -1,4 +1,4 @@
-import { fobManager } from './roles';
+import { portalManager } from './roles';
 
 const base = {
   active: true,
@@ -7,20 +7,20 @@ const base = {
   name: 'Amina Example',
   email: 'amina@example.com',
 };
-const who = (patch: object) => fobManager({ ...base, ...patch }, 'u1');
-const allowed = { uid: 'u1', name: 'Amina Example' };
+const who = (patch: object) => portalManager({ ...base, ...patch });
+const allowed = { name: 'Amina Example', email: 'amina@example.com', role: 'manager' };
 
-describe('fobManager', () => {
+describe('portalManager', () => {
   it('allows an active manager with keyFob', () => {
     expect(who({})).toEqual(allowed);
   });
 
-  it('allows a Super Admin without keyFob', () => {
-    expect(who({ role: 'Super Admin', keyFob: false })).toEqual(allowed);
+  it('allows a Super Admin without keyFob, as a lead', () => {
+    expect(who({ role: 'Super Admin', keyFob: false })).toEqual({ ...allowed, role: 'lead' });
   });
 
   it.each([undefined, null, 'yes', 1, true, [], {}])('refuses the record %p', (access) => {
-    expect(fobManager(access, 'u1')).toBeNull();
+    expect(portalManager(access)).toBeNull();
   });
 
   it.each([
@@ -48,6 +48,6 @@ describe('fobManager', () => {
   );
 
   it.each([undefined, '', '   ', 42])('falls back to "Manager" for the name %p', (name) => {
-    expect(who({ name })).toEqual({ uid: 'u1', name: 'Manager' });
+    expect(who({ name })).toEqual({ ...allowed, name: 'Manager' });
   });
 });
