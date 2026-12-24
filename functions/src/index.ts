@@ -2,9 +2,11 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
+import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { fetchKhateebs } from './khateebs';
 import { fetchTimings } from './masjidal';
+import { msaEventsReply } from './msaEvents';
 import { firestoreStore, syncSchedules } from './sync';
 
 initializeApp();
@@ -32,5 +34,16 @@ export const syncMasjidal = onSchedule(
       store: firestoreStore(getFirestore() as never),
       log: { info: (m) => logger.info(m), warn: (m) => logger.warn(m) },
     });
+  },
+);
+
+// Served at /api/msa-events.json by a Hosting rewrite (firebase.json).
+export const msaEvents = onRequest(
+  { region: 'us-central1', memory: '256MiB', timeoutSeconds: 20, maxInstances: 2 },
+  async (req, res) => {
+    const reply = await msaEventsReply(req.query.month, fetch, (m) =>
+      logger.warn(`MSA events: ${m}`),
+    );
+    res.status(reply.status).set('Cache-Control', reply.cacheControl).json(reply.body);
   },
 );

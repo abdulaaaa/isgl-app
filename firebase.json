@@ -15,6 +15,13 @@
     "ignore": ["firebase.json", "**/.*"],
     "rewrites": [
       {
+        "source": "/api/msa-events.json",
+        "function": {
+          "functionId": "msaEvents",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "**/!(*.*)",
         "destination": "/index.html"
       }
