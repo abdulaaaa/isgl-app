@@ -19,14 +19,14 @@ jest.mock('@react-native-community/netinfo', () =>
 const days = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const NOON = (date: string) => new Date(`${date}T17:00:00Z`);
 
-async function setup(months: Record<string, unknown> = {}) {
+async function setup(months: Record<string, unknown> = {}, nowDate = '2026-12-23') {
   const { W } = wrapper(fakeSource(months));
   const Wrap = ({ children }: { children: ReactNode }) => (
     <ThemeProvider appearance="light" skyPhase="midday">
       <W>{children}</W>
     </ThemeProvider>
   );
-  await render(<CalendarScreen now={NOON('2026-12-23')} />, { wrapper: Wrap });
+  await render(<CalendarScreen now={NOON(nowDate)} />, { wrapper: Wrap });
   // Let the background schedule queries settle so no state update lands after the test.
   await act(async () => {
     await new Promise((r) => setTimeout(r, 50));
@@ -110,6 +110,32 @@ describe('CalendarScreen', () => {
     expect(panel.getByText('calculated')).toBeTruthy();
   });
 
+  it('marks today with a filled circle', async () => {
+    await setup();
+    expect(screen.getByTestId('today-2026-12-23')).toBeTruthy();
+    expect(screen.queryByTestId('today-2026-12-22')).toBeNull();
+  });
+
+  it('shows a date column and mutes agenda rows that already ended', async () => {
+    await setup();
+    const list = within(screen.getByTestId('purdue-list'));
+    expect(list.getByText('12 Dec')).toBeTruthy();
+    expect(list.getByText('14–19 Dec')).toBeTruthy();
+    expect(screen.getByTestId('purdue-row-2026-12-12-past')).toBeTruthy();
+    expect(screen.getByTestId('purdue-row-2026-12-14-past')).toBeTruthy();
+    expect(screen.getByTestId('purdue-row-2026-12-24')).toBeTruthy();
+  });
+
+  it('mutes a row that ended yesterday but not one ending today or still running', async () => {
+    await setup({}, '2026-12-21');
+    expect(screen.getByTestId('purdue-row-2026-12-20-past')).toBeTruthy();
+    expect(screen.getByTestId('purdue-row-2026-12-21')).toBeTruthy();
+    await screen.unmount();
+    await setup({}, '2026-12-29');
+    expect(screen.getByTestId('purdue-row-2026-12-28')).toBeTruthy();
+    expect(screen.queryByTestId('purdue-row-2026-12-28-past')).toBeNull();
+  });
+
   it('shows a plain empty state when a month has no occasions', async () => {
     await setup();
     expect(screen.getByText('No occasions this month')).toBeTruthy();
@@ -123,7 +149,7 @@ describe('CalendarScreen', () => {
     expect(screen.queryByTestId('dot-purdue-2026-12-26')).toBeNull();
     const list = within(screen.getByTestId('purdue-list'));
     expect(list.getByText('Winter recess (university closed)')).toBeTruthy();
-    expect(list.getByText('28–30 December')).toBeTruthy();
+    expect(list.getByText('28–30 Dec')).toBeTruthy();
     expect(list.getByText(/subject to change/)).toBeTruthy();
     expect(list.getByRole('link', { name: 'Purdue Registrar academic calendar' })).toBeTruthy();
     await fireEvent.press(screen.getByTestId('cell-2026-12-25'));
