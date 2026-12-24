@@ -232,10 +232,12 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   );
 
   const dateColumn = (label: string, muted: boolean) => (
+    // Wide enough for "28–30 Dec" on one line; numberOfLines keeps larger text sizes from wrapping.
     <Text
+      numberOfLines={1}
       style={[
         type.callout,
-        { width: 64, color: muted ? palette.inkMuted : palette.accent, paddingRight: 8 },
+        { width: 84, color: muted ? palette.inkMuted : palette.accent, paddingRight: 8 },
       ]}
     >
       {label}
