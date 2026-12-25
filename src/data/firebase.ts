@@ -1,5 +1,7 @@
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getFirestore, type Firestore } from 'firebase/firestore/lite';
+import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore/lite';
+
+import { EMULATOR_HOST, isEmulatorMode } from '../auth/emulator';
 
 export class FirebaseNotConfiguredError extends Error {
   constructor(missing: string[]) {
@@ -9,6 +11,7 @@ export class FirebaseNotConfiguredError extends Error {
 }
 
 let app: FirebaseApp | undefined;
+let emulatorConnected = false;
 
 /** Lazily initialises Firebase from EXPO_PUBLIC_* env. Throws FirebaseNotConfiguredError if unset. */
 export function getFirebaseApp(): FirebaseApp {
@@ -24,10 +27,17 @@ export function getFirebaseApp(): FirebaseApp {
     .filter(([, v]) => !v)
     .map(([k]) => k as string);
   if (missing.length > 0) throw new FirebaseNotConfiguredError(missing);
-  app = getApps()[0] ?? initializeApp({ apiKey, projectId, appId });
+  app =
+    getApps()[0] ??
+    initializeApp({ apiKey, projectId, appId, authDomain: `${projectId}.firebaseapp.com` });
   return app;
 }
 
 export function getDb(): Firestore {
-  return getFirestore(getFirebaseApp());
+  const db = getFirestore(getFirebaseApp());
+  if (!emulatorConnected && isEmulatorMode()) {
+    connectFirestoreEmulator(db, EMULATOR_HOST, 8085);
+    emulatorConnected = true;
+  }
+  return db;
 }

@@ -5,6 +5,7 @@ Prayer times app for the **Islamic Society of Greater Lafayette** (1022 1st Stre
 - **Today**: current prayer period, live countdown to the next Athan or Iqamah, the day's schedule, Sunrise, Duha, Islamic midnight and the last third of the night, and the next Jumu'ah, over a sky that follows the real sun and moon at the masjid.
 - **Month**: the full timetable with Athan, Iqamah or both, Iqamah-change markers and Jumu'ah congregations.
 - **Calendar**: Gregorian and Hijri month views with Islamic occasions.
+- **Access**: ask for a key fob, get visitor access, see where a request stands, and report a lost fob. Key fob managers review requests and keep track of fobs. Needs a Google sign-in; nothing else in the app does.
 - **Settings**: appearance (auto / light / dark), prayer reminders (Athan and/or Iqamah per prayer, up to an hour before), alerts when times change, Duha offset, night convention, Hijri adjustment.
 - **Add to your calendar**: subscribe in Google, Apple or Outlook Calendar to a live feed of ISGL's times. The calendar updates itself when a time changes, so there's nothing to copy each month.
 - Works offline from the last saved schedule, and says so when the data is old.
@@ -43,6 +44,16 @@ npm run web:demo
 
 This serves the app on the web with a **dev-only** recorded December 2026 schedule, so you can look at the UI without Firebase. It is enabled only when `__DEV__` and `EXPO_PUBLIC_DEMO_SCHEDULE=1`; release builds never use it. Notifications and background refresh don't run on web.
 
+### Trying key fobs locally
+
+Everything runs against local emulators with invented people, never the real project. It needs Java 25 or newer.
+
+```bash
+npm --prefix functions run test:fobs        # end-to-end tests of the functions in the emulators
+```
+
+To sign in with Google in a build, set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` in `.env.local` to the Firebase project's web client id (Firebase console, Authentication, Google; not secret). `EXPO_PUBLIC_FIREBASE_EMULATORS=1` points a development build, or a web page on localhost, at the emulators. On iPhone the app sends people to the web version to sign in.
+
 ## Checks
 
 ```bash
@@ -77,7 +88,7 @@ A web build is live at **https://isgl-prayer.web.app** (a separate Firebase Host
 
 ```bash
 npm run build:web     # static export to dist/
-npm run deploy:web    # build, check its size, then deploy the site with msaEvents, refreshKhateebs and prayerCalendar
+npm run deploy:web    # build, check its size, then deploy the site with its functions, including fobMember and fobAdmin
 ```
 
 The prayer-times calendar feed is served at `https://isgl-prayer.web.app/api/prayer-times.ics`, with options in the query string (`p=fajr,dhuhr,asr,maghrib,isha,jumuah&at=iqamah&before=5&len=30`). It is built from Firestore only, never Masjidal, and the CDN caches each set of options for an hour.

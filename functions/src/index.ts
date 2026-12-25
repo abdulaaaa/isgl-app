@@ -12,6 +12,10 @@ import { prayerCalendarReply } from './prayerCalendar';
 import { firestoreStore, syncSchedules } from './sync';
 
 initializeApp();
+
+// Key fobs: called by the app's Access tab.
+export { fobAdmin, fobMember } from './fobs/functions';
+
 const MASJIDAL_SERVER_KEY = defineSecret('MASJIDAL_SERVER_KEY');
 const KHUTBAH_SHEET_CSV_URL = defineSecret('KHUTBAH_SHEET_CSV_URL');
 
