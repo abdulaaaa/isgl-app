@@ -88,7 +88,7 @@ A web build is live at **https://isgl-prayer.web.app** (a separate Firebase Host
 
 ```bash
 npm run build:web     # static export to dist/
-npm run deploy:web    # build, check its size, then deploy the site with its functions, including fobMember and fobAdmin
+npm run deploy:web    # build, check its size, then deploy the site with its functions, including the callable ones
 ```
 
 The prayer-times calendar feed is served at `https://isgl-prayer.web.app/api/prayer-times.ics`, with options in the query string (`p=fajr,dhuhr,asr,maghrib,isha,jumuah&at=iqamah&before=5&len=30`). It is built from Firestore only, never Masjidal, and the CDN caches each set of options for an hour.
