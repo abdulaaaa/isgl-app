@@ -22,28 +22,40 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 
 ## App layers (`src/`)
 
-| Layer            | What it holds                                                                                                                           |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Access, Settings; plus `day/[date]`, `jumuah` and `access/`).                    |
-| `features/`      | Screens and their pure view-models (`today`, `month`, `calendar`, `day`, `jumuah`, `access`, `access-admin`, `settings`).               |
-| `domain/`        | Pure logic with no React: time-zone resolution (`time.ts`), countdown/timeline, calculated extra times, Hijri and occasions, sky state. |
-| `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`.                                  |
-| `auth/`          | Google sign-in and calls to the key fob functions. Firebase Auth loads only when Access needs it.                                       |
-| `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.               |
-| `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                         |
-| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), and the Skia sky and day arc.                                 |
+| Layer            | What it holds                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Services, Settings; plus `day/[date]`, `jumuah` and `access/`).                      |
+| `features/`      | Screens and their pure view-models (`today`, `month`, `calendar`, `day`, `jumuah`, `access`, `access-admin`, `services-admin`, `settings`). |
+| `domain/`        | Pure logic with no React: time-zone resolution (`time.ts`), countdown/timeline, calculated extra times, Hijri and occasions, sky state.     |
+| `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`.                                      |
+| `auth/`          | Google sign-in and calls to the callable functions. Firebase Auth loads only when the Services tab needs it.                                |
+| `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.                   |
+| `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                             |
+| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), and the Skia sky and day arc.                                     |
 
 ## Key fobs and visitor access
 
 `shared/fobs.ts` holds the record shapes, the allowed status changes and the actions the app can send. `shared/fobReplies.ts` holds what the server answers.
 
 - **Two callable functions** do everything: `fobMember` for a person's own requests and `fobAdmin` for managers. Each checks the caller's token and validates the action. The app never reads or writes the fob collections; `firestore.rules` denies them to every client.
-- **Managers** are checked on every admin call. The app's own list (`fobManagers`, by email) decides first; the portal's access list only decides for people the app's list has never named. Leads add and remove managers on the Managers page, and a portal Super Admin counts as a lead. Changes take effect at once. Nobody can change their own access, so a lead always remains.
+- **Managers** are checked on every admin call. Each looks after one or more areas (key fobs, maintenance, spaces, volunteers, feedback), and every action needs its area; a lead has all of them. The app's own list (`fobManagers`, by email) decides first; the portal's access list only decides for people the app's list has never named. Leads add and remove managers on the Managers page, and a portal Super Admin counts as a lead. Changes take effect at once. Nobody can change their own access, so a lead always remains.
 - **Collections:** `fobRequests` (one per request), `fobs` (one per fob number, which is what stops a number being given out twice), `fobEvents` (append-only history), `fobBlocks` and `fobState`.
-- **Portal records** are read from the Realtime Database and copied into Firestore when someone opens Access, at most once a minute. Once someone changes a record in the app, the copy leaves it alone. The app never writes to portal records.
+- **Portal records** are read from the Realtime Database and copied into Firestore when someone opens the Services tab, at most once a minute. Once someone changes a record in the app, the copy leaves it alone. The app never writes to portal records.
 - **Emails** go into the queue that the portal's script sends from. The app can't tell whether one was delivered, so it never says so.
 - **The door system isn't connected.** Marking a fob lost or revoked doesn't switch it off. The record stays flagged until a manager confirms they removed the number at the door.
 - **Visitor PIN:** the server returns today's PIN only for a visit that covers today and is approved, or for a same-day visit within the limits. The app holds it in memory while it is on screen.
+
+## Service requests
+
+Maintenance reports, space and event requests, offers to volunteer, and Friday and general feedback. `shared/services.ts` holds the shapes, choices and status changes, and `shared/serviceReplies.ts` the answers. The server side is `functions/src/services/`.
+
+- **Two callable functions**: `serviceMember` (send, see your own, cancel a space) and `serviceAdmin`. A space request needs a verified sign-in; everything else can be sent signed out. Feedback is stored without a name, email or account unless the person chooses to share them, even when they are signed in.
+- **Collections**, all closed to clients: `serviceRequests`, `servicePhotos`, `serviceEvents` (append-only history), `spaceDays` and `serviceLimits`.
+- **Double booking:** approving a space reads and writes `spaceDays/{date}` in the same transaction as the request, so of two approvals at once the second sees the first and is refused. Bookings in the older portal are read just before. That read can't be part of the transaction, so a booking made in the portal at the same moment isn't caught. If the portal can't be read, the manager has to say they checked it, and the history records that.
+- **Spam limits** (`limits.ts`): 10 an hour from one network and 100 a day in total when signed out; 10 a day per account when signed in; 5 space requests waiting at once. Addresses and accounts are stored only as hashes with a salt that changes daily, and expired counters are deleted as new requests arrive.
+- **Photos** are shrunk to a JPEG of at most 700 KB on the device. The server copies only the parts needed to draw the picture, which drops the location, the date and anything hidden after it. Only maintenance managers can open one.
+- **Emails** use the same queue as key fobs. Managers of the area get a notice that names nobody, at most 20 a day per area. A typed email address isn't proof of who owns it, so for those the manager decides each time whether to write.
+- **Deleting an account** clears these requests in batches of 100, then the sign-in last, so a failure part way can be tried again.
 
 ## Time handling
 

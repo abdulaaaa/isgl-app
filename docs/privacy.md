@@ -1,13 +1,13 @@
 # Privacy
 
-The ISGL app has **no analytics and no tracking**. Prayer times, the calendar and reminders need no account. You sign in only if you ask for a key fob or visitor access.
+The ISGL app has **no analytics and no tracking**. Prayer times, the calendar and reminders need no account. You sign in only if you ask for a key fob, visitor access or a space.
 
 ## What stays on the device
 
 - Your settings: appearance, reminder choices, Duha offset, night convention, Hijri adjustment.
 - A saved copy of the published prayer schedule, so the app works offline.
 
-These live in the app's local storage and are removed when the app is uninstalled. If you sign in, your sign-in is also kept on the device until you sign out. Key fob details and door PINs are never saved on the device.
+These live in the app's local storage and are removed when the app is uninstalled. If you sign in, your sign-in is also kept on the device until you sign out. Key fob details, door PINs and the requests you send are never saved on the device.
 
 ## Network requests
 
@@ -32,13 +32,31 @@ If you asked for a fob or a visit in the ISGL Community Portal, the app brings o
 
 **Who can see it:** you see your own requests. ISGL's key fob managers see all requests. If you are a manager, the other managers see your name and email. The database itself is closed to everyone, and ISGL's server checks who is asking each time. ISGL may email you when a request changes.
 
-**Deleting your account:** open Access and choose "Delete my account". This removes your sign-in and your name, email, phone number, gender and notes from your requests. Three things stay:
+**Deleting your account:** open Services and choose "Delete my account". This removes your sign-in and your name, email, phone number, gender and notes from your requests, including the ones described in the next section. Three things stay:
 
 - If you still hold a fob, its record stays until the fob is returned or closed, because it opens the door. Your details are then removed.
 - The history stays, without your name. A note written by a manager stays as written.
 - The number of same-day visits, and whether visitor access was stopped, are kept under a scrambled form of your email address, so that deleting an account doesn't reset them.
 
 The Community Portal keeps its own copy of requests made there. To have that removed, or to ask for any deletion without the app, contact the office.
+
+## Maintenance reports, spaces, volunteering and feedback
+
+Also optional. Only asking for a space needs a Google sign-in.
+
+**What is stored**, in ISGL's Firebase project:
+
+- what you write and choose in the form, with your name and, if you give them, your email address and phone number
+- the photo, if you add one to a maintenance report. The place and time your phone saved in it are removed first.
+- a history of what happened to the request. It names the manager who acted but not you.
+
+**Feedback is anonymous** unless you turn on "Share my name". Without it, nothing stored with the feedback says who sent it, even if you are signed in. ISGL then can't reply.
+
+**Who can see it:** the managers of that area, for example maintenance managers for a repair. If you were signed in and it isn't anonymous, you can see it too. If you agree when you ask for an event, ISGL may announce the event once it is approved.
+
+**To stop spam**, the server counts how many requests come from one network or account. It stores a scrambled form that changes every day, never the address itself, and deletes old counts as new requests arrive. As with any request, Google's servers see your device's IP address.
+
+**Deleting your account** also clears these requests and photos, and cancels spaces you have coming up. Requests you sent signed out are cleared too if they used the same email address. Anonymous feedback stays, because nothing links it to you. To have anything else removed, contact the office.
 
 ## Location
 
