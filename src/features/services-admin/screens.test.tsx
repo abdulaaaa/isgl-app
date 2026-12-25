@@ -158,7 +158,7 @@ describe.each(SCREENS)('access to the %s screen', (_, ui) => {
   it('sends a signed-out visitor to the Access page', async () => {
     mockAuth = { status: 'signedOut' };
     await show(ui);
-    await press('Go to Access');
+    await press('Go to Services');
     expect(router.push).toHaveBeenCalledWith('/access');
     expect(mockCall).not.toHaveBeenCalled();
   });

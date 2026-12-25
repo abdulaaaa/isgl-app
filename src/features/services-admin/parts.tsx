@@ -26,7 +26,7 @@ export function gate(auth: AuthState, error: unknown): ReactNode {
       <Page>
         <Notice
           title="Sign in to manage requests"
-          action={{ label: 'Go to Access', onPress: () => router.push('/access' as Href) }}
+          action={{ label: 'Go to Services', onPress: () => router.push('/access' as Href) }}
         />
       </Page>
     );

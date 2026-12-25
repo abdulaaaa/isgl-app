@@ -28,6 +28,7 @@ import {
 
 type Entry =
   | { key: string; request: ServiceRow; first: boolean; last: boolean }
+  | { key: 'upcoming' }
   | { key: 'earlier'; count: number };
 
 const entries = (rows: ServiceRow[]): Entry[] =>
@@ -158,17 +159,19 @@ function Queue({
 
   const now = new Date();
   const searching = query.trim() !== '';
-  const { open, earlier } = split(
+  const { open, upcoming, earlier } = split(
     (list.data?.requests ?? []).filter((r) => matches(r, query, now)),
+    now,
   );
   // A search looks through finished requests too, so it shows what it finds there.
   const expanded = earlierOpen || searching;
   const data: Entry[] = [
     ...entries(open),
+    ...(upcoming.length > 0 ? [{ key: 'upcoming' as const }, ...entries(upcoming)] : []),
     ...(earlier.length > 0 ? [{ key: 'earlier' as const, count: earlier.length }] : []),
     ...(expanded ? entries(earlier) : []),
   ];
-  const found = open.length + earlier.length;
+  const found = open.length + upcoming.length + earlier.length;
   const retry = () => Promise.all([refetchKinds(), list.refetch()]);
 
   const header = (
@@ -239,6 +242,21 @@ function Queue({
         renderItem={({ item }) =>
           'request' in item ? (
             <RequestRow request={item.request} first={item.first} last={item.last} />
+          ) : !('count' in item) ? (
+            <Text
+              accessibilityRole="header"
+              style={[
+                type.overline,
+                {
+                  color: palette.inkMuted,
+                  paddingHorizontal: 32,
+                  paddingTop: 24,
+                  paddingBottom: 8,
+                },
+              ]}
+            >
+              Coming up
+            </Text>
           ) : (
             <EarlierToggle
               count={item.count}
