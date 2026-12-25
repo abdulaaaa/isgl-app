@@ -209,7 +209,12 @@ export const registerActionSchema = z.discriminatedUnion('action', [
 export type RegisterAction = z.infer<typeof registerActionSchema>;
 
 /** Newest change first. `full` when there are more than could be sent. */
-export type RegisterListReply = { records: RegisterRecord[]; full: boolean };
+export type RegisterListReply = {
+  records: RegisterRecord[];
+  full: boolean;
+  /** Records in the older portal that couldn't be used here. */
+  notCopied: number;
+};
 export type RegisterReplies = {
   list: RegisterListReply;
   save: { record: RegisterRecord };

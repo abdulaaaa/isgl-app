@@ -83,7 +83,8 @@ Allowed vehicles, parking violations, rooms, stays, repairs and staff links. `RE
 - **One vehicle, one record:** a vehicle's id is its state and plate. They can't be edited, only removed and added again.
 - **Rooms:** saving a stay reads the room's other stays and writes to the room in one transaction, so two saves at once can't both take it. Someone may arrive on the day another leaves. A room that has stays can't be removed.
 - A list sends its 2,000 most recently changed records and says so when there are more.
-- The older portal's lists have not been copied here.
+- **The older portal's lists** are copied when a manager who may see a list opens it, at most once a minute per list (`portalCopy.ts`). The portal is only read. Later changes there keep arriving until someone changes the record here; from then on the app's version stays. A record removed here never comes back. Rows that wouldn't pass the app's own checks are left out and the list says how many. `registerCopies` remembers what was copied as hashes.
+- New stays are checked only against stays that haven't ended, because the portal's history has some that overlap.
 
 ## Information from the masjid
 
