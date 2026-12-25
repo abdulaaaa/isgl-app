@@ -31,7 +31,12 @@ export type IconName =
   | 'search'
   | 'check'
   | 'add'
-  | 'warning';
+  | 'warning'
+  | 'services'
+  | 'repair'
+  | 'space'
+  | 'volunteer'
+  | 'feedback';
 
 type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
@@ -74,5 +79,10 @@ export const ICONS: Record<IconName, SymbolNames> = {
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
   check: { ios: 'checkmark', android: 'check', web: 'check' },
   add: { ios: 'plus', android: 'add', web: 'add' },
+  services: { ios: 'square.grid.2x2', android: 'apps', web: 'apps' },
+  repair: { ios: 'wrench', android: 'build', web: 'build' },
+  space: { ios: 'calendar.badge.plus', android: 'event_available', web: 'event_available' },
+  volunteer: { ios: 'heart', android: 'volunteer_activism', web: 'volunteer_activism' },
+  feedback: { ios: 'text.bubble', android: 'rate_review', web: 'rate_review' },
   warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
 };

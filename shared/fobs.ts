@@ -265,11 +265,31 @@ export type FobEventType = z.infer<typeof FobEventTypeSchema>;
 export const ManagerRoleSchema = z.enum(['lead', 'manager']);
 export type ManagerRole = z.infer<typeof ManagerRoleSchema>;
 
+export const ManagerAreaSchema = z.enum([
+  'fobs',
+  'maintenance',
+  'spaces',
+  'volunteers',
+  'feedback',
+]);
+export type ManagerArea = z.infer<typeof ManagerAreaSchema>;
+export const MANAGER_AREAS: readonly ManagerArea[] = ManagerAreaSchema.options;
+
+/** What a manager looks after, in MANAGER_AREAS order. */
+export function managerAreas(record: { role: ManagerRole; areas?: ManagerArea[] }): ManagerArea[] {
+  if (record.role === 'lead') return [...MANAGER_AREAS];
+  // Records saved before there were areas are fob managers'.
+  const areas = record.areas ?? ['fobs'];
+  return MANAGER_AREAS.filter((a) => areas.includes(a));
+}
+
 /** Someone on the app's own list of managers. A removed person stays listed as inactive. */
 export const FobManagerRecordSchema = z.object({
   email: z.string().min(1),
   name: z.string(),
   role: ManagerRoleSchema,
+  /** Read through managerAreas: leads have none stored. */
+  areas: z.array(ManagerAreaSchema).optional(),
   active: z.boolean(),
   /** Name of the lead who last changed this. */
   by: z.string(),
@@ -385,8 +405,14 @@ export const adminActionSchema = z.discriminatedUnion('action', [
   act('addNote', { requestId: RequestId, note: text(1000) }),
   act('linkMember', { requestId: RequestId, email: Email }),
   act('managers', {}),
-  /** Adds someone, or changes the name or role of someone already there. */
-  act('saveManager', { email: Email, name: Name, role: ManagerRoleSchema }),
+  /** Adds someone, or changes the name, role or areas of someone already there. */
+  act('saveManager', {
+    email: Email,
+    name: Name,
+    role: ManagerRoleSchema,
+    /** Left out, they stay as they are. */
+    areas: z.array(ManagerAreaSchema).min(1).max(5).optional(),
+  }),
   act('removeManager', { email: Email }),
   act('setBlocked', { requestId: RequestId, blocked: z.boolean(), note: optionalText(1000) }),
 ]);

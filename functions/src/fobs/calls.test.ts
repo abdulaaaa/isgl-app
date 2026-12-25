@@ -16,6 +16,7 @@ function setup(over: Partial<CallDeps> = {}) {
       now,
       readPinDirectory: async () => null,
       portalAccess,
+      forgetServices: async () => {},
       deleteAuthUser: async () => {},
     },
     admin: {
@@ -97,4 +98,14 @@ it('hides the cause of an unexpected failure, and keeps personal details out of 
   const failure = memberCall(t.deps, amina, { action: 'home' });
   await expect(failure).rejects.toMatchObject({ code: 'internal', message: 'internal' });
   expect(JSON.stringify(t.warn.mock.calls)).not.toMatch(/amina|765/);
+});
+
+it('turns away a manager of another area before importing anything', async () => {
+  const t = setup();
+  t.deps.admin.portalAccess = async () => ({ active: true, maintenance: true });
+  await expect(adminCall(t.deps, amina, { action: 'overview' })).rejects.toMatchObject({
+    reason: 'not-manager',
+  });
+  expect(t.importPortal).not.toHaveBeenCalled();
+  expect(t.writes()).toBe(0);
 });

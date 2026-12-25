@@ -5,7 +5,7 @@ Prayer times app for the **Islamic Society of Greater Lafayette** (1022 1st Stre
 - **Today**: current prayer period, live countdown to the next Athan or Iqamah, the day's schedule, Sunrise, Duha, Islamic midnight and the last third of the night, and the next Jumu'ah, over a sky that follows the real sun and moon at the masjid.
 - **Month**: the full timetable with Athan, Iqamah or both, Iqamah-change markers and Jumu'ah congregations.
 - **Calendar**: Gregorian and Hijri month views with Islamic occasions.
-- **Access**: ask for a key fob, get visitor access, see where a request stands, and report a lost fob. Key fob managers review requests and keep track of fobs. Needs a Google sign-in; nothing else in the app does.
+- **Services**: report a maintenance issue, request a space or event, volunteer, and send feedback. Ask for a key fob or visitor access, see where a request stands, and report a lost fob. Managers answer requests and keep track of fobs. Key fobs, visits and spaces need a Google sign-in; the rest doesn't.
 - **Settings**: appearance (auto / light / dark), prayer reminders (Athan and/or Iqamah per prayer, up to an hour before), alerts when times change, Duha offset, night convention, Hijri adjustment.
 - **Add to your calendar**: subscribe in Google, Apple or Outlook Calendar to a live feed of ISGL's times. The calendar updates itself when a time changes, so there's nothing to copy each month.
 - Works offline from the last saved schedule, and says so when the data is old.
@@ -88,7 +88,7 @@ A web build is live at **https://isgl-prayer.web.app** (a separate Firebase Host
 
 ```bash
 npm run build:web     # static export to dist/
-npm run deploy:web    # build, check its size, then deploy the site with its functions, including fobMember and fobAdmin
+npm run deploy:web    # build, check its size, then deploy the site with its functions, including the callable ones
 ```
 
 The prayer-times calendar feed is served at `https://isgl-prayer.web.app/api/prayer-times.ics`, with options in the query string (`p=fajr,dhuhr,asr,maghrib,isha,jumuah&at=iqamah&before=5&len=30`). It is built from Firestore only, never Masjidal, and the CDN caches each set of options for an hour.

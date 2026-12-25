@@ -34,6 +34,6 @@ describe('Icon', () => {
         expect(ICONS[name][p].length).toBeGreaterThan(0);
       }
     }
-    expect(Object.keys(ICONS)).toHaveLength(31);
+    expect(Object.keys(ICONS)).toHaveLength(36);
   });
 });

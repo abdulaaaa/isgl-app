@@ -529,7 +529,7 @@ export async function handleAdmin(
   action: AdminAction,
 ): Promise<AdminReply> {
   // Before anything else, reads included.
-  const by = await deps.store.run((tx) => requireManager(tx, deps.portalAccess, caller));
+  const by = await deps.store.run((tx) => requireManager(tx, deps.portalAccess, caller, 'fobs'));
 
   switch (action.action) {
     case 'overview':

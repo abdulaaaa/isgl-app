@@ -11,7 +11,7 @@
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "jest --selectProjects unit",
-    "test:fobs": "npm run build && firebase --config ../firebase.emulators.json emulators:exec --only auth,functions,firestore,database --project demo-isgl \"jest --selectProjects fobs\"",
+    "test:fobs": "npm run build && firebase --config ../firebase.emulators.json emulators:exec --only auth,functions,firestore,database --project demo-isgl \"jest --selectProjects fobs --runInBand\"",
     "test:rules": "firebase emulators:exec --only firestore --project demo-isgl \"jest --selectProjects rules\"",
     "serve": "npm run build && firebase emulators:start --only functions,firestore --project demo-isgl",
     "deploy": "npm run build && firebase deploy --only functions"

@@ -8,7 +8,7 @@ export const TABS = [
   { name: 'index', title: 'Today', icon: 'today' },
   { name: 'month', title: 'Month', icon: 'month' },
   { name: 'calendar', title: 'Calendar', icon: 'calendar' },
-  { name: 'access', title: 'Access', icon: 'key' },
+  { name: 'access', title: 'Services', icon: 'services' },
   { name: 'settings', title: 'Settings', icon: 'settings' },
 ] as const satisfies readonly { name: string; title: string; icon: IconName }[];
 

@@ -1,0 +1,242 @@
+// Service requests end to end: real sign-in tokens, the real callables, the real rules and real
+// Firestore transactions, all on local emulators with invented people.
+import { deleteApp, initializeApp as initAdmin } from 'firebase-admin/app';
+import { getDatabaseWithUrl } from 'firebase-admin/database';
+import { getFirestore as adminFirestore } from 'firebase-admin/firestore';
+import { deleteApp as deleteClient, initializeApp } from 'firebase/app';
+import {
+  connectAuthEmulator,
+  GoogleAuthProvider,
+  initializeAuth,
+  inMemoryPersistence,
+  signInWithCredential,
+} from 'firebase/auth';
+import {
+  collection,
+  connectFirestoreEmulator,
+  doc,
+  getDocs,
+  getFirestore,
+  setDoc,
+} from 'firebase/firestore';
+import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
+
+import { localDate } from '../../shared/fobs';
+import type {
+  MineReply,
+  PhotoReply,
+  ServiceDetailReply,
+  ServiceListReply,
+} from '../../shared/serviceReplies';
+import type { ServiceRequest } from '../../shared/services';
+import { friday, jpeg, maintenance, space } from '../src/services/testSetup.testutil';
+
+jest.setTimeout(60_000);
+
+const PROJECT = 'demo-isgl';
+const admin = initAdmin({ projectId: PROJECT });
+const portal = getDatabaseWithUrl(
+  `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=demo-isgl-default-rtdb`,
+);
+const db = adminFirestore();
+const apps: ReturnType<typeof initializeApp>[] = [];
+const DATE = localDate(new Date(Date.now() + 9 * 86_400_000));
+
+function visitor(name = 'visitor') {
+  const app = initializeApp({ projectId: PROJECT, apiKey: 'fake' }, name + Math.random());
+  apps.push(app);
+  const functions = getFunctions(app, 'us-central1');
+  connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+  const firestore = getFirestore(app);
+  connectFirestoreEmulator(firestore, '127.0.0.1', 8085);
+  const call =
+    (fn: string) =>
+    async <T = unknown>(action: object) =>
+      (await httpsCallable(functions, fn)(action)).data as T;
+  return {
+    app,
+    firestore,
+    send: (form: object) => call('serviceMember')({ action: 'submit', form }),
+    member: call('serviceMember'),
+    manage: call('serviceAdmin'),
+    fobMember: call('fobMember'),
+  };
+}
+async function person(name: string) {
+  const v = visitor(name);
+  const email = `${name.toLowerCase()}@example.com`;
+  const auth = initializeAuth(v.app, { persistence: inMemoryPersistence });
+  connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, {
+    disableWarnings: true,
+  });
+  const token = JSON.stringify({ sub: email, email, email_verified: true, name });
+  const { user } = await signInWithCredential(auth, GoogleAuthProvider.credential(token));
+  return { ...v, uid: user.uid, email };
+}
+type Person = Awaited<ReturnType<typeof person>>;
+const refusal = (reason: string) => ({ details: { reason } });
+const stored = async (c: string) => (await db.collection(c).get()).docs.map((d) => d.data());
+const mine = async (p: Person) => (await p.member<MineReply>({ action: 'mine' })).requests;
+
+let huda: Person, idris: Person, repairs: Person, bookings: Person;
+beforeAll(async () => {
+  [huda, idris, repairs, bookings] = (await Promise.all(
+    ['Huda', 'Idris', 'Repairs', 'Bookings'].map(person),
+  )) as [Person, Person, Person, Person];
+  const role = { active: true, role: 'Manager' };
+  await portal.ref('managerAccess').update({
+    [repairs.uid]: { ...role, maintenance: true, name: 'Repairs', email: repairs.email },
+    [bookings.uid]: { ...role, roomBooking: true, name: 'Bookings', email: bookings.email },
+  });
+  await portal.ref('reservationDirectory').set({
+    a: {
+      status: 'Reserved',
+      date: DATE,
+      startTime: '9:00 AM',
+      endTime: '10:00 AM',
+      space: 'Kitchen',
+      title: 'Older booking',
+    },
+  });
+});
+afterAll(async () => {
+  await Promise.all(apps.map((a) => deleteClient(a)));
+  await deleteApp(admin);
+});
+
+it('takes a report with a photo from someone signed out, for maintenance managers only', async () => {
+  await visitor().send(
+    maintenance({ photo: jpeg().toString('base64'), email: 'visitor@example.com' }),
+  );
+  const { requests } = await repairs.manage<ServiceListReply>({
+    action: 'list',
+    kind: 'maintenance',
+  });
+  const [r] = requests;
+  expect(r).toMatchObject({ hasPhoto: true, status: 'new' });
+  const { photo } = await repairs.manage<PhotoReply>({ action: 'photo', requestId: r!.id });
+  const file = Buffer.from(photo, 'base64');
+  expect(file.includes('scan')).toBe(true);
+  expect(file.includes('SECRET')).toBe(false);
+  for (const action of ['photo', 'detail', 'removePhoto']) {
+    await expect(bookings.manage({ action, requestId: r!.id })).rejects.toMatchObject(
+      refusal('not-found'),
+    );
+  }
+  await expect(huda.manage({ action: 'overview' })).rejects.toMatchObject(refusal('not-manager'));
+  await expect(visitor().manage({ action: 'overview' })).rejects.toMatchObject({
+    code: 'functions/unauthenticated',
+  });
+  await repairs.manage({
+    action: 'setStatus',
+    requestId: r!.id,
+    status: 'fixed',
+    emailThem: true,
+  });
+  const queued = Object.values((await portal.ref('notificationEmailQueue').get()).val() as object);
+  expect(queued).toContainEqual(
+    expect.objectContaining({ to: 'visitor@example.com', body: expect.stringContaining('fixed') }),
+  );
+  // Whoever manages maintenance has no way into key fobs.
+  const { managerAreas, isManager } = await repairs.fobMember<Record<string, unknown>>({
+    action: 'home',
+  });
+  expect({ managerAreas, isManager }).toEqual({ managerAreas: ['maintenance'], isManager: false });
+});
+
+it('keeps feedback anonymous for someone signed in', async () => {
+  await huda.send(friday({ name: 'Huda Example', email: huda.email }));
+  const everything = JSON.stringify([
+    await stored('serviceRequests'),
+    await stored('serviceEvents'),
+  ]);
+  expect(everything.toLowerCase()).not.toContain('huda');
+  expect(everything).not.toContain(huda.uid);
+});
+
+it('never gives one time to two people, however close together the approvals are', async () => {
+  await expect(visitor().send(space({ date: DATE }))).rejects.toMatchObject(
+    refusal('sign-in-needed'),
+  );
+  for (let hour = 12; hour < 16; hour++) {
+    const slot = { date: DATE, start: `${hour}:00`, end: `${hour + 1}:00` };
+    await huda.send(space(slot));
+    await idris.send(space(slot));
+    const pair = [...(await mine(huda)), ...(await mine(idris))].filter(
+      (r) => r.status === 'pending',
+    );
+    expect(pair).toHaveLength(2);
+    const done = await Promise.allSettled(
+      pair.map((r) => bookings.manage({ action: 'approveSpace', requestId: r.id })),
+    );
+    expect(done.filter((d) => d.status === 'fulfilled')).toHaveLength(1);
+    expect(done.find((d) => d.status === 'rejected')).toMatchObject({
+      reason: refusal('space-taken'),
+    });
+    const loser = pair[done.findIndex((d) => d.status === 'rejected')]!;
+    await bookings.manage({ action: 'declineSpace', requestId: loser.id, message: 'Taken' });
+  }
+});
+
+it("won't give out a space the portal has already booked", async () => {
+  await huda.send(space({ date: DATE, space: 'kitchen', start: '09:30', end: '11:00' }));
+  const r = (await mine(huda)).find((x) => x.status === 'pending')!;
+  const d = await bookings.manage<ServiceDetailReply>({ action: 'detail', requestId: r.id });
+  expect(d).toMatchObject({ portalChecked: true });
+  expect(d.sameDay).toContainEqual(
+    expect.objectContaining({ source: 'portal', title: 'Older booking', clashes: true }),
+  );
+  await expect(bookings.manage({ action: 'approveSpace', requestId: r.id })).rejects.toMatchObject(
+    refusal('space-taken'),
+  );
+  await expect(idris.member({ action: 'cancelSpace', requestId: r.id })).rejects.toMatchObject(
+    refusal('not-found'),
+  );
+  await huda.member({ action: 'cancelSpace', requestId: r.id });
+});
+
+it('lets no one read or write the collections directly, not even a manager', async () => {
+  const names = ['serviceRequests', 'servicePhotos', 'spaceDays', 'serviceEvents', 'serviceLimits'];
+  for (const p of [huda, repairs, visitor()]) {
+    for (const c of names) {
+      const denied = { code: 'permission-denied' };
+      await expect(getDocs(collection(p.firestore, c))).rejects.toMatchObject(denied);
+      await expect(setDoc(doc(p.firestore, c, 'x'), { uid: 'x' })).rejects.toMatchObject(denied);
+    }
+  }
+});
+
+it('lists an old open request behind a thousand newer finished ones', async () => {
+  const base = (await stored('serviceRequests')).find((r) => r.kind === 'maintenance')!;
+  for (let from = 0; from < 1100; from += 400) {
+    const batch = db.batch();
+    for (let i = from; i < Math.min(from + 400, 1100); i++) {
+      const id = `done${i}`;
+      const createdAt = Date.now() + i;
+      batch.set(db.doc(`serviceRequests/${id}`), { ...base, id, status: 'closed', createdAt });
+    }
+    await batch.commit();
+  }
+  await db.doc('serviceRequests/old').set({ ...base, id: 'old', status: 'new', createdAt: 1 });
+  const { requests } = await repairs.manage<ServiceListReply>({
+    action: 'list',
+    kind: 'maintenance',
+  });
+  expect(requests[0]!.id).toBe('done1099');
+  expect(requests.at(-1)!.id).toBe('old');
+});
+
+it('clears 250 requests with an account', async () => {
+  const leaver = await person('Departing');
+  await leaver.send(space({ date: DATE, space: 'lawn', name: 'Departing Example' }));
+  const [own] = (await stored('serviceRequests')).filter((r) => r.uid === leaver.uid);
+  const batch = db.batch();
+  for (let i = 0; i < 250; i++) {
+    batch.set(db.collection('serviceRequests').doc(`many${i}`), { ...own, id: `many${i}` });
+  }
+  await batch.commit();
+  await leaver.fobMember({ action: 'deleteAccount', confirm: 'DELETE' });
+  const all = (await stored('serviceRequests')) as ServiceRequest[];
+  expect(JSON.stringify(all)).not.toMatch(/departing/i);
+  expect(all.filter((r) => r.accountDeleted && r.status === 'cancelled')).toHaveLength(251);
+});

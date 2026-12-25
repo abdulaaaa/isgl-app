@@ -19,7 +19,8 @@ const ERRORS: Record<AuthErrorCode, string> = {
   unknown: 'Sign-in didn\u2019t work. Try again.',
 };
 
-export function SignedOut() {
+/** Google sign-in, or where to find it when this version of the app has none. */
+export function SignInCard({ text }: { text: string }) {
   const { palette, type } = useTheme();
   const availability = signInAvailability();
   const [busy, once] = useOnce();
@@ -44,9 +45,7 @@ export function SignedOut() {
   return (
     <>
       <Glass strong style={{ marginHorizontal: 16, padding: 20, gap: 12 }}>
-        <Text style={[type.body, { color: palette.ink }]}>
-          {'Request a key fob, or get into the masjid while you\u2019re visiting.'}
-        </Text>
+        <Text style={[type.body, { color: palette.ink }]}>{text}</Text>
         {availability === 'ready' ? (
           <Button label="Continue with Google" onPress={signIn} busy={busy} />
         ) : (
@@ -61,6 +60,17 @@ export function SignedOut() {
         )}
       </Glass>
       {error ? <Notice tone="bad" title={error} /> : null}
+    </>
+  );
+}
+
+export function SignedOut() {
+  const { palette, type } = useTheme();
+  return (
+    <>
+      <SignInCard
+        text={'Sign in to request a key fob or a space, or to get in while you\u2019re visiting.'}
+      />
       <View style={{ paddingHorizontal: 32, paddingTop: 16 }}>
         <TextLink
           label={'No Google account? Visitors can use the email code page'}

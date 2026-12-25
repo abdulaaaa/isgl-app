@@ -1,9 +1,9 @@
-// Who manages key fobs. Every manager can see the list; leads add, change and remove people.
+// Who the managers are and what each looks after. Leads add, change and remove people.
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { ManagerRow } from '../../../shared/fobReplies';
-import type { ManagerRole } from '../../../shared/fobs';
+import { MANAGER_AREAS, type ManagerArea, type ManagerRole } from '../../../shared/fobs';
 import { useAuth } from '../../auth';
 import { fobErrorMessage, useManagerChange, useManagers } from '../../data/fobs';
 import { Button, Notice, StatusPill, TextField } from '../../ui/form';
@@ -12,10 +12,11 @@ import { Icon } from '../../ui/Icon';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { fontFamily, tokens, useTheme } from '../../ui/theme';
 import { ConfirmButton } from '../access/parts';
+import { SwitchRow } from '../settings/controls';
 import { checkManager, type FieldErrors } from './check';
 import { Panel } from './DetailActions';
 import { gate, Loading, Page } from './parts';
-import { dateOf } from './words';
+import { AREA_LABEL, areasText, dateOf } from './words';
 
 const ROLES = [
   { key: 'manager', label: 'Manager' },
@@ -23,13 +24,105 @@ const ROLES = [
 ] as const;
 const ROLE_LABEL: Record<ManagerRole, string> = { lead: 'Lead', manager: 'Manager' };
 const BLANK = { name: '', email: '' };
+const FIRST_AREAS: ManagerArea[] = ['fobs'];
+const LEADS = 'Leads can do everything and choose managers';
+
+function AreaToggles({
+  value,
+  onChange,
+  error,
+}: {
+  value: readonly ManagerArea[];
+  onChange: (areas: ManagerArea[]) => void;
+  error?: string;
+}) {
+  const { palette, type } = useTheme();
+  return (
+    <View role="group" aria-label="Looks after">
+      <Text style={[type.callout, { color: palette.ink }]}>Looks after</Text>
+      {MANAGER_AREAS.map((area) => (
+        <SwitchRow
+          key={area}
+          indent={0}
+          label={AREA_LABEL[area]}
+          value={value.includes(area)}
+          onValueChange={(on) =>
+            onChange(MANAGER_AREAS.filter((a) => (a === area ? on : value.includes(a))))
+          }
+        />
+      ))}
+      {error ? (
+        <Text aria-live="polite" style={[type.caption, { color: palette.danger }]}>
+          {error}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** What someone on the list can be changed to: their areas, or between lead and manager. */
+function Access({
+  manager: m,
+  onSave,
+  busy,
+}: {
+  manager: ManagerRow;
+  onSave: (role: ManagerRole, areas?: ManagerArea[]) => void;
+  busy: boolean;
+}) {
+  const { palette, type } = useTheme();
+  const [areas, setAreas] = useState(m.areas);
+  const [demoting, setDemoting] = useState(false);
+  const [error, setError] = useState<string>();
+  const saveAreas = () => {
+    if (areas.length === 0) return setError('Choose at least one area.');
+    setError(undefined);
+    onSave('manager', areas);
+  };
+  const toggles = <AreaToggles value={areas} onChange={setAreas} error={error} />;
+
+  if (m.role === 'manager') {
+    return (
+      <>
+        {toggles}
+        <Button kind="secondary" label="Save areas" onPress={saveAreas} busy={busy} />
+        <Button
+          kind="secondary"
+          label="Make lead"
+          hint={LEADS}
+          onPress={() => onSave('lead')}
+          busy={busy}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <Text style={[type.callout, { color: palette.ink }]}>{LEADS}</Text>
+      {demoting ? (
+        <>
+          {toggles}
+          <Button kind="secondary" label="Save as manager" onPress={saveAreas} busy={busy} />
+          <Button
+            kind="quiet"
+            label="Keep as lead"
+            onPress={() => setDemoting(false)}
+            disabled={busy}
+          />
+        </>
+      ) : (
+        <Button kind="secondary" label="Make manager" onPress={() => setDemoting(true)} />
+      )}
+    </>
+  );
+}
 
 function Person({
   manager: m,
   first,
   open,
   onToggle,
-  onRole,
+  onSave,
   onRemove,
   busy,
 }: {
@@ -38,12 +131,12 @@ function Person({
   open: boolean;
   /** Absent when this person can't be changed by whoever is looking. */
   onToggle?: () => void;
-  onRole: (role: ManagerRole) => void;
+  onSave: (role: ManagerRole, areas?: ManagerArea[]) => void;
   onRemove: () => void;
   busy: boolean;
 }) {
   const { palette, type } = useTheme();
-  const other: ManagerRole = m.role === 'lead' ? 'manager' : 'lead';
+  const areas = areasText(m.role, m.areas);
   const added = m.by && m.at ? `Added by ${m.by}, ${dateOf(m.at, new Date())}` : null;
   const summary = (
     <View
@@ -60,6 +153,7 @@ function Person({
           {m.isYou ? `${m.name} (you)` : m.name}
         </Text>
         <Text style={[type.callout, { color: palette.inkMuted }]}>{m.email}</Text>
+        <Text style={[type.callout, { color: palette.ink }]}>{areas}</Text>
         {m.by === null ? (
           <Text style={[type.caption, { color: palette.inkMuted }]}>From the portal</Text>
         ) : null}
@@ -86,7 +180,7 @@ function Person({
       {onToggle ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${m.name}, ${ROLE_LABEL[m.role]}, ${m.email}`}
+          accessibilityLabel={`${m.name}, ${ROLE_LABEL[m.role]}, ${m.email}, ${areas}`}
           accessibilityState={{ expanded: open }}
           aria-expanded={open}
           onPress={onToggle}
@@ -100,13 +194,8 @@ function Person({
       {open ? (
         <View style={{ paddingBottom: 16, gap: 8 }}>
           {added ? <Text style={[type.caption, { color: palette.inkMuted }]}>{added}</Text> : null}
-          <Button
-            kind="secondary"
-            label={other === 'lead' ? 'Make lead' : 'Make manager'}
-            hint={other === 'lead' ? 'Leads can add and remove managers' : undefined}
-            onPress={() => onRole(other)}
-            busy={busy}
-          />
+          {/* Starts again from the saved record whenever that changes. */}
+          <Access key={`${m.role}:${m.areas.join()}`} manager={m} onSave={onSave} busy={busy} />
           <ConfirmButton
             label="Remove"
             question={`Remove ${m.name}?`}
@@ -135,6 +224,7 @@ export default function ManagersScreen() {
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(BLANK);
   const [role, setRole] = useState<ManagerRole>('manager');
+  const [areas, setAreas] = useState(FIRST_AREAS);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [added, setAdded] = useState<string | null>(null);
 
@@ -181,6 +271,7 @@ export default function ManagersScreen() {
     setAdding(false);
     setForm(BLANK);
     setRole('manager');
+    setAreas(FIRST_AREAS);
     setErrors({});
     change.reset();
   };
@@ -189,11 +280,16 @@ export default function ManagersScreen() {
     error: errors[key],
     onChangeText: (text: string) => setForm((f) => ({ ...f, [key]: text })),
   });
-  const known = managers.some((m) => m.email === form.email.trim().toLowerCase());
   const add = () => {
-    if (known) return setErrors({ email: 'They\u2019re already on the list above.' });
     const email = form.email.trim().toLowerCase();
-    send({ action: 'saveManager', ...form, role }, () => {
+    const known = managers.find((m) => m.email === email);
+    // Adding over someone would replace what they look after, so show that instead.
+    if (known) {
+      if (!known.isYou) setOpenEmail(known.email);
+      return setErrors({ email: 'They\u2019re already on the list above.' });
+    }
+    const chosen = role === 'manager' ? { areas } : {};
+    send({ action: 'saveManager', ...form, role, ...chosen }, () => {
       close();
       setAdded(email);
     });
@@ -205,8 +301,8 @@ export default function ManagersScreen() {
         style={[type.callout, { color: palette.inkMuted, paddingHorizontal: 32, paddingTop: 16 }]}
       >
         {canEdit
-          ? 'Managers handle requests, fobs and visitors. Leads can also change this list.'
-          : 'Managers handle requests, fobs and visitors. Ask a lead to change this list.'}
+          ? 'Managers look after the areas shown. Leads can do everything and change this list.'
+          : 'Managers look after the areas shown. Ask a lead to change this list.'}
       </Text>
       {change.error ? <Notice tone="bad" title={fobErrorMessage(change.error)} /> : null}
       {added ? (
@@ -232,9 +328,10 @@ export default function ManagersScreen() {
                   ? () => setOpenEmail((now) => (now === key ? null : key))
                   : undefined
               }
-              onRole={(next) =>
-                send({ action: 'saveManager', email: key, name: m.name, role: next }, () =>
-                  setOpenEmail(null),
+              onSave={(next, chosen) =>
+                send(
+                  { action: 'saveManager', email: key, name: m.name, role: next, areas: chosen },
+                  () => setOpenEmail(null),
                 )
               }
               onRemove={() =>
@@ -265,11 +362,11 @@ export default function ManagersScreen() {
             value={role}
             onChange={setRole}
           />
-          <Text style={[type.caption, { color: palette.inkMuted }]}>
-            {role === 'lead'
-              ? 'Can do everything, and add or remove managers.'
-              : 'Can handle requests, fobs and visitors.'}
-          </Text>
+          {role === 'lead' ? (
+            <Text style={[type.callout, { color: palette.ink }]}>{LEADS}</Text>
+          ) : (
+            <AreaToggles value={areas} onChange={setAreas} error={errors.areas} />
+          )}
           <Button label="Add manager" onPress={add} busy={change.isPending} />
           <Button kind="quiet" label="Cancel" onPress={close} disabled={change.isPending} />
         </Panel>

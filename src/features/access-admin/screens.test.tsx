@@ -153,7 +153,7 @@ describe.each(SCREENS)('access to the %s screen', (_, ui) => {
   it('sends a signed-out visitor to the Access page', async () => {
     mockAuth = { status: 'signedOut' };
     await show(ui);
-    await press('Go to Access');
+    await press('Go to Services');
     expect(router.push).toHaveBeenCalledWith('/access');
     expect(mockCall).not.toHaveBeenCalled();
   });
@@ -726,6 +726,7 @@ describe('managers', () => {
     email: 'bilal@example.com',
     name: 'Bilal Example',
     role: 'lead',
+    areas: ['fobs', 'maintenance', 'spaces', 'volunteers', 'feedback'],
     by: null,
     at: null,
     isYou: true,
@@ -734,6 +735,7 @@ describe('managers', () => {
     email: 'sam@example.com',
     name: 'Sam Example',
     role: 'manager',
+    areas: ['fobs'],
     by: 'Bilal Example',
     at: ago(2),
     isYou: false,
@@ -768,7 +770,13 @@ describe('managers', () => {
     await press('Add manager');
     expect(await found(/sign in with Google as kim@example.com/)).toBeTruthy();
     expect(sent()).toEqual([
-      { action: 'saveManager', name: 'Kim Example', email: 'kim@example.com', role: 'manager' },
+      {
+        action: 'saveManager',
+        name: 'Kim Example',
+        email: 'kim@example.com',
+        role: 'manager',
+        areas: ['fobs'],
+      },
     ]);
     expect(screen.getByText('Kim Example')).toBeTruthy();
   });
@@ -782,6 +790,106 @@ describe('managers', () => {
     await press('Add manager');
     expect(await found('They\u2019re already on the list above.')).toBeTruthy();
     expect(sent()).toEqual([]);
+    // Their row opens, so what they look after now is in view.
+    expect(screen.getByRole('button', { name: 'Save areas' })).toBeTruthy();
+  });
+
+  const toggle = (name: string, on: boolean) =>
+    fireEvent(screen.getByRole('switch', { name }), 'valueChange', on);
+  const chosen = () =>
+    screen
+      .getAllByRole('switch')
+      .filter((s) => s.props.value)
+      .map((s) => s.props.accessibilityLabel);
+
+  it('shows what each person looks after', async () => {
+    mockCall.mockResolvedValue({
+      managers: [lead, { ...sam, areas: ['fobs', 'maintenance'] }],
+      canEdit: false,
+    });
+    await show(<ManagersScreen />);
+    expect(await found('Everything')).toBeTruthy();
+    expect(screen.getByText('Key fobs, Maintenance')).toBeTruthy();
+  });
+
+  it('starts a new manager on key fobs, and sends the areas chosen', async () => {
+    answer(true, () => ({ managers: [lead, sam], canEdit: true }));
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add a manager' }));
+    expect(screen.getAllByRole('switch')).toHaveLength(5);
+    expect(chosen()).toEqual(['Key fobs']);
+    await type('Name', 'Kim Example');
+    await type('Email', 'kim@example.com');
+    await toggle('Key fobs', false);
+    await press('Add manager');
+    expect(await found('Choose at least one area.')).toBeTruthy();
+    expect(sent()).toEqual([]);
+    await toggle('Spaces and events', true);
+    await toggle('Feedback', true);
+    await press('Add manager');
+    await waitFor(() =>
+      expect(sent()).toEqual([expect.objectContaining({ areas: ['spaces', 'feedback'] })]),
+    );
+  });
+
+  it('asks for no areas for a new lead', async () => {
+    answer(true, () => ({ managers: [lead, sam], canEdit: true }));
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add a manager' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Lead' }));
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByText('Leads can do everything and choose managers')).toBeTruthy();
+    await type('Name', 'Kim Example');
+    await type('Email', 'kim@example.com');
+    await press('Add manager');
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).not.toHaveProperty('areas');
+  });
+
+  it('changes the areas of a manager, starting from what they have', async () => {
+    const both = { ...sam, areas: ['fobs', 'volunteers'] };
+    let current = { managers: [lead, both], canEdit: true };
+    mockCall.mockImplementation(async (_: string, s: Sent) => {
+      if (s.action !== 'managers') {
+        current = { managers: [lead, { ...sam, areas: ['volunteers'] }], canEdit: true };
+      }
+      return current;
+    });
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Sam Example/ }));
+    expect(chosen()).toEqual(['Key fobs', 'Volunteers']);
+    await toggle('Volunteers', false);
+    await toggle('Key fobs', false);
+    await press('Save areas');
+    expect(screen.getByText('Choose at least one area.')).toBeTruthy();
+    expect(sent()).toEqual([]);
+    await toggle('Volunteers', true);
+    await press('Save areas');
+    expect(await found('Volunteers')).toBeTruthy();
+    expect(sent()).toEqual([
+      {
+        action: 'saveManager',
+        email: 'sam@example.com',
+        name: 'Sam Example',
+        role: 'manager',
+        areas: ['volunteers'],
+      },
+    ]);
+  });
+
+  it('asks which areas when a lead becomes a manager', async () => {
+    const other = { ...sam, role: 'lead', areas: lead.areas };
+    mockCall.mockResolvedValue({ managers: [lead, other], canEdit: true });
+    await show(<ManagersScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: /Sam Example/ }));
+    expect(screen.getByText('Leads can do everything and choose managers')).toBeTruthy();
+    await press('Make manager');
+    expect(chosen()).toHaveLength(5);
+    expect(sent()).toEqual([]);
+    await press('Save as manager');
+    await waitFor(() =>
+      expect(sent()).toEqual([expect.objectContaining({ role: 'manager', areas: lead.areas })]),
+    );
   });
 
   it('removes someone only after asking', async () => {

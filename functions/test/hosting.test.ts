@@ -11,6 +11,17 @@ const cacheFor = (source: string) =>
   hosting.headers.find((h) => h.source === source)?.headers.find((x) => x.key === 'Cache-Control')
     ?.value;
 
+it('deploys every function the app calls along with the site', () => {
+  const root = join(__dirname, '../..');
+  const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const index = readFileSync(join(root, 'functions/src/index.ts'), 'utf8');
+  const callables = [...index.matchAll(/^export \{ (.+) \} from/gm)].flatMap((m) =>
+    m[1]!.split(', '),
+  );
+  expect(callables).toHaveLength(4);
+  for (const name of callables) expect(scripts['deploy:web']).toContain(`functions:${name},`);
+});
+
 describe('hosting cache headers', () => {
   it('serves the app shell at / and at every route (no file extension) as no-cache', () => {
     // Routes like /calendar are rewritten to index.html but matched by request path, so
@@ -57,7 +68,7 @@ describe('hosting rewrites', () => {
       scripts: Record<string, string>;
     };
     expect(pkg.scripts['deploy:web']).toContain(
-      '--only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,hosting',
+      '--only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,functions:serviceMember,functions:serviceAdmin,hosting',
     );
   });
 });
