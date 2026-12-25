@@ -4,7 +4,7 @@ Prayer times app for the **Islamic Society of Greater Lafayette** (1022 1st Stre
 
 - **Today**: current prayer period, live countdown to the next Athan or Iqamah, the day's schedule, Sunrise, Duha, Islamic midnight and the last third of the night, and the next Jumu'ah, over a sky that follows the real sun and moon at the masjid.
 - **Month**: the full timetable with Athan, Iqamah or both, Iqamah-change markers and Jumu'ah congregations.
-- **Calendar**: Gregorian and Hijri month views with Islamic occasions.
+- **Calendar**: Gregorian and Hijri month views with Islamic occasions, ISGL's own events, MSA events and Purdue dates.
 - **Services**: report a maintenance issue, request a space or event, volunteer, and send feedback. Ask for a key fob or visitor access, see where a request stands, and report a lost fob. Find links for giving, Sunday School dates, documents, the magazine and announcements. Managers answer requests and keep track of fobs, and leads keep the information up to date. Key fobs, visits and spaces need a Google sign-in; the rest doesn't.
 - **Settings**: appearance (auto / light / dark), prayer reminders (Athan and/or Iqamah per prayer, up to an hour before), alerts when times change, Duha offset, night convention, Hijri adjustment.
 - **Add to your calendar**: subscribe in Google, Apple or Outlook Calendar to a live feed of ISGL's times. The calendar updates itself when a time changes, so there's nothing to copy each month.

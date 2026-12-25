@@ -2,6 +2,7 @@ import { doc, getDoc, type Firestore } from 'firebase/firestore/lite';
 import { createContext, useContext } from 'react';
 
 import { PublishedContentSchema, type PublishedContent } from '../../shared/content';
+import { PublicEventsSchema, type PublicEvent } from '../../shared/services';
 import {
   MonthScheduleDocSchema,
   SyncMetaDocSchema,
@@ -15,6 +16,8 @@ export interface ScheduleSource {
   getSyncMeta(): Promise<SyncMetaDoc | null>;
   /** What the masjid tells people; null until a lead first saves something. */
   getContent?(): Promise<PublishedContent | null>;
+  /** ISGL's approved public events, in order. */
+  getEvents?(): Promise<PublicEvent[]>;
 }
 
 export class ScheduleValidationError extends Error {
@@ -47,6 +50,13 @@ export function firestoreScheduleSource(db: Firestore): ScheduleSource {
       const parsed = SyncMetaDocSchema.safeParse(snap.data());
       if (!parsed.success) throw new ScheduleValidationError('sync meta', parsed.error.message);
       return parsed.data;
+    },
+    async getEvents() {
+      const snap = await getDoc(doc(db, 'meta', 'events'));
+      if (!snap.exists()) return [];
+      const parsed = PublicEventsSchema.safeParse(snap.data());
+      if (!parsed.success) throw new ScheduleValidationError('events', parsed.error.message);
+      return parsed.data.events;
     },
     async getContent() {
       const snap = await getDoc(doc(db, 'meta', 'content'));

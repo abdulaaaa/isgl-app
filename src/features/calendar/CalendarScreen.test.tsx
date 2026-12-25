@@ -2,6 +2,7 @@ import { Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import type { PublicEvent } from '../../../shared/services';
 import { appStorage } from '../../state/storage';
 import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
 import { ThemeProvider } from '../../ui/theme';
@@ -48,8 +49,12 @@ jest.mock('../../hooks/useMsaEvents', () => ({
 const days = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 const NOON = (date: string) => new Date(`${date}T17:00:00Z`);
 
-async function setup(months: Record<string, unknown> = {}, nowDate = '2026-12-23') {
-  const { W } = wrapper(fakeSource(months));
+async function setup(
+  months: Record<string, unknown> = {},
+  nowDate = '2026-12-23',
+  getEvents?: () => Promise<PublicEvent[]>,
+) {
+  const { W } = wrapper({ ...fakeSource(months), getEvents });
   const Wrap = ({ children }: { children: ReactNode }) => (
     <ThemeProvider appearance="light" skyPhase="midday">
       <W>{children}</W>
@@ -280,5 +285,37 @@ describe('CalendarScreen', () => {
         within(screen.getByTestId('msa-list')).getByText('No MSA events this month'),
       ).toBeTruthy();
     });
+  });
+});
+
+describe('ISGL events', () => {
+  const event = (id: string, date: string): PublicEvent => ({
+    id,
+    title: `Event ${id}`,
+    organization: 'Example Club',
+    place: 'Kitchen',
+    date,
+    start: '18:00',
+    end: '20:30',
+  });
+  const events = [event('a', '2026-12-05'), event('b', '2026-12-26'), event('c', '2027-01-02')];
+
+  it('are listed for the month, marked on their day and read out with it', async () => {
+    await setup({}, '2026-12-23', async () => events);
+    const list = within(screen.getByTestId('isgl-list'));
+    expect(list.getByText('Event b')).toBeTruthy();
+    expect(
+      list.getAllByText('6:00 PM \u2013 8:30 PM \u00B7 Kitchen \u00B7 Example Club'),
+    ).toHaveLength(2);
+    expect(list.queryByText('Event c')).toBeNull();
+    expect(screen.getByTestId('isgl-row-a-past')).toBeTruthy();
+    expect(screen.getByTestId('dot-isgl-2026-12-26')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/26 December 2026.*ISGL: Event b/));
+    expect(screen.getByTestId('isgl-day-row-b')).toBeTruthy();
+  });
+
+  it('say when there are none', async () => {
+    await setup();
+    expect(screen.getByText('No ISGL events this month')).toBeTruthy();
   });
 });

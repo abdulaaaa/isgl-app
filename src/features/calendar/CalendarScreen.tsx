@@ -2,12 +2,14 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
 
+import type { PublicEvent } from '../../../shared/services';
 import { MASJID } from '../../config/masjid';
 import {
   PURDUE_CALENDAR,
   purdueEventsBetween,
   type AcademicEvent,
 } from '../../config/purdueCalendar';
+import { useIsglEvents } from '../../data/isglEvents';
 import { MSA, type MsaEvent } from '../../data/msaEventsSource';
 import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { HIJRI_MONTHS, hijriToGregorian } from '../../domain/hijri';
@@ -17,6 +19,7 @@ import { useMsaEvents } from '../../hooks/useMsaEvents';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
+import { timeLabel } from '../../ui/time';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { SegmentedControl } from '../../ui/SegmentedControl';
@@ -68,6 +71,9 @@ export const purdueColor = (scheme: 'light' | 'dark') =>
   scheme === 'dark' ? '#D9BE7C' : '#8A6A14';
 // MSA's marker colour: a green, distinct from the accent and Purdue's gold, readable on glass.
 export const msaColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#86D3AE' : '#1D6B4A');
+
+// ISGL's own events: a blue, apart from the accent, Purdue's gold and MSA's green.
+export const isglColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#9CC4F5' : '#1F5FA8');
 
 export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   const { palette, type, tokens } = useTheme();
@@ -163,6 +169,15 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
     msaEvents.filter((e) => e.startDate <= date && e.endDate >= date);
   const mColor = msaColor(palette.scheme);
 
+  const isgl = useIsglEvents();
+  const isglEvents = useMemo(() => {
+    const first = cells[0]?.date ?? '';
+    const last = cells[cells.length - 1]?.date ?? '';
+    return isgl.events.filter((e) => e.date >= first && e.date <= last);
+  }, [cells, isgl.events]);
+  const isglOn = (date: string) => isglEvents.filter((e) => e.date === date);
+  const iColor = isglColor(palette.scheme);
+
   const title =
     mode === 'gregorian' ? gregorianMonthTitle(gMonth) : hijriMonthTitle(hMonth.year, hMonth.month);
   const subtitle = mode === 'gregorian' ? hijriSpanOf(weeks) : gregorianSpanOf(weeks);
@@ -230,6 +245,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   const selectedOccasions = selected ? (byDate.get(selected) ?? []) : [];
   const selectedPurdue = selected ? purdueOn(selected) : [];
   const selectedMsa = selected ? msaOn(selected) : [];
+  const selectedIsgl = selected ? isglOn(selected) : [];
 
   const dot = (testID: string, color: string) => (
     <View
@@ -313,6 +329,33 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
           <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
         </View>
       </Pressable>
+    );
+  };
+
+  const isglRow = (e: PublicEvent, showDate: boolean) => {
+    const past = showDate && e.date < todayDate;
+    const details = [
+      showDate ? null : MASJID.shortName,
+      `${timeLabel(e.start)} \u2013 ${timeLabel(e.end)}`,
+      e.place,
+      e.organization,
+    ]
+      .filter(Boolean)
+      .join(' \u00B7 ');
+    return (
+      <View
+        key={e.id}
+        testID={showDate ? `isgl-row-${e.id}${past ? '-past' : ''}` : `isgl-day-row-${e.id}`}
+        style={{ flexDirection: 'row', paddingVertical: 4, opacity: past ? 0.6 : 1 }}
+      >
+        {showDate ? dateColumn(shortRangeLabel(e.date, e.date), past) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
+            {e.title}
+          </Text>
+          <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
+        </View>
+      </View>
     );
   };
 
@@ -447,7 +490,9 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                   const occ = byDate.get(cell.date) ?? [];
                   const purdue = purdueOn(cell.date);
                   const msa = msaOn(cell.date);
+                  const ours = isglOn(cell.date);
                   const extras = [
+                    ...ours.map((e) => `ISGL: ${e.title}`),
                     ...purdue.map((e) => `Purdue: ${e.name}`),
                     ...msa.map((e) => `MSA: ${e.name}`),
                   ];
@@ -500,7 +545,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                       >
                         {small}
                       </Text>
-                      {occ.length > 0 || purdue.length > 0 || msa.length > 0 ? (
+                      {occ.length > 0 || purdue.length > 0 || msa.length > 0 || ours.length > 0 ? (
                         <View
                           style={{
                             position: 'absolute',
@@ -512,6 +557,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
                           }}
                         >
                           {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
+                          {ours.length > 0 ? dot(`dot-isgl-${cell.date}`, iColor) : null}
                           {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
                           {msa.length > 0 ? dot(`dot-msa-${cell.date}`, mColor) : null}
                         </View>
@@ -538,6 +584,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
             </Text>
             {selectedOccasions.length === 0 &&
             selectedPurdue.length === 0 &&
+            selectedIsgl.length === 0 &&
             selectedMsa.length === 0 ? (
               <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
                 No occasions
@@ -545,6 +592,7 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
             ) : (
               <View style={{ marginTop: 6 }}>
                 {selectedOccasions.map((o) => occasionRow(o, false))}
+                {selectedIsgl.map((e) => isglRow(e, false))}
                 {selectedPurdue.map((e) => purdueRow(e, false))}
                 {selectedMsa.map((e) => msaRow(e, false))}
               </View>
@@ -578,6 +626,24 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
             </Text>
           ) : (
             occasions.map((o) => occasionRow(o, true))
+          )}
+        </Glass>
+
+        <Glass
+          testID="isgl-list"
+          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
+        >
+          {sectionHeader('ISGL events', iColor)}
+          {isglEvents.length > 0 ? (
+            isglEvents.map((e) => isglRow(e, true))
+          ) : (
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
+              {isgl.status === 'ready'
+                ? 'No ISGL events this month'
+                : isgl.status === 'loading'
+                  ? 'Loading ISGL events\u2026'
+                  : 'ISGL events could not be loaded.'}
+            </Text>
           )}
         </Glass>
 
