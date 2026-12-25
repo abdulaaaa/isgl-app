@@ -46,6 +46,8 @@ export interface RegisterDeps {
   run<T>(fn: (tx: RegisterTx) => Promise<T>): Promise<T>;
   /** Newest change first. */
   list(register: Register, max: number): Promise<RegisterRecord[]>;
+  /** Brings over the older portal's version of a list. Returns how many rows couldn't be used. */
+  copy(register: Register): Promise<number>;
   now: () => number;
   portalAccess: PortalAccess;
   warn: (label: string) => void;
@@ -77,7 +79,11 @@ async function save(tx: RegisterTx, by: FobManager, a: Of<'save'>, now: number) 
 
   if (register === 'stays') {
     if (!(await tx.record('rooms', values.room!))) throw refuse('changed');
-    const others = (await tx.staysIn(values.room!)).filter((s) => s.id !== id);
+    // Stays that have ended can't be in anyone's way, and some copied from the portal overlap.
+    const today = localDate(new Date(now));
+    const others = (await tx.staysIn(values.room!)).filter(
+      (s) => s.id !== id && s.values.until! >= today,
+    );
     if (others.some((s) => staysClash(s.values, values))) throw refuse('room-taken');
     tx.touchRoom(values.room!, now);
   }
@@ -133,8 +139,13 @@ export async function registerCall(
       return action.action === 'remove' ? remove(tx, by, action, now) : null;
     });
     if (reply) return reply;
+    // Only now, when they are known to be a manager who may see this list.
+    const notCopied = await deps.copy(action.register).catch((e: unknown) => {
+      deps.warn(`copying ${action.register} failed: ${label(e)}`);
+      return 0;
+    });
     const records = await deps.list(action.register, LIST_LIMIT + 1);
-    return { records: records.slice(0, LIST_LIMIT), full: records.length > LIST_LIMIT };
+    return { records: records.slice(0, LIST_LIMIT), full: records.length > LIST_LIMIT, notCopied };
   } catch (e) {
     if (e instanceof CallError) throw e;
     deps.warn(`registerAdmin failed: ${label(e)}`);

@@ -1,6 +1,6 @@
 // The private lists managers keep: parking, housing, repairs and staff links.
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useRef, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { Answers } from '../../../shared/cases';
@@ -19,7 +19,6 @@ import { useAuth } from '../../auth';
 import { useMemberHome } from '../../data/fobs';
 import {
   registerErrorMessage,
-  registerRefusal,
   useRegister,
   useRegisterChange,
   type RegisterChange,
@@ -178,7 +177,7 @@ function RecordPanel({
   ...shared
 }: Shared & { line: Line; open: boolean; onToggle: () => void; canChange: boolean }) {
   const { palette, type } = useTheme();
-  const { register, change, busy } = shared;
+  const { change, busy } = shared;
   const { id, version, values } = record;
   const words = (
     <View style={{ flex: 1, gap: 4 }}>
@@ -365,6 +364,17 @@ function RegisterList({
           body={
             'It is too long to show at once, so older ones are missing. Something you can\u2019t find here may still be on it.'
           }
+        />
+      ) : null}
+      {list.data!.notCopied > 0 ? (
+        <Notice
+          tone="bad"
+          title={
+            list.data!.notCopied === 1
+              ? 'One record in the older portal couldn\u2019t be copied'
+              : `${list.data!.notCopied} records in the older portal couldn\u2019t be copied`
+          }
+          body={'Something in them is missing or isn\u2019t right. Add them here by hand.'}
         />
       ) : null}
       {noRooms ? (
