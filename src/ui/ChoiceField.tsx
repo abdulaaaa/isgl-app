@@ -27,6 +27,7 @@ export function ChoiceField<T extends string>({
   onChange,
   onClear,
   error,
+  wrap = false,
   inputRef,
 }: {
   label: string;
@@ -36,6 +37,8 @@ export function ChoiceField<T extends string>({
   /** For optional questions: tapping the chosen answer again takes it back. */
   onClear?: () => void;
   error?: string | null;
+  /** For more answers than fit in one row: each takes the width it needs. */
+  wrap?: boolean;
   inputRef?: Ref<{ focus: () => void }>;
 }) {
   const { palette, type } = useTheme();
@@ -46,7 +49,7 @@ export function ChoiceField<T extends string>({
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={label}
-        style={{ flexDirection: 'row', gap: 8 }}
+        style={{ flexDirection: 'row', gap: 8, flexWrap: wrap ? 'wrap' : 'nowrap' }}
       >
         {options.map((o, i) => {
           const chosen = o.key === value;
@@ -82,7 +85,7 @@ export function ChoiceField<T extends string>({
               onFocus={() => setFocused(o.key)}
               onBlur={() => setFocused(null)}
               style={{
-                flex: 1,
+                ...(wrap ? { flexGrow: 1, maxWidth: '100%' } : { flex: 1 }),
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
