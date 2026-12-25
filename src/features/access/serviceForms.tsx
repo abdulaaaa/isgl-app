@@ -35,7 +35,7 @@ import { TextLink } from './parts';
 import { DayCalendar } from './RangeCalendar';
 import type { FormState, Sender } from './ServiceScreen';
 
-type Props = {
+export type Props = {
   kind: ServiceKind;
   sender: Sender;
   form: FormState;
@@ -44,21 +44,21 @@ type Props = {
 };
 
 /** Keeps the Send button on the page pointed at the latest answers. */
-function useSendButton(submitRef: Props['submitRef'], send: () => void) {
+export function useSendButton(submitRef: Props['submitRef'], send: () => void) {
   useEffect(() => {
     submitRef.current = send;
   });
 }
 
-const group = { paddingHorizontal: 16, gap: 16 } as const;
+export const group = { paddingHorizontal: 16, gap: 16 } as const;
 
-function Muted({ children }: { children: string }) {
+export function Muted({ children }: { children: string }) {
   const { palette, type } = useTheme();
   return <Text style={[type.callout, { color: palette.inkMuted }]}>{children}</Text>;
 }
 
 /** The long answer. The count appears only near the limit. */
-function Details({
+export function Details({
   label,
   value,
   onChange,
@@ -87,20 +87,21 @@ function Details({
   );
 }
 
-function useContact(sender: Sender) {
+export function useContact(sender: Sender) {
   const [name, setName] = useState(sender.name);
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState(sender.phone);
   return { name, setName, email, setEmail, phone, setPhone };
 }
 
-function Contact({
+export function Contact({
   contact: c,
   sender,
   form,
   emailLabel = 'Email',
   emailHint,
   phone = false,
+  phoneLabel = 'Phone (optional)',
 }: {
   contact: ReturnType<typeof useContact>;
   sender: Sender;
@@ -108,6 +109,7 @@ function Contact({
   emailLabel?: string;
   emailHint?: string;
   phone?: boolean;
+  phoneLabel?: string;
 }) {
   return (
     <>
@@ -139,7 +141,7 @@ function Contact({
       {phone ? (
         <Field
           inputRef={form.ref('phone')}
-          label="Phone (optional)"
+          label={phoneLabel}
           value={c.phone}
           onChangeText={c.setPhone}
           error={form.errors.phone}

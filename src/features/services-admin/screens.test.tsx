@@ -13,6 +13,7 @@ import {
   friday,
   general,
   maintenance,
+  nikah,
   NOW,
   space,
   volunteer,
@@ -314,7 +315,7 @@ describe('details', () => {
   it('says when the person deleted their account, and offers no status change', async () => {
     serve(general({ name: '', email: '', phone: '', details: '', accountDeleted: true }));
     await open();
-    expect(await found('This person deleted their account')).toBeTruthy();
+    expect(await found('Details removed')).toBeTruthy();
     expect(button('Start work')).toBeNull();
     expect(button('Close')).toBeNull();
   });
@@ -366,7 +367,7 @@ describe('photo', () => {
     await ready('Show photo');
     expect(sentTo('photo')).toEqual([]);
     await press('Show photo');
-    const image = await screen.findByLabelText('Photo of the problem');
+    const image = await screen.findByLabelText('The photo they sent');
     expect(image.props.source).toEqual({ uri: 'data:image/jpeg;base64,aGVsbG8=' });
     await press('Remove photo');
     expect(changes()).toEqual([]);
@@ -430,6 +431,39 @@ describe('a task', () => {
     await act(async () => fail(new Error('offline')));
     expect(await found(/Check your connection and try again/)).toBeTruthy();
     expect(screen.getByLabelText('Message to them (optional)').props.value).toBe('Thank you');
+  });
+});
+
+describe('a Nikah request', () => {
+  it('shows the answers in words and declines only with a reason', async () => {
+    serve(nikah());
+    await open();
+    expect(await found('We need the Imam\u2019s guidance')).toBeTruthy();
+    expect(screen.getByText('2:00 PM')).toBeTruthy();
+    expect(button('Mark fixed')).toBeNull();
+    await press('Decline');
+    await press('Confirm decline');
+    expect(screen.getByText('Write a short reason.')).toBeTruthy();
+    expect(changes()).toEqual([]);
+    await press('Go back');
+    await press('Approve');
+    await press('Confirm approval');
+    await waitFor(() =>
+      expect(changes()).toMatchObject([
+        { action: 'setStatus', requestId: 'r1', status: 'approved', emailThem: true },
+      ]),
+    );
+  });
+
+  it('can lose its details once finished, after a second tap', async () => {
+    serve(nikah({ status: 'closed' }));
+    await open();
+    await ready('Remove their details');
+    await press('Remove their details');
+    expect(screen.getByText(/can\u2019t be undone/)).toBeTruthy();
+    expect(changes()).toEqual([]);
+    await press('Remove for good');
+    await waitFor(() => expect(changes()).toEqual([{ action: 'erase', requestId: 'r1' }]));
   });
 });
 

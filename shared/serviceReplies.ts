@@ -72,4 +72,5 @@ export type ServiceAdminReplies = {
   declineSpace: ServiceDetailReply;
   cancelSpaceFor: ServiceDetailReply;
   addNote: ServiceDetailReply;
+  erase: ServiceDetailReply;
 };

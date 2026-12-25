@@ -41,6 +41,7 @@ export function RangeCalendar({
 
 export function DayCalendar({
   today,
+  from = today,
   last: lastDate,
   range,
   single = false,
@@ -50,6 +51,8 @@ export function DayCalendar({
   onMonth,
 }: {
   today: string;
+  /** The earliest date worth showing: today, unless said. */
+  from?: string;
   /** The latest date worth showing. */
   last: string;
   range: Range;
@@ -62,9 +65,9 @@ export function DayCalendar({
   onMonth?: (month: string) => void;
 }) {
   const { palette, type } = useTheme();
-  const first = today.slice(0, 7);
+  const first = from.slice(0, 7);
   const last = lastDate.slice(0, 7);
-  const [month, setMonth] = useState(range.start?.slice(0, 7) ?? first);
+  const [month, setMonth] = useState((range.start ?? today).slice(0, 7));
 
   const arrow = (label: string, glyph: string, enabled: boolean, delta: number) => (
     <Pressable

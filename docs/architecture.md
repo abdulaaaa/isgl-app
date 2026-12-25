@@ -57,6 +57,15 @@ Maintenance reports, space and event requests, offers to volunteer, and Friday a
 - **Emails** use the same queue as key fobs. Managers of the area get a notice that names nobody, at most 20 a day per area. A typed email address isn't proof of who owns it, so for those the manager decides each time whether to write.
 - **Deleting an account** clears these requests in batches of 100, then the sign-in last, so a failure part way can be tried again.
 
+### Forms made of questions
+
+Nikah, Janazah, temporary housing, reimbursements, announcement requests and the email list share one record shape. `CASE_FORMS` in `shared/cases.ts` lists their questions: the server checks answers against it, the app draws the form from it, and managers read the answers with its labels. To change a form, change the list; a stored key must never change its meaning.
+
+- **Private areas:** `ceremonies`, `housing`, `accounting` and `media` are given out only by a lead in this app. No portal permission opens them, except that a Super Admin there is a lead here.
+- **Sign-in** is needed for reimbursements and announcements only.
+- **`erase`** removes the personal details of a finished request, for ones sent signed out, which no account deletion would reach. It works on anything finished except a space booking.
+- **No identity documents** are taken: there is no private file storage yet. A receipt photo uses the same path as a maintenance photo.
+
 ### Events
 
 - **`meta/events`** is the public list: approved bookings that are events and whose owner agreed to have them listed, plus events managers add themselves. It holds the name, group, place, day and time, never who asked. The Calendar and `/display`, the page for the screen in the building, read it straight from Firestore.

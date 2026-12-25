@@ -76,9 +76,19 @@ describe('portal areas', () => {
     }
   });
 
-  it('gives every flagged area once, in the usual order', () => {
+  it('gives every flagged area once, and never the private ones', () => {
     const all = { generalRequests: true, fridayFeedback: true, volunteer: true, events: true };
-    expect(who({ ...all, roomBooking: true, maintenance: true })?.areas).toEqual(MANAGER_AREAS);
+    expect(who({ ...all, roomBooking: true, maintenance: true })?.areas).toEqual([
+      'fobs',
+      'maintenance',
+      'spaces',
+      'volunteers',
+      'feedback',
+    ]);
+    expect(who({ nikah: true, housing: true, accounting: true, media: true })?.areas).toEqual([
+      'fobs',
+    ]);
+    expect(who({ ...all, role: 'Super Admin' })?.areas).toEqual(MANAGER_AREAS);
   });
 });
 
