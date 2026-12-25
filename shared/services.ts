@@ -1,0 +1,412 @@
+// Contract for maintenance reports, space requests, volunteering and feedback. Single owner: used by
+// Firebase functions and the app. Pure TS + zod only (no React / React Native).
+import { z } from 'zod';
+
+import { FOB_TIME_ZONE, localDate } from './fobs';
+import { DateStringSchema } from './schema';
+
+export const SERVICE_ERRORS = [
+  'not-manager',
+  'not-found',
+  'wrong-status',
+  'sign-in-needed',
+  'unverified-email',
+  'too-many',
+  'date-passed',
+  'space-taken',
+  /** The portal's bookings could not be checked, so a manager has to confirm they looked. */
+  'portal-unreadable',
+  'bad-photo',
+] as const;
+export type ServiceErrorCode = (typeof SERVICE_ERRORS)[number];
+
+export const ServiceKindSchema = z.enum(['maintenance', 'space', 'volunteer', 'friday', 'general']);
+export type ServiceKind = z.infer<typeof ServiceKindSchema>;
+
+/** Which managers handle each kind. The values are manager areas. */
+export const KIND_AREA = {
+  maintenance: 'maintenance',
+  space: 'spaces',
+  volunteer: 'volunteers',
+  friday: 'feedback',
+  general: 'feedback',
+} as const satisfies Record<ServiceKind, string>;
+
+// Choices. The stored key never changes; labels may.
+
+type Choice<T extends string> = readonly { key: T; label: string }[];
+const keys = <T extends string>(choices: Choice<T>) =>
+  z.enum(choices.map((c) => c.key) as [T, ...T[]]);
+const choices = <const T extends string>(list: Choice<T>) => list;
+
+export const SPACES = choices([
+  { key: 'basement', label: 'Basement room / classroom' },
+  { key: 'multipurpose', label: 'Multipurpose / meeting area' },
+  { key: 'mainHall', label: 'Main prayer hall' },
+  { key: 'sisters', label: 'Sisters prayer area' },
+  { key: 'kitchen', label: 'Kitchen' },
+  { key: 'lobby', label: 'Lobby / common area' },
+  { key: 'lawn', label: 'Outdoor lawn' },
+  { key: 'other', label: 'Other' },
+]);
+export const SpaceSchema = keys(SPACES);
+export type Space = z.infer<typeof SpaceSchema>;
+
+export const ISSUE_CATEGORIES = choices([
+  { key: 'plumbing', label: 'Plumbing' },
+  { key: 'electrical', label: 'Electrical' },
+  { key: 'hvac', label: 'Heating / cooling' },
+  { key: 'cleaning', label: 'Cleaning' },
+  { key: 'door', label: 'Door / access' },
+  { key: 'furniture', label: 'Furniture' },
+  { key: 'outdoor', label: 'Outdoor / lawn' },
+  { key: 'other', label: 'Other' },
+]);
+export const URGENCIES = choices([
+  { key: 'normal', label: 'Normal' },
+  { key: 'important', label: 'Important' },
+  { key: 'safety', label: 'Safety concern' },
+]);
+export const USES = choices([
+  { key: 'personal', label: 'Personal use' },
+  { key: 'event', label: 'Event' },
+]);
+export const VOLUNTEER_AREAS = choices([
+  { key: 'events', label: 'Events' },
+  { key: 'cleaning', label: 'Cleaning' },
+  { key: 'ramadan', label: 'Ramadan' },
+  { key: 'maintenance', label: 'Maintenance' },
+  { key: 'education', label: 'Education' },
+  { key: 'transport', label: 'Transportation' },
+  { key: 'media', label: 'Media / IT' },
+  { key: 'other', label: 'Other' },
+]);
+export const JUMUAH_SESSIONS = choices([
+  { key: 'first', label: 'First Jumu\u2019ah' },
+  { key: 'second', label: 'Second Jumu\u2019ah' },
+  { key: 'unsure', label: 'Other / not sure' },
+]);
+export const RATINGS = choices([
+  { key: 'excellent', label: 'Excellent' },
+  { key: 'good', label: 'Good' },
+  { key: 'fair', label: 'Fair' },
+  { key: 'poor', label: 'Needs improvement' },
+]);
+export const KHUTBAH_LENGTHS = choices([
+  { key: 'short', label: 'Too short' },
+  { key: 'right', label: 'About right' },
+  { key: 'long', label: 'Too long' },
+]);
+/** What people rate about a Friday, in the order it is asked. */
+export const FRIDAY_RATINGS = choices([
+  { key: 'overall', label: 'Overall experience' },
+  { key: 'relevance', label: 'Relevance of the topic' },
+  { key: 'delivery', label: 'Delivery' },
+  { key: 'clarity', label: 'Clarity of the message' },
+  { key: 'hearing', label: 'Hearing the speaker' },
+]);
+export const FRIDAY_TOPICS = choices([
+  { key: 'content', label: 'Khutbah content' },
+  { key: 'delivery', label: 'Khutbah delivery' },
+  { key: 'sound', label: 'Audio / sound' },
+  { key: 'organisation', label: 'Jumu\u2019ah organization' },
+  { key: 'parking', label: 'Parking / access' },
+  { key: 'cleanliness', label: 'Cleanliness' },
+  { key: 'other', label: 'Other' },
+]);
+
+export const labelOf = <T extends string>(list: Choice<T>, key: T | null | undefined) =>
+  list.find((c) => c.key === key)?.label ?? null;
+
+// Statuses
+
+export const TaskStatusSchema = z.enum(['new', 'inProgress', 'fixed', 'closed']);
+export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+export const SpaceStatusSchema = z.enum(['pending', 'approved', 'declined', 'cancelled']);
+export type SpaceStatus = z.infer<typeof SpaceStatusSchema>;
+export type ServiceStatus = TaskStatus | SpaceStatus;
+
+const TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
+  new: ['inProgress', 'fixed', 'closed'],
+  inProgress: ['fixed', 'closed'],
+  fixed: ['inProgress'],
+  closed: ['inProgress'],
+};
+const SPACE_TRANSITIONS: Record<SpaceStatus, readonly SpaceStatus[]> = {
+  pending: ['approved', 'declined', 'cancelled'],
+  approved: ['cancelled'],
+  declined: [],
+  cancelled: [],
+};
+
+export function canMove(kind: ServiceKind, from: ServiceStatus, to: ServiceStatus): boolean {
+  // Only something broken can be fixed.
+  if (to === 'fixed' && kind !== 'maintenance') return false;
+  const table: Partial<Record<ServiceStatus, readonly ServiceStatus[]>> =
+    kind === 'space' ? SPACE_TRANSITIONS : TASK_TRANSITIONS;
+  return table[from]?.includes(to) ?? false;
+}
+
+export const isOpen = (status: ServiceStatus) =>
+  status === 'new' || status === 'inProgress' || status === 'pending';
+
+// Dates and times: always the wall clock at the masjid, as "YYYY-MM-DD" and 24-hour "HH:mm", so
+// they compare as plain text.
+
+export const TimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:mm (24h)');
+
+const timeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: FOB_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+export const localTime = (now: Date) => timeFormat.format(now);
+
+/** False for the hour the clocks skip in spring. */
+export function isRealTime(date: string, time: string): boolean {
+  const asUtc = Date.parse(`${date}T${time}:00Z`);
+  // Indiana is four or five hours behind UTC.
+  return [4, 5].some((hours) => {
+    const at = new Date(asUtc + hours * 3_600_000);
+    return localDate(at) === date && localTime(at) === time;
+  });
+}
+
+export type Slot = { date: string; start: string; end: string };
+
+export function hasStarted(slot: Pick<Slot, 'date' | 'start'>, now: Date): boolean {
+  const today = localDate(now);
+  return slot.date < today || (slot.date === today && slot.start <= localTime(now));
+}
+
+/** Back-to-back bookings do not overlap. */
+export const overlaps = (a: Slot, b: Slot) =>
+  a.date === b.date && a.start < b.end && b.start < a.end;
+
+/** "Other" names no particular place, so it never clashes. */
+export const clashes = (a: Slot & { space: Space }, b: Slot & { space: Space }) =>
+  a.space === b.space && a.space !== 'other' && overlaps(a, b);
+
+export const MAX_DAYS_AHEAD = 365;
+
+// Stored records. Timestamps are epoch milliseconds.
+
+const Millis = z.number().int().nonnegative();
+const Rating = keys(RATINGS).nullable();
+const Ratings = z.strictObject(
+  Object.fromEntries(FRIDAY_RATINGS.map((r) => [r.key, Rating])) as Record<
+    (typeof FRIDAY_RATINGS)[number]['key'],
+    typeof Rating
+  >,
+);
+const People = z.number().int().min(1).max(2000);
+
+const base = {
+  id: z.string().min(1),
+  /** Null when sent without signing in, or anonymously. */
+  uid: z.string().min(1).nullable(),
+  name: z.string(),
+  email: z.string(),
+  /** The email came from their sign-in, not from typing. */
+  emailVerified: z.boolean(),
+  phone: z.string(),
+  details: z.string(),
+  /** The manager's latest message to them. */
+  message: z.string().nullable(),
+  accountDeleted: z.literal(true).optional(),
+  createdAt: Millis,
+  updatedAt: Millis,
+};
+export const ServiceRequestSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...base,
+    kind: z.literal('maintenance'),
+    status: TaskStatusSchema,
+    location: z.string(),
+    category: keys(ISSUE_CATEGORIES).nullable(),
+    urgency: keys(URGENCIES),
+    hasPhoto: z.boolean(),
+  }),
+  z.object({
+    ...base,
+    kind: z.literal('space'),
+    status: SpaceStatusSchema,
+    space: SpaceSchema,
+    date: DateStringSchema,
+    start: TimeSchema,
+    end: TimeSchema,
+    use: keys(USES),
+    eventName: z.string(),
+    organization: z.string(),
+    people: People.nullable(),
+    help: z.string(),
+    /** They agree to it being listed as an upcoming event. */
+    listPublicly: z.boolean(),
+  }),
+  z.object({
+    ...base,
+    kind: z.literal('volunteer'),
+    status: TaskStatusSchema,
+    area: keys(VOLUNTEER_AREAS).nullable(),
+  }),
+  z.object({
+    ...base,
+    kind: z.literal('friday'),
+    status: TaskStatusSchema,
+    session: keys(JUMUAH_SESSIONS),
+    ratings: Ratings,
+    khutbahLength: keys(KHUTBAH_LENGTHS).nullable(),
+    topic: keys(FRIDAY_TOPICS).nullable(),
+  }),
+  z.object({ ...base, kind: z.literal('general'), status: TaskStatusSchema }),
+]);
+export type ServiceRequest = z.infer<typeof ServiceRequestSchema>;
+export type RequestOf<K extends ServiceKind> = Extract<ServiceRequest, { kind: K }>;
+
+export const ServiceEventSchema = z.object({
+  id: z.string().min(1),
+  requestId: z.string().min(1),
+  type: z.enum([
+    'submitted',
+    'moved',
+    'note',
+    'photoRemoved',
+    /** Approved without the portal's bookings: the manager said they checked them. */
+    'checkedByHand',
+    'emailFailed',
+    'deletedMember',
+  ]),
+  /** For 'moved'. */
+  status: z.enum([...TaskStatusSchema.options, ...SpaceStatusSchema.options]).nullable(),
+  /** Managers only. A member's own actions never name them, so events outlive an account. */
+  actorUid: z.string().min(1).nullable(),
+  actorName: z.string(),
+  note: z.string().nullable(),
+  at: Millis,
+});
+export type ServiceEvent = z.infer<typeof ServiceEventSchema>;
+
+// Actions sent by the app. Strict: the caller's identity never comes from the payload.
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+const maybe = (max: number) => z.string().trim().max(max).default('');
+const RequestId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'bad request id');
+const Phone = z
+  .string()
+  .trim()
+  .max(20)
+  .refine((s) => s === '' || s.replace(/\D/g, '').length >= 7, 'expected at least 7 digits')
+  .default('');
+const Email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+const MaybeEmail = z.union([z.literal(''), Email]).default('');
+
+export const MAX_DETAILS = 2000;
+export const MAX_PHOTO_BYTES = 700_000;
+
+/** Base64 without a data: prefix. */
+const Photo = z
+  .string()
+  .max(Math.ceil(MAX_PHOTO_BYTES / 3) * 4)
+  .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'expected base64');
+
+const form = <K extends ServiceKind, S extends z.ZodRawShape>(kind: K, shape: S) =>
+  z.strictObject({ kind: z.literal(kind), details: text(MAX_DETAILS), ...shape });
+
+/** Email is ignored when signed in: the one from the sign-in is used. */
+const contact = { name: text(100), email: MaybeEmail };
+/** Feedback carries a name and email only when they choose to share them. */
+const optionalContact = { share: z.boolean(), name: maybe(100), email: MaybeEmail };
+
+const SpaceForm = form('space', {
+  name: text(100),
+  phone: Phone,
+  space: SpaceSchema,
+  date: DateStringSchema,
+  start: TimeSchema,
+  end: TimeSchema,
+  use: keys(USES),
+  eventName: maybe(160),
+  organization: maybe(160),
+  people: People.optional(),
+  help: maybe(1000),
+  listPublicly: z.boolean(),
+}).superRefine((v, ctx) => {
+  const bad = (field: string, message: string) =>
+    ctx.addIssue({ code: 'custom', path: [field], message });
+  if (v.end <= v.start) bad('end', 'ends before it starts');
+  for (const field of ['start', 'end'] as const) {
+    if (!isRealTime(v.date, v[field])) bad(field, 'the clocks skip this time');
+  }
+});
+
+export const ServiceFormSchema = z.discriminatedUnion('kind', [
+  form('maintenance', {
+    ...contact,
+    location: text(160),
+    category: keys(ISSUE_CATEGORIES).optional(),
+    urgency: keys(URGENCIES),
+    photo: Photo.optional(),
+  }),
+  SpaceForm,
+  form('volunteer', { ...contact, phone: Phone, area: keys(VOLUNTEER_AREAS).optional() }),
+  form('friday', {
+    ...optionalContact,
+    session: keys(JUMUAH_SESSIONS),
+    ratings: Ratings.partial(),
+    khutbahLength: keys(KHUTBAH_LENGTHS).optional(),
+    topic: keys(FRIDAY_TOPICS).optional(),
+  }),
+  form('general', { ...optionalContact, phone: Phone }),
+]);
+export type ServiceForm = z.infer<typeof ServiceFormSchema>;
+export type FormOf<K extends ServiceKind> = Extract<ServiceForm, { kind: K }>;
+
+/** Checks that depend on today, which a schema can't make. */
+export function dateProblem(
+  slot: Pick<Slot, 'date' | 'start'>,
+  now: Date,
+): 'date-passed' | 'too-far' | null {
+  if (hasStarted(slot, now)) return 'date-passed';
+  const days = (Date.parse(slot.date) - Date.parse(localDate(now))) / 86_400_000;
+  return days > MAX_DAYS_AHEAD ? 'too-far' : null;
+}
+
+const act = <A extends string, S extends z.ZodRawShape>(action: A, shape: S) =>
+  z.strictObject({ action: z.literal(action), ...shape });
+const onRequest = <A extends string>(action: A) => act(action, { requestId: RequestId });
+
+export const serviceMemberActionSchema = z.discriminatedUnion('action', [
+  act('submit', { form: ServiceFormSchema }),
+  act('mine', {}),
+  onRequest('cancelSpace'),
+]);
+export type ServiceMemberAction = z.infer<typeof serviceMemberActionSchema>;
+
+const Message = z.string().trim().max(500).optional();
+const Reason = z.string().trim().min(3).max(500);
+
+export const serviceAdminActionSchema = z.discriminatedUnion('action', [
+  act('overview', {}),
+  act('list', { kind: ServiceKindSchema }),
+  onRequest('detail'),
+  onRequest('photo'),
+  onRequest('removePhoto'),
+  act('setStatus', {
+    requestId: RequestId,
+    status: TaskStatusSchema.exclude(['new']),
+    message: Message,
+    /** Nobody proved a typed email is theirs, so the manager decides each time. */
+    emailThem: z.boolean(),
+  }),
+  act('approveSpace', {
+    requestId: RequestId,
+    message: Message,
+    /** Only needed after 'portal-unreadable'. */
+    checkedByHand: z.boolean().optional(),
+  }),
+  act('declineSpace', { requestId: RequestId, message: Reason }),
+  act('cancelSpaceFor', { requestId: RequestId, message: Reason }),
+  act('addNote', { requestId: RequestId, note: text(1000) }),
+]);
+export type ServiceAdminAction = z.infer<typeof serviceAdminActionSchema>;
