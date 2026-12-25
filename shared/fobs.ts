@@ -271,6 +271,10 @@ export const ManagerAreaSchema = z.enum([
   'spaces',
   'volunteers',
   'feedback',
+  'ceremonies',
+  'housing',
+  'accounting',
+  'media',
 ]);
 export type ManagerArea = z.infer<typeof ManagerAreaSchema>;
 export const MANAGER_AREAS: readonly ManagerArea[] = ManagerAreaSchema.options;
@@ -411,7 +415,7 @@ export const adminActionSchema = z.discriminatedUnion('action', [
     name: Name,
     role: ManagerRoleSchema,
     /** Left out, they stay as they are. */
-    areas: z.array(ManagerAreaSchema).min(1).max(5).optional(),
+    areas: z.array(ManagerAreaSchema).min(1).max(MANAGER_AREAS.length).optional(),
   }),
   act('removeManager', { email: Email }),
   act('setBlocked', { requestId: RequestId, blocked: z.boolean(), note: optionalText(1000) }),

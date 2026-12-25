@@ -7,6 +7,7 @@ import {
   canMove,
   hasStarted,
   isOpen,
+  isUnderway,
   labelOf,
   SPACES,
   type ServiceStatus,
@@ -35,11 +36,24 @@ const TITLES = {
   volunteer: 'Offer to volunteer',
   friday: 'Friday feedback',
   general: 'General feedback',
+  nikah: 'Nikah request',
+  janazah: 'Janazah request',
+  housing: 'Housing request',
+  reimbursement: 'Reimbursement request',
+  media: 'Announcement request',
+  emailList: 'Email list request',
 };
 const title = (r: MyServiceRequest) =>
   r.kind === 'space' ? labelOf(SPACES, r.space)! : TITLES[r.kind];
 
 function lines(r: MyServiceRequest): string[] {
+  if ('answers' in r) {
+    const { title, amount, date, until } = r.answers;
+    const when = date && until ? `${dateWords(date)} to ${dateWords(until, true)}` : date;
+    return [title, amount && `$${amount}`, when && (until ? when : dateWords(when, true))].filter(
+      (line): line is string => Boolean(line),
+    );
+  }
   if (r.kind !== 'space') return [r.kind === 'maintenance' ? r.location : r.details];
   return [
     dateWords(r.date, true),
@@ -50,7 +64,9 @@ function lines(r: MyServiceRequest): string[] {
 
 /** Still to come, or still being dealt with. */
 const current = (r: MyServiceRequest, now: Date) =>
-  isOpen(r.status) || (r.kind === 'space' && r.status === 'approved' && !hasStarted(r, now));
+  isOpen(r.status) ||
+  isUnderway(r) ||
+  (r.kind === 'space' && r.status === 'approved' && !hasStarted(r, now));
 
 function Request({ request: r }: { request: MyServiceRequest }) {
   const { palette, type } = useTheme();

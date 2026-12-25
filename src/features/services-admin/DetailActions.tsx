@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import type { ServiceDetailReply } from '../../../shared/serviceReplies';
-import { canMove, hasStarted, TaskStatusSchema, type TaskStatus } from '../../../shared/services';
+import {
+  canMove,
+  hasStarted,
+  isOpen,
+  isUnderway,
+  type ServiceStatus,
+} from '../../../shared/services';
 import { serviceErrorMessage, serviceErrorReason } from '../../data/services';
 import { Button, Notice, TextField } from '../../ui/form';
 import { useTheme } from '../../ui/theme';
@@ -15,7 +21,11 @@ import type { Failure, FieldErrors, Send } from './useSend';
 const CHECKED = 'I checked the older portal and the space is free';
 const NO_EMAIL = 'They didn\u2019t give an email address, so they can\u2019t be emailed.';
 
-const TASKS: Record<Exclude<TaskStatus, 'new'>, { label: string; confirm: string }> = {
+type Target = Extract<ServiceStatus, 'inProgress' | 'approved' | 'declined' | 'fixed' | 'closed'>;
+const TARGETS: Target[] = ['approved', 'inProgress', 'fixed', 'declined', 'closed'];
+const TASKS: Record<Target, { label: string; confirm: string }> = {
+  approved: { label: 'Approve', confirm: 'Confirm approval' },
+  declined: { label: 'Decline', confirm: 'Confirm decline' },
   inProgress: { label: 'Start work', confirm: 'Confirm start work' },
   fixed: { label: 'Mark fixed', confirm: 'Confirm mark fixed' },
   closed: { label: 'Close', confirm: 'Confirm close' },
@@ -33,20 +43,34 @@ type Step = {
   action: Record<string, unknown>;
 };
 
+const ERASE: Step = {
+  key: 'erase',
+  label: 'Remove their details',
+  confirm: 'Remove for good',
+  destructive: true,
+  action: { action: 'erase' },
+};
+
 /** The steps open to this request now, and why any expected one is missing. */
 function stepsFor({ request: r, sameDay }: ServiceDetailReply, now: Date) {
   const steps: Step[] = [];
   let why: string | null = null;
   if (r.kind !== 'space') {
     if (r.accountDeleted) {
-      why = 'Their account was deleted, so the status can\u2019t be changed.';
+      why = 'Their details were removed, so the status can\u2019t be changed.';
     } else {
-      for (const to of TaskStatusSchema.exclude(['new']).options) {
+      for (const to of TARGETS) {
         if (!canMove(r.kind, r.status, to)) continue;
-        const reopen = to === 'inProgress' && (r.status === 'fixed' || r.status === 'closed');
+        const reopen = to === 'inProgress' && r.status !== 'new';
         const words = reopen ? REOPEN : TASKS[to];
-        steps.push({ key: to, ...words, action: { action: 'setStatus', status: to } });
+        steps.push({
+          key: to,
+          ...words,
+          action: { action: 'setStatus', status: to },
+          ...(to === 'declined' && { reasonRequired: true, destructive: true }),
+        });
       }
+      if (!isOpen(r.status) && !isUnderway(r)) steps.push(ERASE);
     }
     return { steps, why };
   }
@@ -135,6 +159,7 @@ export function DetailActions({
 
   const confirm = (s: Step) => {
     const text = message.trim();
+    if (s.key === 'erase') return setErrors(send({ ...s.action, requestId: r.id }));
     setErrors(
       send({
         ...s.action,
@@ -156,7 +181,20 @@ export function DetailActions({
       {steps.length === 0 && !why ? null : (
         <Panel>
           {why ? words(why) : null}
-          {step ? (
+          {step?.key === 'erase' ? (
+            <>
+              {words(
+                'Their name, contact details, answers and photo are removed, and so are managers\u2019 notes. This can\u2019t be undone. When things happened stays.',
+              )}
+              <Button
+                kind="danger"
+                label={step.confirm}
+                onPress={() => confirm(step)}
+                busy={busy}
+              />
+              <Button kind="secondary" label="Go back" onPress={() => show(null)} disabled={busy} />
+            </>
+          ) : step ? (
             <>
               <TextField
                 label={step.reasonRequired ? 'Reason' : 'Message to them (optional)'}

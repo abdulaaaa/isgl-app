@@ -70,6 +70,10 @@ export const AREA_LABEL: Record<ManagerArea, string> = {
   spaces: 'Spaces and events',
   volunteers: 'Volunteers',
   feedback: 'Feedback',
+  ceremonies: 'Nikah and Janazah',
+  housing: 'Housing',
+  accounting: 'Reimbursements',
+  media: 'Announcements and email list',
 };
 
 export const areasText = (role: ManagerRole, areas: readonly ManagerArea[]) =>

@@ -5,6 +5,7 @@ import {
   dateProblem,
   hasStarted,
   isOpen,
+  isUnderway,
   KIND_AREA,
   labelOf,
   ServiceKindSchema,
@@ -27,7 +28,7 @@ import type {
 } from '../../../shared/serviceReplies';
 import { findManager, type FobManager, type ManagerCaller, type PortalAccess } from '../fobs/roles';
 import { emailForRequester } from './email';
-import { BadInput } from './member';
+import { BadInput, scrub } from './member';
 import { relist } from './listing';
 import type { NotifyDeps } from './notify';
 import { portalDay, type PortalData, type PortalDay } from './portalBookings';
@@ -343,13 +344,31 @@ function addNote(deps: AdminDeps, caller: ManagerCaller, action: Action<'addNote
 function removePhoto(deps: AdminDeps, caller: ManagerCaller, id: string) {
   return deps.store.run(async (tx) => {
     const { by, r } = await load(deps, tx, caller, id);
-    if (r.kind !== 'maintenance' || !r.hasPhoto) throw new ServiceError('not-found');
+    if (!('hasPhoto' in r) || !r.hasPhoto) throw new ServiceError('not-found');
     const now = deps.now();
     const next: ServiceRequest = { ...r, hasPhoto: false, updatedAt: now };
     tx.putRequest(next);
     tx.deletePhoto(id);
     tx.addEvent(event(by, r, 'photoRemoved', now));
     return { by, r: next };
+  });
+}
+
+/** Removes the personal details of a finished request, and the notes about it. The history stays. */
+function erase(deps: AdminDeps, caller: ManagerCaller, id: string) {
+  return deps.store.run(async (tx) => {
+    const { by, r } = await load(deps, tx, caller, id);
+    if (r.kind === 'space' || isOpen(r.status) || isUnderway(r) || r.accountDeleted) {
+      throw new ServiceError('wrong-status');
+    }
+    const now = deps.now();
+    const next = scrub(r, now);
+    const noted = await tx.notedEvents(id);
+    noted.forEach((e) => tx.clearNote(e));
+    tx.putRequest(next);
+    if ('hasPhoto' in r && r.hasPhoto) tx.deletePhoto(id);
+    tx.addEvent(event(by, next, 'erased', now));
+    return next;
   });
 }
 
@@ -385,12 +404,14 @@ export async function handleAdmin(
       );
     case 'photo': {
       const { r } = await deps.store.run((tx) => load(deps, tx, caller, action.requestId));
-      const jpeg = r.kind === 'maintenance' && r.hasPhoto ? await deps.store.photo(r.id) : null;
+      const jpeg = 'hasPhoto' in r && r.hasPhoto ? await deps.store.photo(r.id) : null;
       if (!jpeg) throw new ServiceError('not-found');
       return { photo: jpeg.toString('base64') };
     }
     case 'removePhoto':
       return detail(deps, (await removePhoto(deps, caller, action.requestId)).r);
+    case 'erase':
+      return detail(deps, await erase(deps, caller, action.requestId));
     case 'addNote':
       return detail(deps, (await addNote(deps, caller, action)).r);
     case 'setStatus': {

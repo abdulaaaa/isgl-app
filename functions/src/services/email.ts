@@ -12,6 +12,12 @@ const NOUN: Record<ServiceKind, string> = {
   volunteer: 'offer to volunteer',
   friday: 'Friday feedback',
   general: 'feedback',
+  nikah: 'Nikah request',
+  janazah: 'Janazah request',
+  housing: 'housing request',
+  reimbursement: 'reimbursement request',
+  media: 'announcement request',
+  emailList: 'email list request',
 };
 
 const day = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -35,6 +41,18 @@ const heading = (r: ServiceRequest): { subject: string; line: string } => {
       default:
         return { subject: 'About your ISGL space request', line: `Not approved: ${what}.` };
     }
+  }
+  if (r.status === 'approved') {
+    return {
+      subject: `Your ISGL ${NOUN[r.kind]} is approved`,
+      line: `Your ${NOUN[r.kind]} is approved.`,
+    };
+  }
+  if (r.status === 'declined') {
+    return {
+      subject: `About your ISGL ${NOUN[r.kind]}`,
+      line: `Your ${NOUN[r.kind]} was not approved.`,
+    };
   }
   const done = r.status === 'fixed' ? 'has been fixed' : r.status === 'closed' && 'is now closed';
   return {

@@ -86,14 +86,34 @@ export const SERVICES: Record<ServiceKind, { icon: IconName; label: string; deta
     detail: 'The khutbah and Jumu\u2019ah',
   },
   general: { icon: 'chat', label: 'General feedback', detail: 'An idea, a concern or thanks' },
+  nikah: { icon: 'heart', label: 'Nikah', detail: 'Ask ISGL to perform a marriage' },
+  janazah: { icon: 'moon', label: 'Janazah', detail: 'A kafan, or an Imam for the prayer' },
+  housing: { icon: 'home', label: 'Temporary housing', detail: 'Ask for a short stay' },
+  emailList: { icon: 'mail', label: 'Community email list', detail: 'Join, change or leave' },
+  reimbursement: {
+    icon: 'money',
+    label: 'Ask for a reimbursement',
+    detail: 'If you paid for something for ISGL',
+  },
+  media: { icon: 'announce', label: 'Ask for an announcement', detail: 'For ISGL\u2019s teams' },
 };
+
+const GROUPS: [title: string, kinds: ServiceKind[]][] = [
+  ['Ask, report or help', ['maintenance', 'space', 'volunteer', 'friday', 'general']],
+  ['Ceremonies and housing', ['nikah', 'janazah', 'housing']],
+  ['Email list and teams', ['emailList', 'reimbursement', 'media']],
+];
 
 export function ServiceRows() {
   return (
-    <RowGroup title="Ask, report or help">
-      {(Object.keys(SERVICES) as ServiceKind[]).map((kind) => (
-        <NavRow key={kind} {...SERVICES[kind]} href={`/access/service?kind=${kind}`} />
+    <>
+      {GROUPS.map(([title, kinds]) => (
+        <RowGroup key={title} title={title}>
+          {kinds.map((kind) => (
+            <NavRow key={kind} {...SERVICES[kind]} href={`/access/service?kind=${kind}`} />
+          ))}
+        </RowGroup>
       ))}
-    </RowGroup>
+    </>
   );
 }

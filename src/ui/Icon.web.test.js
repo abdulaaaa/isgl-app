@@ -48,6 +48,6 @@ describe('web icon subset', () => {
     const inFont = fontCodePoints(join(root, 'assets/fonts/icons-subset.ttf'));
     for (const n of names) expect([n, inFont.has(WEB_GLYPHS[n])]).toEqual([n, true]);
     // A neighbouring code point the subset leaves out must not count as present.
-    expect(inFont.has(symbols.home)).toBe(false);
+    expect(inFont.has(symbols.house)).toBe(false);
   });
 });
