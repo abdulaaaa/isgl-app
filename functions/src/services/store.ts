@@ -48,7 +48,7 @@ export interface ServiceStore {
   newId(): string;
   /** `fn` may run again after a conflict, so it must have no side effects of its own. */
   run<T>(fn: (tx: ServiceTx) => Promise<T>): Promise<T>;
-  /** Newest first. */
+  /** Newest first: all that still matter, and those finished lately. */
   byKind(kind: ServiceKind): Promise<ServiceRequest[]>;
   count(kind: ServiceKind, status: ServiceStatus): Promise<number>;
   spacesOn(date: string): Promise<ServiceRequest[]>;
@@ -61,6 +61,9 @@ export interface ServiceStore {
 }
 
 const LIST_LIMIT = 2000;
+/** How far back finished requests are listed, counted over every kind. */
+const RECENT = 1000;
+const LIVE: ServiceStatus[] = ['new', 'inProgress', 'pending', 'approved'];
 
 /** Collections: serviceRequests, servicePhotos, spaceDays, serviceEvents, serviceLimits. */
 export function firestoreServiceStore(db: Firestore): ServiceStore {
@@ -100,11 +103,19 @@ export function firestoreServiceStore(db: Firestore): ServiceStore {
   return {
     newId: () => requests().doc().id,
     run: (fn) => db.runTransaction((t) => fn(wrap(t))),
-    // Sorted here so no composite index is needed.
-    byKind: async (kind) =>
-      (await requests().where('kind', '==', kind).limit(LIST_LIMIT).get()).docs
-        .map((d) => d.data() as ServiceRequest)
-        .sort((a, b) => b.createdAt - a.createdAt),
+    // Two queries, because "the newest of one kind" would need a composite index.
+    byKind: async (kind) => {
+      const [live, recent] = await Promise.all([
+        requests().where('kind', '==', kind).where('status', 'in', LIVE).limit(LIST_LIMIT).get(),
+        requests().orderBy('createdAt', 'desc').limit(RECENT).get(),
+      ]);
+      const found = new Map(
+        [...recent.docs, ...live.docs].map((d) => [d.id, d.data() as ServiceRequest]),
+      );
+      return [...found.values()]
+        .filter((r) => r.kind === kind)
+        .sort((a, b) => b.createdAt - a.createdAt);
+    },
     count: async (kind, status) =>
       (
         await requests().where('kind', '==', kind).where('status', '==', status).count().get()

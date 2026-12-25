@@ -206,6 +206,26 @@ it('lets no one read or write the collections directly, not even a manager', asy
   }
 });
 
+it('lists an old open request behind a thousand newer finished ones', async () => {
+  const base = (await stored('serviceRequests')).find((r) => r.kind === 'maintenance')!;
+  for (let from = 0; from < 1100; from += 400) {
+    const batch = db.batch();
+    for (let i = from; i < Math.min(from + 400, 1100); i++) {
+      const id = `done${i}`;
+      const createdAt = Date.now() + i;
+      batch.set(db.doc(`serviceRequests/${id}`), { ...base, id, status: 'closed', createdAt });
+    }
+    await batch.commit();
+  }
+  await db.doc('serviceRequests/old').set({ ...base, id: 'old', status: 'new', createdAt: 1 });
+  const { requests } = await repairs.manage<ServiceListReply>({
+    action: 'list',
+    kind: 'maintenance',
+  });
+  expect(requests[0]!.id).toBe('done1099');
+  expect(requests.at(-1)!.id).toBe('old');
+});
+
 it('clears 250 requests with an account', async () => {
   const leaver = await person('Departing');
   await leaver.send(space({ date: DATE, space: 'lawn', name: 'Departing Example' }));
