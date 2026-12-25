@@ -1,7 +1,9 @@
 import type { FobManagerRecord } from '../../../shared/fobs';
 import {
+  PublicEventsSchema,
   ServiceEventSchema,
   ServiceRequestSchema,
+  type PublicEvent,
   type ServiceEvent,
   type ServiceRequest,
 } from '../../../shared/services';
@@ -57,6 +59,9 @@ export function memoryServiceStore() {
           },
           manager: (person) => read(`fobManagers/${person}`),
           limit: (key) => read<Limit>(`serviceLimits/${key}`),
+          listed: async () =>
+            (await read<{ events: PublicEvent[] }>('meta/events'))?.events ?? null,
+          spacesFrom: (date) => query((r) => r.kind === 'space' && r.date >= date),
           touchDay: (date, at) => later(`spaceDays/${date}`, { at }),
           putRequest: (r) => {
             expect(ServiceRequestSchema.parse(r)).toEqual(r);
@@ -65,6 +70,11 @@ export function memoryServiceStore() {
           putPhoto: (id, jpeg) => later(`servicePhotos/${id}`, Buffer.from(jpeg)),
           deletePhoto: (id) => void pending.push(() => docs.delete(`servicePhotos/${id}`)),
           putLimit: (key, l) => later(`serviceLimits/${key}`, l),
+          putListed: (events, updatedAt) => {
+            const doc = { schemaVersion: 1, updatedAt, events };
+            expect(PublicEventsSchema.parse(doc)).toEqual(doc);
+            later('meta/events', copy(doc));
+          },
           addEvent: (e) => {
             const event = { ...e, id: `event${++ids}` };
             expect(ServiceEventSchema.parse(event)).toEqual(event);
@@ -86,6 +96,8 @@ export function memoryServiceStore() {
     count: async (kind, status) =>
       requests().filter((r) => r.kind === kind && r.status === status).length,
     spacesOn: async (date) => requests().filter((r) => r.kind === 'space' && r.date === date),
+    spacesBetween: async (first, last) =>
+      requests().filter((r) => r.kind === 'space' && r.date >= first && r.date <= last),
     events: async (id) =>
       all<ServiceEvent>('serviceEvents')
         .filter((e) => e.requestId === id)
@@ -107,6 +119,8 @@ export function memoryServiceStore() {
     seed: put,
     requests,
     events: () => all<ServiceEvent>('serviceEvents'),
+    forget: (path: string) => void docs.delete(path),
+    listed: () => all<{ events: PublicEvent[] }>('meta')[0]?.events ?? [],
     paths: (c: string) => [...docs.keys()].filter((k) => k.startsWith(`${c}/`)),
     everything: () => JSON.stringify([...docs]),
     /** The most writes any one change made. */

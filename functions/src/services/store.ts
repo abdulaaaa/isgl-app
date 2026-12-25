@@ -2,6 +2,7 @@ import type { Firestore, Transaction } from 'firebase-admin/firestore';
 
 import type { FobManagerRecord } from '../../../shared/fobs';
 import type {
+  PublicEvent,
   ServiceErrorCode,
   ServiceEvent,
   ServiceKind,
@@ -35,12 +36,16 @@ export interface ServiceTx {
   /** Someone on the app's list of managers, by personKey. */
   manager(person: string): Promise<FobManagerRecord | null>;
   limit(key: string): Promise<Limit | null>;
+  /** The public list of events, or null before anything was ever listed. */
+  listed(): Promise<PublicEvent[] | null>;
+  spacesFrom(date: string): Promise<ServiceRequest[]>;
 
   touchDay(date: string, at: number): void;
   putRequest(r: ServiceRequest): void;
   putPhoto(requestId: string, jpeg: Buffer): void;
   deletePhoto(requestId: string): void;
   putLimit(key: string, l: Limit): void;
+  putListed(events: PublicEvent[], at: number): void;
   addEvent(e: NewEvent): void;
 }
 
@@ -52,6 +57,8 @@ export interface ServiceStore {
   byKind(kind: ServiceKind): Promise<ServiceRequest[]>;
   count(kind: ServiceKind, status: ServiceStatus): Promise<number>;
   spacesOn(date: string): Promise<ServiceRequest[]>;
+  /** Both days included. */
+  spacesBetween(first: string, last: string): Promise<ServiceRequest[]>;
   /** Newest first. */
   events(requestId: string): Promise<ServiceEvent[]>;
   photo(requestId: string): Promise<Buffer | null>;
@@ -65,7 +72,10 @@ const LIST_LIMIT = 2000;
 const RECENT = 1000;
 const LIVE: ServiceStatus[] = ['new', 'inProgress', 'pending', 'approved'];
 
-/** Collections: serviceRequests, servicePhotos, spaceDays, serviceEvents, serviceLimits. */
+/**
+ * Collections: serviceRequests, servicePhotos, spaceDays, serviceEvents, serviceLimits. Also the one
+ * public document, meta/events.
+ */
 export function firestoreServiceStore(db: Firestore): ServiceStore {
   const col = (name: string) => db.collection(name);
   const requests = () => col('serviceRequests');
@@ -88,11 +98,19 @@ export function firestoreServiceStore(db: Firestore): ServiceStore {
       },
       manager: (person) => doc('fobManagers', person),
       limit: (key) => doc('serviceLimits', key),
+      listed: async () =>
+        ((await t.get(db.doc('meta/events'))).data()?.events as PublicEvent[] | undefined) ?? null,
+      spacesFrom: async (date) =>
+        (await t.get(requests().where('date', '>=', date))).docs.map(
+          (d) => d.data() as ServiceRequest,
+        ),
       touchDay: (date, at) => void t.set(col('spaceDays').doc(date), { at }),
       putRequest: (r) => void t.set(requests().doc(r.id), r),
       putPhoto: (id, jpeg) => void t.set(col('servicePhotos').doc(id), { jpeg }),
       deletePhoto: (id) => void t.delete(col('servicePhotos').doc(id)),
       putLimit: (key, l) => void t.set(col('serviceLimits').doc(key), l),
+      putListed: (events, updatedAt) =>
+        void t.set(db.doc('meta/events'), { schemaVersion: 1, updatedAt, events }),
       addEvent: (e) => {
         const ref = col('serviceEvents').doc();
         t.create(ref, { ...e, id: ref.id });
@@ -122,6 +140,11 @@ export function firestoreServiceStore(db: Firestore): ServiceStore {
       ).data().count,
     spacesOn: async (date) =>
       (await onDate(date).get()).docs.map((d) => d.data() as ServiceRequest),
+    // Only space requests have a date.
+    spacesBetween: async (first, last) =>
+      (await requests().where('date', '>=', first).where('date', '<=', last).get()).docs.map(
+        (d) => d.data() as ServiceRequest,
+      ),
     events: async (id) =>
       (await col('serviceEvents').where('requestId', '==', id).get()).docs
         .map((d) => d.data() as ServiceEvent)

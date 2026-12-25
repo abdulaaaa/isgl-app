@@ -2,6 +2,7 @@ import { normaliseEmail } from '../../../shared/fobs';
 import {
   canMove,
   clashes,
+  dateProblem,
   hasStarted,
   isOpen,
   KIND_AREA,
@@ -18,12 +19,16 @@ import {
 } from '../../../shared/services';
 import type {
   DayBooking,
+  MonthBooking,
   ServiceAdminReplies,
+  ServiceBookingsReply,
   ServiceDetailReply,
   ServiceRow,
 } from '../../../shared/serviceReplies';
 import { findManager, type FobManager, type ManagerCaller, type PortalAccess } from '../fobs/roles';
 import { emailForRequester } from './email';
+import { BadInput } from './member';
+import { relist } from './listing';
 import type { NotifyDeps } from './notify';
 import { portalDay, type PortalData, type PortalDay } from './portalBookings';
 import { ServiceError, type NewEvent, type ServiceTx } from './store';
@@ -99,6 +104,49 @@ async function sameDay(deps: AdminDeps, r: RequestOf<'space'>) {
   return { sameDay: bookings, portalChecked: portal.readable };
 }
 
+/** Everything booked or asked for in a month, in the app and in the portal. */
+async function bookings(deps: AdminDeps, month: string): Promise<ServiceBookingsReply> {
+  const days = new Date(
+    Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0),
+  ).getUTCDate();
+  const dates = Array.from(
+    { length: days },
+    (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`,
+  );
+  const [app, portal] = await Promise.all([
+    deps.store.spacesBetween(dates[0]!, dates[days - 1]!),
+    deps.readPortalBookings().catch(() => {
+      deps.warn('portal bookings could not be read');
+      return null;
+    }),
+  ]);
+  const found: MonthBooking[] = app
+    .filter((r): r is RequestOf<'space'> => r.kind === 'space')
+    .filter((r) => r.status === 'approved' || r.status === 'pending')
+    .map((r) => ({
+      source: 'app' as const,
+      requestId: r.id,
+      waiting: r.status === 'pending',
+      space: r.space,
+      place: labelOf(SPACES, r.space)!,
+      title: r.eventName || r.organization || r.name,
+      date: r.date,
+      start: r.start,
+      end: r.end,
+    }));
+  let portalChecked = portal !== null;
+  for (const date of portal ? dates : []) {
+    const day = portalDay(portal!, date);
+    portalChecked &&= day.readable;
+    for (const b of day.bookings) {
+      found.push({ ...b, source: 'portal', requestId: null, waiting: false, date });
+    }
+  }
+  const at = (b: MonthBooking) => `${b.date} ${b.start}`;
+  found.sort((a, b) => (at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : 0));
+  return { bookings: found, portalChecked };
+}
+
 async function detail(deps: AdminDeps, r: ServiceRequest): Promise<ServiceDetailReply> {
   const [events, day] = await Promise.all([
     deps.store.events(r.id),
@@ -166,6 +214,74 @@ function setStatus(deps: AdminDeps, caller: ManagerCaller, action: Action<'setSt
   });
 }
 
+/** Makes sure the space is free that day and takes it. True when the portal couldn't be checked. */
+async function book(
+  tx: ServiceTx,
+  r: RequestOf<'space'>,
+  portal: PortalDay,
+  checkedByHand: boolean | undefined,
+  now: number,
+): Promise<boolean> {
+  const others = (await tx.lockDay(r.date)).some(
+    (o) => o.kind === 'space' && o.id !== r.id && o.status === 'approved' && clashes(o, r),
+  );
+  const inPortal = portal.bookings.some(
+    ({ space, start, end }) => space && clashes({ space, date: r.date, start, end }, r),
+  );
+  if (others || inPortal) throw new ServiceError('space-taken');
+  // "Other" can't clash with anything, so there is nothing to check for it.
+  const unsure = !portal.readable && r.space !== 'other';
+  if (unsure && !checkedByHand) throw new ServiceError('portal-unreadable');
+  tx.touchDay(r.date, now);
+  return unsure;
+}
+
+/** An event ISGL holds itself: booked at once, with nobody to email. */
+async function addEvent(deps: AdminDeps, caller: ManagerCaller, action: Action<'addEvent'>) {
+  const { event: e, checkedByHand } = action;
+  const allowed = async (tx: ServiceTx) => {
+    const by = await manager(deps, tx, caller);
+    if (!looksAfter(by, 'space')) throw new ServiceError('not-manager');
+    return by;
+  };
+  await deps.store.run(allowed);
+  const portal = await portalOn(deps, e.date);
+  const id = deps.store.newId();
+  return deps.store.run(async (tx) => {
+    const by = await allowed(tx);
+    const now = deps.now();
+    const problem = dateProblem(e, new Date(now));
+    if (problem === 'date-passed') throw new ServiceError('date-passed');
+    if (problem) throw new BadInput(problem);
+    const r: RequestOf<'space'> = {
+      ...e,
+      id,
+      kind: 'space',
+      status: 'approved',
+      uid: null,
+      // The history says which manager it was.
+      name: 'ISGL',
+      email: '',
+      emailVerified: false,
+      phone: '',
+      message: null,
+      createdAt: now,
+      updatedAt: now,
+      use: 'event',
+      organization: '',
+      people: null,
+      help: '',
+    };
+    const list = await relist(tx, deps.now());
+    const unsure = await book(tx, r, portal, checkedByHand, now);
+    tx.putRequest(r);
+    list([r]);
+    tx.addEvent(event(by, r, 'submitted', now));
+    if (unsure) tx.addEvent(event(by, r, 'checkedByHand', now));
+    return r;
+  });
+}
+
 async function approveSpace(
   deps: AdminDeps,
   caller: ManagerCaller,
@@ -184,19 +300,12 @@ async function approveSpace(
       throw new ServiceError('wrong-status');
     }
     if (hasStarted(r, new Date(now))) throw new ServiceError('date-passed');
-    const others = (await tx.lockDay(r.date)).some(
-      (o) => o.kind === 'space' && o.id !== r.id && o.status === 'approved' && clashes(o, r),
-    );
-    const inPortal = portal.bookings.some(
-      ({ space, start, end }) => space && clashes({ space, date: r.date, start, end }, r),
-    );
-    if (others || inPortal) throw new ServiceError('space-taken');
-    // "Other" can't clash with anything, so there is nothing to check for it.
-    const unsure = !portal.readable && r.space !== 'other';
-    if (unsure && !action.checkedByHand) throw new ServiceError('portal-unreadable');
-    tx.touchDay(r.date, now);
+    const list = await relist(tx, deps.now());
+    const unsure = await book(tx, r, portal, action.checkedByHand, now);
     if (unsure) tx.addEvent(event(by, r, 'checkedByHand', now));
-    return moved(tx, found, 'approved', action.message, now);
+    const done = moved(tx, found, 'approved', action.message, now);
+    list([done.r]);
+    return done;
   });
 }
 
@@ -209,6 +318,7 @@ function endSpace(
   return deps.store.run(async (tx) => {
     const found = await load(deps, tx, caller, requestId);
     const { r } = found;
+    const list = await relist(tx, deps.now());
     const now = deps.now();
     if (r.kind !== 'space' || !canMove('space', r.status, to)) {
       throw new ServiceError('wrong-status');
@@ -216,7 +326,9 @@ function endSpace(
     if (r.status === 'approved' && hasStarted(r, new Date(now))) {
       throw new ServiceError('date-passed');
     }
-    return moved(tx, found, to, message, now);
+    const done = moved(tx, found, to, message, now);
+    list([done.r]);
+    return done;
   });
 }
 
@@ -261,6 +373,11 @@ export async function handleAdmin(
       if (!looksAfter(by, action.kind)) throw new ServiceError('not-manager');
       return { requests: (await deps.store.byKind(action.kind)).map(row) };
     }
+    case 'bookings': {
+      const by = await deps.store.run((tx) => manager(deps, tx, caller));
+      if (!looksAfter(by, 'space')) throw new ServiceError('not-manager');
+      return bookings(deps, action.month);
+    }
     case 'detail':
       return detail(
         deps,
@@ -281,6 +398,8 @@ export async function handleAdmin(
       if (action.emailThem) await tellThem(deps, by, r);
       return detail(deps, r);
     }
+    case 'addEvent':
+      return detail(deps, await addEvent(deps, caller, action));
     case 'approveSpace':
     case 'declineSpace':
     case 'cancelSpaceFor': {
