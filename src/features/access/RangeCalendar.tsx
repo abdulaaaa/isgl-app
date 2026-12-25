@@ -1,4 +1,4 @@
-// A month of days for choosing when a visit starts and ends.
+// A month of days to choose from: one day, or the start and end of a visit.
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
@@ -28,9 +28,37 @@ export function RangeCalendar({
   range: Range;
   onChange: (range: Range) => void;
 }) {
+  return (
+    <DayCalendar
+      today={today}
+      last={addLocalDays(today, MAX_DAYS_AHEAD + MAX_VISIT_DAYS - 1)}
+      range={range}
+      canPick={(date) => canPick(range, date, today)}
+      onPick={(date) => onChange(pick(range, date, today))}
+    />
+  );
+}
+
+export function DayCalendar({
+  today,
+  last: lastDate,
+  range,
+  single = false,
+  canPick,
+  onPick,
+}: {
+  today: string;
+  /** The latest date worth showing. */
+  last: string;
+  range: Range;
+  /** One day is chosen, so it isn't called the first or last. */
+  single?: boolean;
+  canPick: (date: string) => boolean;
+  onPick: (date: string) => void;
+}) {
   const { palette, type } = useTheme();
   const first = today.slice(0, 7);
-  const last = addLocalDays(today, MAX_DAYS_AHEAD + MAX_VISIT_DAYS - 1).slice(0, 7);
+  const last = lastDate.slice(0, 7);
   const [month, setMonth] = useState(range.start?.slice(0, 7) ?? first);
 
   const arrow = (label: string, glyph: string, enabled: boolean, delta: number) => (
@@ -84,12 +112,12 @@ export function RangeCalendar({
             const isEnd = date === range.end;
             const end = isStart || isEnd;
             const selected = end || (!!range.end && date > range.start! && date < range.end);
-            const enabled = canPick(range, date, today);
+            const enabled = canPick(date);
             const notes = [
               longDate(date),
               ...(date === today ? ['today'] : []),
-              ...(isStart ? ['first day'] : []),
-              ...(isEnd ? ['last day'] : []),
+              ...(isStart && !single ? ['first day'] : []),
+              ...(isEnd && !single ? ['last day'] : []),
             ];
             return (
               <Pressable
@@ -99,7 +127,7 @@ export function RangeCalendar({
                 accessibilityState={{ selected, disabled: !enabled }}
                 aria-pressed={selected}
                 disabled={!enabled}
-                onPress={() => onChange(pick(range, date, today))}
+                onPress={() => onPick(date)}
                 style={{
                   flex: 1,
                   minHeight: tokens.minTouchTarget,

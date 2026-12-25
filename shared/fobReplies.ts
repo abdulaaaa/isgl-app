@@ -6,6 +6,7 @@ import type {
   FobRequest,
   FobStatus,
   Gender,
+  ManagerArea,
   ManagerRole,
   RequestKind,
   RequestReason,
@@ -35,7 +36,9 @@ export type MemberRequest = {
 
 export type HomeReply = {
   requests: MemberRequest[];
+  /** Manages key fobs. */
   isManager: boolean;
+  managerAreas: ManagerArea[];
   profile: { name: string; phone: string; gender: Gender | null };
   /** The visit whose PIN can be asked for today. */
   canViewPinToday: string | null;
@@ -97,6 +100,7 @@ export type ManagerRow = {
   email: string;
   name: string;
   role: ManagerRole;
+  areas: ManagerArea[];
   /** Who added them here, or null when their access still comes from the portal. */
   by: string | null;
   at: number | null;

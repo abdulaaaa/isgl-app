@@ -73,7 +73,7 @@ export function gate(auth: AuthState, error: unknown): ReactNode {
       <Page>
         <Notice
           title="Sign in to manage key fobs"
-          action={{ label: 'Go to Access', onPress: () => router.push('/access') }}
+          action={{ label: 'Go to Services', onPress: () => router.push('/access') }}
         />
       </Page>
     );

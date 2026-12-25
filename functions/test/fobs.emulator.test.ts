@@ -106,6 +106,8 @@ beforeAll(async () => {
     },
   });
 });
+// Another test file may have used up the import's once-a-minute turn on an emptier portal.
+beforeAll(() => db.doc('fobState/portalImport').delete());
 afterAll(async () => {
   await Promise.all(apps.map((a) => import('firebase/app').then((m) => m.deleteApp(a))));
   await deleteApp(admin);

@@ -5,6 +5,8 @@ import {
   localDate,
   type FobEvent,
   type FobStatus,
+  type ManagerArea,
+  type ManagerRole,
   type RequestStatus,
 } from '../../../shared/fobs';
 import type { Tone } from '../../ui/form';
@@ -61,6 +63,17 @@ const PILLS: Record<Status, { label: string; tone: Tone }> = {
 };
 
 export const statusPill = (status: Status) => PILLS[status];
+
+export const AREA_LABEL: Record<ManagerArea, string> = {
+  fobs: 'Key fobs',
+  maintenance: 'Maintenance',
+  spaces: 'Spaces and events',
+  volunteers: 'Volunteers',
+  feedback: 'Feedback',
+};
+
+export const areasText = (role: ManagerRole, areas: readonly ManagerArea[]) =>
+  role === 'lead' ? 'Everything' : areas.map((a) => AREA_LABEL[a]).join(', ');
 
 export function eventSentence({ type, actorName }: FobEvent): string {
   const who = actorName || 'Someone';

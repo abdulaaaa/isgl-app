@@ -47,6 +47,8 @@ export type MemberDeps = {
   readPinDirectory: () => Promise<unknown>;
   /** Any record there, of whatever role, means this account is also a portal sign-in. */
   portalAccess: PortalAccess;
+  /** Removes them from everything they sent through the service forms. */
+  forgetServices: (me: { uid: string; email: string; emailVerified: boolean }) => Promise<void>;
   deleteAuthUser: (uid: string) => Promise<void>;
 };
 
@@ -191,7 +193,7 @@ function pinRefusal(r: FobRequest, now: number) {
 async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
   return deps.store.run(async (tx) => {
     const caller = { uid: me.uid, email: me.email, emailVerified: true };
-    const isManager = (await findManager(tx, deps.portalAccess, caller)) !== null;
+    const areas = (await findManager(tx, deps.portalAccess, caller))?.areas ?? [];
     const now = deps.now();
     const own = await tx.requestsByUid(me.uid);
     const old = (await unlinked(tx, me.email)).filter((r) => !r.isTest);
@@ -217,7 +219,8 @@ async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
       requests: requests
         .filter((r) => !isRepeat(r, fobs.get(r.id)))
         .map((r) => view(r, fobs.get(r.id)?.fob ?? null, now)),
-      isManager,
+      isManager: areas.includes('fobs'),
+      managerAreas: areas,
       profile: {
         name: latest('name') ?? me.name,
         phone: latest('phone') ?? '',
@@ -442,6 +445,7 @@ async function deleteAccount(deps: MemberDeps, me: Caller): Promise<DeleteAccoun
       record(tx, 'deletedMember', r, now, { uid: null, name: 'Deleted member' });
     }
   });
+  await deps.forgetServices({ uid: me.uid, email: me.email, emailVerified: true });
   // Last, so a failure here leaves the caller signed in and able to try again.
   await deps.deleteAuthUser(me.uid);
   return { deleted: true };

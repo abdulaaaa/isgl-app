@@ -54,8 +54,8 @@ export function Account({ email }: { email: string | null }) {
           label="Delete my account"
           question="Delete your account?"
           detail={
-            'This removes your sign-in and your details. If you still hold a fob, its record ' +
-            'stays until the fob is returned.'
+            'This removes your sign-in and your details, and cancels spaces you have booked. If you ' +
+            'still hold a fob, its record stays until the fob is returned.'
           }
           busy={deleting}
           onConfirm={remove}

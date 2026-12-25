@@ -15,6 +15,8 @@ initializeApp();
 
 // Key fobs: called by the app's Access tab.
 export { fobAdmin, fobMember } from './fobs/functions';
+// Maintenance, space, volunteer and feedback requests: also called by the Access tab.
+export { serviceAdmin, serviceMember } from './services/functions';
 
 const MASJIDAL_SERVER_KEY = defineSecret('MASJIDAL_SERVER_KEY');
 const KHUTBAH_SHEET_CSV_URL = defineSecret('KHUTBAH_SHEET_CSV_URL');

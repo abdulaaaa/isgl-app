@@ -61,7 +61,7 @@ const refused = (reason: string) => Object.assign(new Error('x'), { details: { r
 /** Answers `home` with the reply, and other actions with `others`. */
 function serve(reply: unknown, others: Record<string, () => unknown> = {}) {
   mockCall.mockImplementation(async (_name: string, a: { action: string }) =>
-    a.action === 'home' ? reply : others[a.action]?.(),
+    a.action === 'mine' ? { requests: [] } : a.action === 'home' ? reply : others[a.action]?.(),
   );
 }
 
@@ -95,7 +95,7 @@ describe('before signing in', () => {
   it('shows a placeholder while sign-in loads', async () => {
     mockAuth = { status: 'loading' };
     await show();
-    expect(screen.getByRole('header', { name: 'Access' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Services' })).toBeOnTheScreen();
     expect(screen.getByLabelText('Loading')).toBeOnTheScreen();
   });
 
@@ -104,7 +104,7 @@ describe('before signing in', () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
     await show();
     expect(mockPreload).toHaveBeenCalled();
-    expect(screen.getByText(/Request a key fob, or get into the masjid/)).toBeOnTheScreen();
+    expect(screen.getByText(/Sign in to request a key fob or a space/)).toBeOnTheScreen();
     await press('Continue with Google');
     expect(mockSignIn).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('link', { name: /email code page/ }));
@@ -176,6 +176,7 @@ describe('loading the requests', () => {
     let fail = false;
     mockCall.mockImplementation(async (_n: string, a: { action: string }) => {
       if (a.action === 'home' && fail) throw new Error('down');
+      if (a.action === 'mine') return { requests: [] };
       return homeReply([req()]);
     });
     await show();
@@ -421,7 +422,7 @@ describe('a visit', () => {
 
 describe('manager and account', () => {
   it('links managers to the manage screen, and nobody else', async () => {
-    serve(homeReply([], { isManager: true }));
+    serve(homeReply([], { isManager: true, managerAreas: ['fobs'] }));
     await show();
     expect(await screen.findByTestId('link:/access/manage')).toBeOnTheScreen();
     expect(screen.getByText('Manage key fobs')).toBeOnTheScreen();

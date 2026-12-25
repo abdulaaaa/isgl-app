@@ -11,6 +11,7 @@ const MESSAGES: Record<string, string> = {
   phone: 'Enter at least 7 digits, or leave it empty.',
   message: 'Write a short reason.',
   note: 'Write the note first.',
+  areas: 'Choose at least one area.',
 };
 
 type Checked<A> = { action: A } | { errors: FieldErrors };

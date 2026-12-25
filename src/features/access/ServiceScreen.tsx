@@ -1,0 +1,193 @@
+// The page around the maintenance, space, volunteer and feedback forms: who is sending, the send
+// button, and what is said afterwards.
+import { router, type Href } from 'expo-router';
+import { useRef, useState, type RefObject } from 'react';
+import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { dateProblem, ServiceFormSchema, type ServiceKind } from '../../../shared/services';
+import { useAuth } from '../../auth';
+import { useMemberHome } from '../../data/fobs';
+import { serviceErrorMessage, serviceErrorReason, useSubmitService } from '../../data/services';
+import { BackBar } from '../../ui/BackBar';
+import { Button, Notice } from '../../ui/form';
+import { ScreenBackground } from '../../ui/ScreenBackground';
+import { ScreenHeader } from '../../ui/ScreenHeader';
+import { Loading } from './AccessScreen';
+import type { Focusable } from './fields';
+import { useOnce } from './parts';
+import { SERVICES } from './rows';
+import { FeedbackForm, MaintenanceForm, SpaceForm, VolunteerForm } from './serviceForms';
+import { SignInCard } from './SignedOut';
+
+/** Who is sending. `email` is null for someone signed out, who may type one. */
+export type Sender = { name: string; phone: string; email: string | null };
+
+const MESSAGES: Record<string, string> = {
+  name: 'Enter your name.',
+  email: 'Enter an email address, like name@example.com.',
+  phone: 'Enter a phone number with at least 7 digits.',
+  details: 'Write a few words here.',
+  location: 'Say where it is.',
+  urgency: 'Choose how urgent it is.',
+  photo: 'We couldn\u2019t use that photo. Try another one.',
+  space: 'Choose a space.',
+  use: 'Choose what it\u2019s for.',
+  date: 'Choose a date.',
+  start: 'Choose a start time.',
+  end: 'Choose an end time after the start.',
+  people: 'Enter a number from 1 to 2000.',
+  session: 'Choose which Jumu\u2019ah.',
+};
+
+export type FormState = {
+  send: (values: Record<string, unknown>, missing?: string[]) => void;
+  errors: Partial<Record<string, string>>;
+  /** Where the cursor goes when that field is wrong. */
+  ref: (field: string) => RefObject<Focusable | null>;
+};
+
+/** Checks with the server's own rules and sends once. `order` is the order on screen. */
+function useServiceForm(kind: ServiceKind, order: readonly string[], onSent: () => void) {
+  const submit = useSubmitService();
+  const [busy, once] = useOnce();
+  const [errors, setErrors] = useState<FormState['errors']>({});
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refs] = useState(() => new Map<string, RefObject<Focusable | null>>());
+
+  const ref = (field: string) => {
+    const known = refs.get(field) ?? { current: null };
+    refs.set(field, known);
+    return known;
+  };
+  const show = (bad: Map<string, string>) => {
+    setErrors(Object.fromEntries(bad));
+    const first = order.find((f) => bad.has(f));
+    if (first) refs.get(first)?.current?.focus();
+  };
+
+  const send: FormState['send'] = (values, missing = []) =>
+    void once(async () => {
+      setRefusal(null);
+      const checked = ServiceFormSchema.safeParse({ kind, ...values });
+      const bad = new Map(
+        [...missing, ...(checked.error?.issues.map((i) => String(i.path[0])) ?? [])].map((f) => [
+          f,
+          MESSAGES[f] ?? 'Check this.',
+        ]),
+      );
+      if (checked.data?.kind === 'space' && dateProblem(checked.data, new Date())) {
+        bad.set('start', 'Choose a time that hasn\u2019t passed.');
+      }
+      if (bad.size > 0 || !checked.success) {
+        show(bad);
+        return;
+      }
+      setErrors({});
+      try {
+        await submit.mutateAsync(checked.data);
+        onSent();
+      } catch (e) {
+        if (serviceErrorReason(e) === 'bad-photo') show(new Map([['photo', MESSAGES.photo!]]));
+        else setRefusal(serviceErrorMessage(e));
+      }
+    });
+  return { send, errors, ref, busy, refusal };
+}
+
+const FORMS = {
+  maintenance: MaintenanceForm,
+  space: SpaceForm,
+  volunteer: VolunteerForm,
+  friday: FeedbackForm,
+  general: FeedbackForm,
+};
+const ORDER = [
+  ...['location', 'space', 'use', 'eventName', 'date', 'start', 'end', 'session'],
+  ...['urgency', 'details', 'photo', 'people', 'organization', 'name', 'email', 'phone'],
+];
+
+function Form({ kind, sender, onSent }: { kind: ServiceKind; sender: Sender; onSent: () => void }) {
+  const form = useServiceForm(kind, ORDER, onSent);
+  const values = useRef<() => void>(() => undefined);
+  const Fields = FORMS[kind];
+  return (
+    <>
+      <Fields kind={kind} sender={sender} form={form} submitRef={values} />
+      <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
+        <Button label="Send" onPress={() => values.current()} busy={form.busy} />
+      </View>
+      {form.refusal ? <Notice tone="bad" title={form.refusal} /> : null}
+    </>
+  );
+}
+
+const THANKS: Record<ServiceKind, string> = {
+  maintenance: 'The maintenance team will look into it.',
+  space:
+    'This is a request, so the space isn\u2019t reserved yet. A manager will answer, and you\u2019ll see it under Services.',
+  volunteer: 'Someone will get in touch with you.',
+  friday: 'It helps make Jumu\u2019ah better.',
+  general: 'We read everything we get.',
+};
+
+function done() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/access' as Href);
+}
+
+function Body({ kind }: { kind: ServiceKind }) {
+  const auth = useAuth();
+  const home = useMemberHome();
+  const [sent, setSent] = useState(false);
+  if (sent) {
+    return (
+      <Notice
+        title={'Sent. Jazak Allahu khayran'}
+        body={THANKS[kind]}
+        action={{ label: 'Done', onPress: done }}
+      />
+    );
+  }
+  if (auth.status === 'loading') return <Loading />;
+  if (auth.status === 'signedOut') {
+    return kind === 'space' ? (
+      <SignInCard text="Sign in to ask for a space, so that we can answer you and you can change your plans." />
+    ) : (
+      <Form
+        kind={kind}
+        sender={{ name: '', phone: '', email: null }}
+        onSent={() => setSent(true)}
+      />
+    );
+  }
+  // Their details only save typing, so failing to load them stops nothing.
+  if (home.isPending) return <Loading />;
+  const { name, phone } = home.data?.profile ?? { name: auth.user.name ?? '', phone: '' };
+  return (
+    <Form
+      key={auth.user.uid}
+      kind={kind}
+      sender={{ name, phone, email: auth.user.email ?? '' }}
+      onSent={() => setSent(true)}
+    />
+  );
+}
+
+export function ServiceScreen({ kind }: { kind: ServiceKind }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ScreenBackground sky>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        >
+          <BackBar />
+          <ScreenHeader title={SERVICES[kind].label} inset={false} />
+          <Body kind={kind} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </ScreenBackground>
+  );
+}
