@@ -34,6 +34,19 @@ export type DayBooking = Omit<Slot, 'date'> & {
   title: string;
   clashes: boolean;
 };
+/** One line of the managers' booking calendar. */
+export type MonthBooking = Omit<DayBooking, 'clashes'> & {
+  date: string;
+  /** For one made in the app: the request to open. */
+  requestId: string | null;
+  /** Asked for, not yet approved. */
+  waiting: boolean;
+};
+export type ServiceBookingsReply = {
+  /** In order. */
+  bookings: MonthBooking[];
+  portalChecked: boolean;
+};
 export type ServiceDetailReply = {
   request: ServiceRow;
   /** Newest first. */
@@ -49,11 +62,13 @@ export type PhotoReply = { photo: string };
 export type ServiceAdminReplies = {
   overview: ServiceOverviewReply;
   list: ServiceListReply;
+  bookings: ServiceBookingsReply;
   detail: ServiceDetailReply;
   photo: PhotoReply;
   removePhoto: ServiceDetailReply;
   setStatus: ServiceDetailReply;
   approveSpace: ServiceDetailReply;
+  addEvent: ServiceDetailReply;
   declineSpace: ServiceDetailReply;
   cancelSpaceFor: ServiceDetailReply;
   addNote: ServiceDetailReply;

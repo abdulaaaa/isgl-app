@@ -228,6 +228,31 @@ it('lists an old open request behind a thousand newer finished ones', async () =
   expect(requests.at(-1)!.id).toBe('old');
 });
 
+it('lists a public event for everyone until it is cancelled', async () => {
+  const anyone = visitor().firestore;
+  const titles = async () =>
+    ((await getDoc(doc(anyone, 'meta/events'))).data()?.events ?? []).map(
+      (e: { title: string }) => e.title,
+    );
+  const event = {
+    eventName: 'Quran night',
+    details: 'Private note',
+    space: 'lawn',
+    date: DATE,
+    start: '08:00',
+    end: '09:00',
+    listPublicly: true,
+  };
+  const add = () => bookings.manage<ServiceDetailReply>({ action: 'addEvent', event });
+  // Two managers adding the same thing at once book it once.
+  const both = await Promise.allSettled([add(), add()]);
+  const done = both.flatMap((r) => (r.status === 'fulfilled' ? [r.value.request.id] : []));
+  expect(done).toHaveLength(1);
+  expect(await titles()).toEqual(['Quran night']);
+  await bookings.manage({ action: 'cancelSpaceFor', requestId: done[0], message: 'Called off' });
+  expect(await titles()).toEqual([]);
+});
+
 it('clears 250 requests with an account', async () => {
   const leaver = await person('Departing');
   await leaver.send(space({ date: DATE, space: 'lawn', name: 'Departing Example' }));
