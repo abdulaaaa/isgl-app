@@ -30,23 +30,31 @@ it('says who and when', () => {
 });
 
 it('puts safety first, then the newest, and keeps finished ones apart', () => {
-  const { open, earlier } = split([
-    maintenance({ id: 'old', createdAt: 1 }),
-    maintenance({ id: 'done', status: 'fixed', createdAt: 9 }),
-    maintenance({ id: 'safety', urgency: 'safety', createdAt: 2 }),
-    maintenance({ id: 'new', createdAt: 3 }),
-  ]);
+  const { open, earlier } = split(
+    [
+      maintenance({ id: 'old', createdAt: 1 }),
+      maintenance({ id: 'done', status: 'fixed', createdAt: 9 }),
+      maintenance({ id: 'safety', urgency: 'safety', createdAt: 2 }),
+      maintenance({ id: 'new', createdAt: 3 }),
+    ],
+    NOW,
+  );
   expect(open.map((r) => r.id)).toEqual(['safety', 'new', 'old']);
   expect(earlier.map((r) => r.id)).toEqual(['done']);
 });
 
-it('puts pending spaces in date order', () => {
-  const { open, earlier } = split([
-    space({ id: 'later', date: '2027-01-02' }),
-    space({ id: 'evening', date: '2026-12-30', start: '19:00' }),
-    space({ id: 'morning', date: '2026-12-30', start: '09:00' }),
-    space({ id: 'approved', status: 'approved' }),
-  ]);
+it('puts pending spaces in date order, and bookings to come apart from past ones', () => {
+  const { open, upcoming, earlier } = split(
+    [
+      space({ id: 'later', date: '2027-01-02' }),
+      space({ id: 'evening', date: '2026-12-30', start: '19:00' }),
+      space({ id: 'morning', date: '2026-12-30', start: '09:00' }),
+      space({ id: 'coming', status: 'approved', date: '2027-01-05' }),
+      space({ id: 'approved', status: 'approved', date: '2026-12-01' }),
+    ],
+    NOW,
+  );
+  expect(upcoming.map((r) => r.id)).toEqual(['coming']);
   expect(open.map((r) => r.id)).toEqual(['morning', 'evening', 'later']);
   expect(earlier.map((r) => r.id)).toEqual(['approved']);
 });

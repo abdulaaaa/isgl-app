@@ -106,11 +106,14 @@ function urgentFirst(a: ServiceRow, b: ServiceRow): number {
   return Number(isSafety(b)) - Number(isSafety(a)) || b.createdAt - a.createdAt;
 }
 
-/** What still needs doing, most pressing first, and the rest as the server sent it. */
-export function split(rows: readonly ServiceRow[]) {
+/** What still needs doing, bookings still to come, and the rest as the server sent it. */
+export function split(rows: readonly ServiceRow[], now: Date) {
+  const coming = (r: ServiceRow) =>
+    r.kind === 'space' && r.status === 'approved' && !hasStarted(r, now);
   return {
     open: rows.filter((r) => isOpen(r.status)).sort(urgentFirst),
-    earlier: rows.filter((r) => !isOpen(r.status)),
+    upcoming: rows.filter(coming).sort(urgentFirst),
+    earlier: rows.filter((r) => !isOpen(r.status) && !coming(r)),
   };
 }
 
