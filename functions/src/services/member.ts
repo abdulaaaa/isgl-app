@@ -1,5 +1,6 @@
 import {
   canMove,
+  caseDateProblems,
   dateProblem,
   hasStarted,
   type ServiceForm,
@@ -9,6 +10,7 @@ import {
 import type { MyServiceRequest, ServiceMemberReplies } from '../../../shared/serviceReplies';
 import { allow } from './limits';
 import { alertManagers, type NotifyDeps } from './notify';
+import { CASE_FORMS } from '../../../shared/cases';
 import { cleanJpeg } from './photo';
 import { relist } from './listing';
 import { ServiceError, type NewEvent, type ServiceTx } from './store';
@@ -122,6 +124,14 @@ function build(form: ServiceForm, member: Member | null, id: string, now: number
     }
     case 'general':
       return { ...base, kind: form.kind, status: 'new' };
+    default:
+      return {
+        ...base,
+        kind: form.kind,
+        status: 'new',
+        answers: form.answers,
+        hasPhoto: form.photo !== undefined,
+      };
   }
 }
 
@@ -133,9 +143,16 @@ async function submit(deps: MemberDeps, { member, address }: Caller, form: Servi
     if (problem === 'date-passed') throw new ServiceError('date-passed');
     if (problem) throw new BadInput(problem);
   }
+  if ('answers' in form) {
+    if (CASE_FORMS[form.kind].needsSignIn && !member) throw new ServiceError('sign-in-needed');
+    const [late] = caseDateProblems(form, new Date(deps.now()));
+    if (late) throw new BadInput(late);
+    // A family in a hurry may only have a phone number, and that is asked for.
+    if (!member && !form.email && form.kind !== 'janazah') throw new BadInput('email');
+  }
   // Nobody could answer them otherwise.
   if (form.kind === 'volunteer' && !member && !form.email) throw new BadInput('email');
-  const jpeg = form.kind === 'maintenance' && form.photo ? cleanJpeg(form.photo) : null;
+  const jpeg = 'photo' in form && form.photo ? cleanJpeg(form.photo) : null;
 
   const id = deps.store.newId();
   const created = await deps.store.run(async (tx) => {
@@ -194,7 +211,7 @@ export async function handleMember(
 }
 
 /** The request with nothing left that says who sent it, ended if it was still open. */
-function scrub(r: ServiceRequest, now: number): ServiceRequest {
+export function scrub(r: ServiceRequest, now: number): ServiceRequest {
   const gone = {
     uid: null,
     name: '',
@@ -228,8 +245,18 @@ function scrub(r: ServiceRequest, now: number): ServiceRequest {
         location: '',
         hasPhoto: false,
       };
-    default:
+    case 'volunteer':
+    case 'friday':
+    case 'general':
       return { ...r, ...gone, status: 'closed' };
+    default:
+      return {
+        ...r,
+        ...gone,
+        status: r.status === 'declined' ? r.status : 'closed',
+        answers: {},
+        hasPhoto: false,
+      };
   }
 }
 
@@ -251,12 +278,14 @@ export async function forgetMember(
         : [];
     const found = own.length > 0 ? own : typed;
     const list = await relist(tx, deps.now());
+    const noted = await Promise.all(found.map((r) => tx.notedEvents(r.id)));
+    noted.flat().forEach((e) => tx.clearNote(e));
     const gone: ServiceRequest[] = [];
     for (const r of found) {
       const next = scrub(r, now);
       gone.push(next);
       tx.putRequest(next);
-      if (r.kind === 'maintenance' && r.hasPhoto) tx.deletePhoto(r.id);
+      if ('hasPhoto' in r && r.hasPhoto) tx.deletePhoto(r.id);
       tx.addEvent(
         memberEvent(next, 'deletedMember', now, next.status === r.status ? null : next.status),
       );

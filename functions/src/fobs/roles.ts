@@ -15,13 +15,17 @@ export type ManagerCaller = { uid: string; email: string; emailVerified: boolean
 /** Reads the portal's managerAccess/{uid}, or null when there is none. */
 export type PortalAccess = (uid: string) => Promise<unknown>;
 
-/** The portal's permission flags that open each area. */
+/** The portal's permission flags that open each area. The private ones are given out only here. */
 const PORTAL_FLAGS: Record<ManagerArea, readonly string[]> = {
   fobs: ['keyFob'],
   maintenance: ['maintenance'],
   spaces: ['roomBooking', 'events'],
   volunteers: ['volunteer'],
   feedback: ['fridayFeedback', 'generalRequests'],
+  ceremonies: [],
+  housing: [],
+  accounting: [],
+  media: [],
 };
 
 export type PortalManager = {

@@ -253,6 +253,44 @@ it('lists a public event for everyone until it is cancelled', async () => {
   expect(await titles()).toEqual([]);
 });
 
+it('keeps a Nikah request to managers of its area, from sending to removal', async () => {
+  const lead = await person('Leadnikah');
+  await portal
+    .ref(`managerAccess/${lead.uid}`)
+    .set({ active: true, role: 'Super Admin', name: 'Lead Example', email: lead.email });
+  const form = {
+    kind: 'nikah',
+    name: 'Sana Example',
+    email: 'sana@example.com',
+    phone: '765-555-0199',
+    details: '',
+    answers: {
+      relation: 'bride',
+      groom: 'Private Groom',
+      bride: 'Private Bride',
+      date: DATE,
+      start: '14:00',
+      end: '15:00',
+      wali: 'guidance',
+      basement: 'no',
+    },
+  } as const;
+  await visitor().send(form);
+  const found = await db.collection('serviceRequests').where('kind', '==', 'nikah').get();
+  expect(found.size).toBe(1);
+  const requestId = found.docs[0]!.id;
+  await expect(bookings.manage({ action: 'detail', requestId })).rejects.toMatchObject(
+    refusal('not-found'),
+  );
+  const set = (status: string) =>
+    lead.manage<ServiceDetailReply>({ action: 'setStatus', requestId, status, emailThem: false });
+  expect((await set('approved')).request.status).toBe('approved');
+  await set('closed');
+  await lead.manage({ action: 'erase', requestId });
+  const left = JSON.stringify((await found.docs[0]!.ref.get()).data());
+  expect(left).not.toMatch(/Private|Sana|sana@|0199/);
+});
+
 it('clears 250 requests with an account', async () => {
   const leaver = await person('Departing');
   await leaver.send(space({ date: DATE, space: 'lawn', name: 'Departing Example' }));

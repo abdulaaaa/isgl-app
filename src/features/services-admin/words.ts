@@ -1,11 +1,13 @@
 // Labels, sorting and history sentences for the service manager screens. Dates and times are the
 // masjid's, wherever the manager happens to be.
 import type { ServiceRow } from '../../../shared/serviceReplies';
+import { CASE_FORMS } from '../../../shared/cases';
 import {
   FRIDAY_RATINGS,
   FRIDAY_TOPICS,
   hasStarted,
   isOpen,
+  isUnderway,
   ISSUE_CATEGORIES,
   JUMUAH_SESSIONS,
   KHUTBAH_LENGTHS,
@@ -19,6 +21,7 @@ import {
   type ServiceKind,
   type ServiceStatus,
 } from '../../../shared/services';
+import { caseAnswer } from '../access/caseWords';
 import type { Tone } from '../../ui/form';
 import { timeLabel } from '../../ui/time';
 import { shortDate, whenText } from '../access-admin/words';
@@ -29,6 +32,12 @@ export const KIND_LABEL: Record<ServiceKind, string> = {
   volunteer: 'Volunteers',
   friday: 'Friday feedback',
   general: 'General feedback',
+  nikah: 'Nikah',
+  janazah: 'Janazah',
+  housing: 'Housing',
+  reimbursement: 'Reimbursements',
+  media: 'Announcements',
+  emailList: 'Email list',
 };
 
 export const KIND_NOUN: Record<ServiceKind, string> = {
@@ -37,6 +46,12 @@ export const KIND_NOUN: Record<ServiceKind, string> = {
   volunteer: 'Offer to volunteer',
   friday: 'Friday feedback',
   general: 'Feedback',
+  nikah: 'Nikah request',
+  janazah: 'Janazah request',
+  housing: 'Housing request',
+  reimbursement: 'Reimbursement request',
+  media: 'Announcement request',
+  emailList: 'Email list request',
 };
 
 const PILLS: Record<ServiceStatus, { label: string; tone: Tone }> = {
@@ -67,8 +82,24 @@ function firstWords(text: string): string {
   return short.length < words.join(' ').length ? `${short}\u2026` : short;
 }
 
-const DELETED = 'Deleted account';
+const DELETED = 'Details removed';
 const spaceName = (r: ServiceRow) => (r.kind === 'space' ? labelOf(SPACES, r.space)! : '');
+
+/** The answers that say what it is, then its date. */
+function caseTitle(r: CaseRow, now: Date): string {
+  const a = r.answers;
+  const what = {
+    nikah: a.groom && a.bride ? `${a.groom} and ${a.bride}` : '',
+    janazah: a.deceased,
+    housing: r.name,
+    reimbursement: a.amount && `$${a.amount}`,
+    media: a.title,
+    emailList: caseAnswer(r.kind, 'action', a.action, now),
+  }[r.kind];
+  return [what, r.kind !== 'reimbursement' && a.date && shortDate(a.date, now)]
+    .filter(Boolean)
+    .join(' \u00b7 ');
+}
 
 export function rowTitle(r: ServiceRow, now: Date): string {
   const fallback = r.accountDeleted ? DELETED : KIND_NOUN[r.kind];
@@ -79,6 +110,13 @@ export function rowTitle(r: ServiceRow, now: Date): string {
       return `${spaceName(r)} \u00b7 ${shortDate(r.date, now)} \u00b7 ${slotText(r.start, r.end)}`;
     case 'volunteer':
       return r.name || fallback;
+    case 'nikah':
+    case 'janazah':
+    case 'housing':
+    case 'reimbursement':
+    case 'media':
+    case 'emailList':
+      return caseTitle(r, now) || fallback;
     default:
       return r.details.trim() ? firstWords(r.details) : fallback;
   }
@@ -98,6 +136,7 @@ export function matches(r: ServiceRow, query: string, now: Date): boolean {
   return [rowTitle(r, now), r.name, r.details, event].some((t) => t.toLowerCase().includes(q));
 }
 
+type CaseRow = Extract<ServiceRow, { answers: unknown }>;
 type SpaceRow = Extract<ServiceRow, { kind: 'space' }>;
 const slotKey = (r: SpaceRow) => `${r.date} ${r.start}`;
 
@@ -109,7 +148,7 @@ function urgentFirst(a: ServiceRow, b: ServiceRow): number {
 /** What still needs doing, bookings still to come, and the rest as the server sent it. */
 export function split(rows: readonly ServiceRow[], now: Date) {
   const coming = (r: ServiceRow) =>
-    r.kind === 'space' && r.status === 'approved' && !hasStarted(r, now);
+    isUnderway(r) || (r.kind === 'space' && r.status === 'approved' && !hasStarted(r, now));
   return {
     open: rows.filter((r) => isOpen(r.status)).sort(urgentFirst),
     upcoming: rows.filter(coming).sort(urgentFirst),
@@ -154,15 +193,18 @@ function ownAnswers(r: ServiceRow, now: Date): [string, string | null][] {
       ];
     case 'general':
       return [];
+    default:
+      return CASE_FORMS[r.kind].questions.map((q): [string, string | null] => [
+        q.label.replace(' (optional)', ''),
+        caseAnswer(r.kind, q.key, r.answers[q.key], now),
+      ]);
   }
 }
 
 /** Everything they answered, in words. Phone and email are shown as links instead. */
 export function answers(r: ServiceRow, now: Date): Answer[] {
   const feedback = r.kind === 'friday' || r.kind === 'general';
-  const name = r.accountDeleted
-    ? 'This person deleted their account'
-    : r.name || (feedback ? 'Anonymous' : '');
+  const name = r.accountDeleted ? 'Removed' : r.name || (feedback ? 'Anonymous' : '');
   const all: [string, string | null][] = [
     ['Name', name],
     ...ownAnswers(r, now),
@@ -202,5 +244,7 @@ export function eventSentence({ type, status, actorUid, actorName }: ServiceEven
       return 'The email could not be sent';
     case 'deletedMember':
       return 'This person deleted their account';
+    case 'erased':
+      return `${who} removed their details`;
   }
 }

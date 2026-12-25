@@ -39,6 +39,8 @@ export interface ServiceTx {
   /** The public list of events, or null before anything was ever listed. */
   listed(): Promise<PublicEvent[] | null>;
   spacesFrom(date: string): Promise<ServiceRequest[]>;
+  /** The ids of a request's events that carry a note or message. */
+  notedEvents(requestId: string): Promise<string[]>;
 
   touchDay(date: string, at: number): void;
   putRequest(r: ServiceRequest): void;
@@ -46,6 +48,8 @@ export interface ServiceTx {
   deletePhoto(requestId: string): void;
   putLimit(key: string, l: Limit): void;
   putListed(events: PublicEvent[], at: number): void;
+  /** The one change an event can have: what was written in it may be about the person. */
+  clearNote(eventId: string): void;
   addEvent(e: NewEvent): void;
 }
 
@@ -104,6 +108,11 @@ export function firestoreServiceStore(db: Firestore): ServiceStore {
         (await t.get(requests().where('date', '>=', date))).docs.map(
           (d) => d.data() as ServiceRequest,
         ),
+      notedEvents: async (id) =>
+        (await t.get(col('serviceEvents').where('requestId', '==', id))).docs
+          .filter((d) => d.data().note !== null)
+          .map((d) => d.id),
+      clearNote: (id) => void t.update(col('serviceEvents').doc(id), { note: null }),
       touchDay: (date, at) => void t.set(col('spaceDays').doc(date), { at }),
       putRequest: (r) => void t.set(requests().doc(r.id), r),
       putPhoto: (id, jpeg) => void t.set(col('servicePhotos').doc(id), { jpeg }),

@@ -1,6 +1,6 @@
 // Invented people and requests for the service manager tests. Not shipped code.
 import type { ServiceDetailReply, ServiceRow } from '../../../shared/serviceReplies';
-import type { RequestOf, ServiceEvent, ServiceKind } from '../../../shared/services';
+import type { CaseRequest, RequestOf, ServiceEvent, ServiceKind } from '../../../shared/services';
 
 export const NOW = new Date('2026-12-24T17:00:00Z'); // noon in Indiana
 export const DAY = 86_400_000;
@@ -71,6 +71,24 @@ export const general = (patch: Partial<Row<'general'>> = {}): Row<'general'> => 
   ...base,
   kind: 'general',
   status: 'new',
+  ...patch,
+});
+
+export const nikah = (patch: Partial<Omit<CaseRequest, 'uid'>> = {}): Omit<CaseRequest, 'uid'> => ({
+  ...base,
+  kind: 'nikah',
+  status: 'new',
+  answers: {
+    relation: 'bride',
+    groom: 'Zayd Example',
+    bride: 'Amina Example',
+    date: '2027-01-08',
+    start: '14:00',
+    end: '15:00',
+    wali: 'guidance',
+    basement: 'yes',
+  },
+  hasPhoto: false,
   ...patch,
 });
 

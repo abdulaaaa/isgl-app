@@ -162,9 +162,14 @@ describe('before signing in', () => {
 
 describe('loading the requests', () => {
   it('shows a placeholder, then an error that can be retried', async () => {
-    mockCall.mockRejectedValue(new Error('down'));
+    let fail = () => {};
+    const down = new Promise((_, reject) => {
+      fail = () => reject(new Error('down'));
+    });
+    mockCall.mockReturnValue(down);
     await show();
     expect(screen.getByLabelText('Loading')).toBeOnTheScreen();
+    fail();
     expect(await screen.findByText(/couldn.t load your requests/)).toBeOnTheScreen();
     expect(button('Sign out')).toBeOnTheScreen();
     serve(homeReply());

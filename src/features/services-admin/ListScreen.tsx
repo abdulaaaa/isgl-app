@@ -26,6 +26,8 @@ import {
   statusPill,
 } from './words';
 
+const MAX_KINDS = 5;
+
 type Entry =
   | { key: string; request: ServiceRow; first: boolean; last: boolean }
   | { key: 'upcoming' }
@@ -153,6 +155,9 @@ function Queue({
   const [query, setQuery] = useState('');
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // More would push the list off a phone's screen, so the ones with nothing waiting are put away.
+  const [everyKind, setEveryKind] = useState(kinds.length <= MAX_KINDS);
+  const shownKinds = everyKind ? kinds : kinds.filter((k) => k.open > 0 || k.kind === kind);
 
   const instead = gate(auth, list.error);
   if (instead) return instead;
@@ -179,11 +184,22 @@ function Queue({
       <BackBar title={TITLE} />
       <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 12 }}>
         {kinds.length > 1 ? (
-          <Chips
+          <Chips<ServiceKind | 'all'>
             label="Kind of request"
             value={kind}
-            onChange={(next) => router.setParams({ kind: next })}
-            options={kinds.map((k) => ({ key: k.kind, label: KIND_LABEL[k.kind], count: k.open }))}
+            onChange={(next) =>
+              next === 'all' ? setEveryKind(true) : router.setParams({ kind: next })
+            }
+            options={[
+              ...shownKinds.map((k) => ({
+                key: k.kind,
+                label: KIND_LABEL[k.kind],
+                count: k.open,
+              })),
+              ...(shownKinds.length < kinds.length
+                ? [{ key: 'all' as const, label: 'All kinds' }]
+                : []),
+            ]}
           />
         ) : (
           <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
@@ -306,7 +322,11 @@ export default function ListScreen() {
   if (instead) return instead;
 
   const kinds = overview.data?.kinds;
-  const kind = (kinds?.find((k) => k.kind === asked) ?? kinds?.[0])?.kind;
+  const kind = (
+    kinds?.find((k) => k.kind === asked) ??
+    kinds?.find((k) => k.open > 0) ??
+    kinds?.[0]
+  )?.kind;
   if (!kinds || !kind) {
     return (
       <Page title={TITLE}>

@@ -42,11 +42,17 @@ export type IconName =
   | 'document'
   | 'magazine'
   | 'announce'
-  | 'edit';
+  | 'edit'
+  | 'heart'
+  | 'home'
+  | 'money';
 
 type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
 export const ICONS: Record<IconName, SymbolNames> = {
+  heart: { ios: 'heart', android: 'favorite', web: 'favorite' },
+  home: { ios: 'house', android: 'home', web: 'home' },
+  money: { ios: 'dollarsign.circle', android: 'payments', web: 'payments' },
   today: { ios: 'sun.max', android: 'wb_sunny', web: 'wb_sunny' },
   month: { ios: 'tablecells', android: 'table_rows', web: 'table_rows' },
   calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },

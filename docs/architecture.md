@@ -50,12 +50,21 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 Maintenance reports, space and event requests, offers to volunteer, and Friday and general feedback. `shared/services.ts` holds the shapes, choices and status changes, and `shared/serviceReplies.ts` the answers. The server side is `functions/src/services/`.
 
 - **Two callable functions**: `serviceMember` (send, see your own, cancel a space) and `serviceAdmin`. A space request needs a verified sign-in; everything else can be sent signed out. Feedback is stored without a name, email or account unless the person chooses to share them, even when they are signed in.
-- **Collections**, all closed to clients: `serviceRequests`, `servicePhotos`, `serviceEvents` (append-only history), `spaceDays` and `serviceLimits`.
+- **Collections**, all closed to clients: `serviceRequests`, `servicePhotos`, `serviceEvents` (history; only its notes are ever cleared, when the person's details are), `spaceDays` and `serviceLimits`.
 - **Double booking:** approving a space reads and writes `spaceDays/{date}` in the same transaction as the request, so of two approvals at once the second sees the first and is refused. Bookings in the older portal are read just before. That read can't be part of the transaction, so a booking made in the portal at the same moment isn't caught. If the portal can't be read, the manager has to say they checked it, and the history records that.
 - **Spam limits** (`limits.ts`): 10 an hour from one network and 100 a day in total when signed out; 10 a day per account when signed in; 5 space requests waiting at once. Addresses and accounts are stored only as hashes with a salt that changes daily, and expired counters are deleted as new requests arrive.
 - **Photos** are shrunk to a JPEG of at most 700 KB on the device. The server copies only the parts needed to draw the picture, which drops the location, the date and anything hidden after it. Only maintenance managers can open one.
 - **Emails** use the same queue as key fobs. Managers of the area get a notice that names nobody, at most 20 a day per area. A typed email address isn't proof of who owns it, so for those the manager decides each time whether to write.
 - **Deleting an account** clears these requests in batches of 100, then the sign-in last, so a failure part way can be tried again.
+
+### Forms made of questions
+
+Nikah, Janazah, temporary housing, reimbursements, announcement requests and the email list share one record shape. `CASE_FORMS` in `shared/cases.ts` lists their questions: the server checks answers against it, the app draws the form from it, and managers read the answers with its labels. To change a form, change the list; a stored key must never change its meaning.
+
+- **Private areas:** `ceremonies`, `housing`, `accounting` and `media` are given out only by a lead in this app. No portal permission opens them, except that a Super Admin there is a lead here.
+- **Sign-in** is needed for reimbursements and announcements only.
+- **`erase`** removes the personal details of a finished request, for ones sent signed out, which no account deletion would reach. It works on anything finished except a space booking.
+- **No identity documents** are taken: there is no private file storage yet. A receipt photo uses the same path as a maintenance photo.
 
 ### Events
 

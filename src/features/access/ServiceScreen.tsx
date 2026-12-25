@@ -5,7 +5,13 @@ import { useRef, useState, type RefObject } from 'react';
 import { KeyboardAvoidingView, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { dateProblem, ServiceFormSchema, type ServiceKind } from '../../../shared/services';
+import { CASE_FORMS, isCase } from '../../../shared/cases';
+import {
+  caseDateProblems,
+  dateProblem,
+  ServiceFormSchema,
+  type ServiceKind,
+} from '../../../shared/services';
 import { useAuth } from '../../auth';
 import { useMemberHome } from '../../data/fobs';
 import { serviceErrorMessage, serviceErrorReason, useSubmitService } from '../../data/services';
@@ -14,6 +20,7 @@ import { Button, Notice } from '../../ui/form';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Loading } from './AccessScreen';
+import { CaseFields, caseMessage, caseOrder } from './CaseFields';
 import type { Focusable } from './fields';
 import { useOnce } from './parts';
 import { SERVICES } from './rows';
@@ -71,13 +78,20 @@ function useServiceForm(kind: ServiceKind, order: readonly string[], onSent: () 
       setRefusal(null);
       const checked = ServiceFormSchema.safeParse({ kind, ...values });
       const bad = new Map(
-        [...missing, ...(checked.error?.issues.map((i) => String(i.path[0])) ?? [])].map((f) => [
-          f,
-          MESSAGES[f] ?? 'Check this.',
-        ]),
+        [
+          ...missing,
+          ...(checked.error?.issues.map((i) =>
+            i.path[0] === 'answers' ? i.path.join('.') : String(i.path[0]),
+          ) ?? []),
+        ].map((f) => [f, (isCase(kind) && caseMessage(kind, f)) || (MESSAGES[f] ?? 'Check this.')]),
       );
       if (checked.data?.kind === 'space' && dateProblem(checked.data, new Date())) {
         bad.set('start', 'Choose a time that hasn\u2019t passed.');
+      }
+      if (checked.data && 'answers' in checked.data) {
+        for (const key of caseDateProblems(checked.data, new Date())) {
+          bad.set(`answers.${key}`, 'Choose another day.');
+        }
       }
       if (bad.size > 0 || !checked.success) {
         show(bad);
@@ -102,18 +116,25 @@ const FORMS = {
   friday: FeedbackForm,
   general: FeedbackForm,
 };
+const needsSignIn = (kind: ServiceKind) =>
+  kind === 'space' || (isCase(kind) && CASE_FORMS[kind].needsSignIn);
 const ORDER = [
   ...['location', 'space', 'use', 'eventName', 'date', 'start', 'end', 'session'],
   ...['urgency', 'details', 'photo', 'people', 'organization', 'name', 'email', 'phone'],
 ];
 
 function Form({ kind, sender, onSent }: { kind: ServiceKind; sender: Sender; onSent: () => void }) {
-  const form = useServiceForm(kind, ORDER, onSent);
+  const form = useServiceForm(kind, isCase(kind) ? caseOrder(kind) : ORDER, onSent);
   const values = useRef<() => void>(() => undefined);
-  const Fields = FORMS[kind];
+  const shared = { sender, form, submitRef: values };
+  const Fields = isCase(kind) ? null : FORMS[kind];
   return (
     <>
-      <Fields kind={kind} sender={sender} form={form} submitRef={values} />
+      {isCase(kind) ? (
+        <CaseFields kind={kind} {...shared} />
+      ) : Fields ? (
+        <Fields kind={kind} {...shared} />
+      ) : null}
       <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
         <Button label="Send" onPress={() => values.current()} busy={form.busy} />
       </View>
@@ -129,6 +150,13 @@ const THANKS: Record<ServiceKind, string> = {
   volunteer: 'Someone will get in touch with you.',
   friday: 'It helps make Jumu\u2019ah better.',
   general: 'We read everything we get.',
+  nikah: 'This is a request, so nothing is booked yet. ISGL will contact you.',
+  janazah: 'ISGL will contact you as soon as it can. If it is urgent, please call the office too.',
+  housing: 'This doesn\u2019t promise a room. ISGL will contact you.',
+  reimbursement:
+    'The accounting team will look at it, and you\u2019ll see the answer under Services.',
+  media: 'The media team will look at it, and you\u2019ll see the answer under Services.',
+  emailList: 'The list is changed by hand, so it can take a few days.',
 };
 
 function done() {
@@ -143,7 +171,7 @@ function Body({ kind }: { kind: ServiceKind }) {
   if (sent) {
     return (
       <Notice
-        title={'Sent. Jazak Allahu khayran'}
+        title={kind === 'janazah' ? 'Sent' : 'Sent. Jazak Allahu khayran'}
         body={THANKS[kind]}
         action={{ label: 'Done', onPress: done }}
       />
@@ -151,8 +179,14 @@ function Body({ kind }: { kind: ServiceKind }) {
   }
   if (auth.status === 'loading') return <Loading />;
   if (auth.status === 'signedOut') {
-    return kind === 'space' ? (
-      <SignInCard text="Sign in to ask for a space, so that we can answer you and you can change your plans." />
+    return needsSignIn(kind) ? (
+      <SignInCard
+        text={
+          kind === 'space'
+            ? 'Sign in to ask for a space, so that we can answer you and you can change your plans.'
+            : 'Sign in to send this, so that we know who is asking and can answer you.'
+        }
+      />
     ) : (
       <Form
         kind={kind}
