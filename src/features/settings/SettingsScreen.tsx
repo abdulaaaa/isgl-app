@@ -23,6 +23,7 @@ import { LogoLink } from '../../ui/Logo';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
+import { FollowLinks } from '../info/InfoRows';
 import { CalendarFeedSection } from './CalendarFeedSection';
 import { LinkRow, Row, Section, Segmented, SwitchRow, StepperRow } from './controls';
 
@@ -371,13 +372,6 @@ export function SettingsScreen() {
   const contact = (
     <Section title="Contact & community" name="contact">
       <LinkRow
-        icon="globe"
-        label="Website"
-        detail="masjidisgl.org"
-        url={MASJID.contact.website}
-        accessibilityLabel="ISGL official website"
-      />
-      <LinkRow
         icon="mail"
         label="Email"
         detail={MASJID.contact.email}
@@ -391,34 +385,7 @@ export function SettingsScreen() {
         url={`tel:${MASJID.contact.phoneE164}`}
         accessibilityLabel="Call ISGL"
       />
-      <LinkRow
-        icon="chat"
-        label="WhatsApp"
-        detail="Community group"
-        url={MASJID.contact.whatsappGroup}
-        accessibilityLabel="ISGL WhatsApp group"
-      />
-      <LinkRow
-        icon="group"
-        label="Facebook"
-        detail="Community group"
-        url={MASJID.contact.facebookGroup}
-        accessibilityLabel="ISGL Facebook group"
-      />
-      <LinkRow
-        icon="camera"
-        label="Instagram"
-        detail="@isgllafayette"
-        url={MASJID.contact.instagram}
-        accessibilityLabel="ISGL on Instagram"
-      />
-      <LinkRow
-        icon="video"
-        label="YouTube"
-        detail="@ISGL"
-        url={MASJID.contact.youtube}
-        accessibilityLabel="ISGL on YouTube"
-      />
+      <FollowLinks />
     </Section>
   );
 

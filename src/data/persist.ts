@@ -1,6 +1,7 @@
 import type { PersistedClient, Persister } from '@tanstack/query-persist-client-core';
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister';
 
+import { PublishedContentSchema } from '../../shared/content';
 import { MonthScheduleDocSchema, SCHEMA_VERSION, SyncMetaDocSchema } from '../../shared/schema';
 import { appStorage } from '../state/storage';
 import { demoScheduleEnabled } from './demoSource';
@@ -13,13 +14,14 @@ export const PERSIST_MAX_AGE = SIXTY_DAYS_MS;
 
 type Storage = Pick<typeof appStorage, 'getString' | 'set' | 'remove'>;
 
-/** Only successful schedule + syncMeta queries are persisted. */
+const SAVED = ['schedule', 'syncMeta', 'content'];
+
+/** Only what everyone may read is persisted, and only once it has loaded. */
 export function shouldPersistQuery(query: {
   queryKey: readonly unknown[];
   state: { status: string };
 }): boolean {
-  const head = query.queryKey[0];
-  return query.state.status === 'success' && (head === 'schedule' || head === 'syncMeta');
+  return query.state.status === 'success' && SAVED.includes(String(query.queryKey[0]));
 }
 
 function isValidEntry(queryKey: readonly unknown[], data: unknown): boolean {
@@ -30,6 +32,7 @@ function isValidEntry(queryKey: readonly unknown[], data: unknown): boolean {
     return parsed.success && parsed.data.month === queryKey[2];
   }
   if (head === 'syncMeta') return data === null || SyncMetaDocSchema.safeParse(data).success;
+  if (head === 'content') return data === null || PublishedContentSchema.safeParse(data).success;
   return false;
 }
 

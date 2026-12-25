@@ -128,7 +128,8 @@ export type Content = { [S in Section]: SectionValue<S> };
 
 // What everyone may read
 
-const open = <T extends z.ZodRawShape>(shape: T) => z.object(shape).omit({ hidden: true } as never);
+const open = <T extends z.ZodRawShape & { hidden: z.ZodBoolean }>({ hidden: _, ...shape }: T) =>
+  z.object(shape);
 /** `meta/content`. Fields this version doesn't know are dropped, so later ones can add some. */
 export const PublishedContentSchema = z.object({
   schemaVersion: z.literal(1),
