@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import type { HomeReply } from '../../../shared/fobReplies';
-import type { RequestReason } from '../../../shared/fobs';
+import { GENDERS, type RequestReason } from '../../../shared/fobs';
+import { ChoiceField } from '../../ui/ChoiceField';
 import { Button, Notice } from '../../ui/form';
 import { useTheme } from '../../ui/theme';
 import { Field, type Focusable } from './fields';
@@ -14,6 +15,7 @@ const COUNT_FROM = 400;
 const MESSAGES = {
   name: 'Enter your name.',
   phone: 'Enter a phone number with at least 7 digits.',
+  gender: 'Choose male or female.',
   note: 'Keep the note to 500 characters.',
 };
 
@@ -21,16 +23,23 @@ function Form({ profile, reason }: { profile: HomeReply['profile']; reason: Requ
   const { palette, type } = useTheme();
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState(profile.phone);
+  const [gender, setGender] = useState(profile.gender ?? null);
   const [note, setNote] = useState('');
   const nameRef = useRef<Focusable>(null);
   const phoneRef = useRef<Focusable>(null);
+  const genderRef = useRef<Focusable>(null);
   const noteRef = useRef<Focusable>(null);
-  const { submit, busy, errors, refusal } = useSubmit(MESSAGES, ['name', 'phone', 'note'], {
-    name: nameRef,
-    phone: phoneRef,
-    note: noteRef,
-  });
-  const send = () => submit({ action: 'requestFob', name, phone, reason, note });
+  const { submit, busy, errors, refusal } = useSubmit(
+    MESSAGES,
+    ['name', 'phone', 'gender', 'note'],
+    {
+      name: nameRef,
+      phone: phoneRef,
+      gender: genderRef,
+      note: noteRef,
+    },
+  );
+  const send = () => submit({ action: 'requestFob', name, phone, gender, reason, note });
 
   return (
     <>
@@ -60,6 +69,14 @@ function Form({ profile, reason }: { profile: HomeReply['profile']; reason: Requ
           keyboardType="phone-pad"
           maxLength={20}
           onEnter={send}
+        />
+        <ChoiceField
+          inputRef={genderRef}
+          label="Gender"
+          options={GENDERS}
+          value={gender}
+          onChange={setGender}
+          error={gender ? null : errors.gender}
         />
         <Field
           inputRef={noteRef}

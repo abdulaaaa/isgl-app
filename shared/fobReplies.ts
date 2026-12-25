@@ -5,6 +5,7 @@ import type {
   FobEvent,
   FobRequest,
   FobStatus,
+  Gender,
   ManagerRole,
   RequestKind,
   RequestReason,
@@ -35,7 +36,7 @@ export type MemberRequest = {
 export type HomeReply = {
   requests: MemberRequest[];
   isManager: boolean;
-  profile: { name: string; phone: string };
+  profile: { name: string; phone: string; gender: Gender | null };
   /** The visit whose PIN can be asked for today. */
   canViewPinToday: string | null;
 };

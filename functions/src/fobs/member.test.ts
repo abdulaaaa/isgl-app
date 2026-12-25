@@ -128,6 +128,7 @@ const askFob = {
   action: 'requestFob',
   name: 'Amina Example',
   phone: '765-555-0101',
+  gender: 'female',
   reason: 'new',
 } as const;
 const askVisit = (visitStart = TODAY, visitEnd = visitStart) =>
@@ -264,12 +265,20 @@ describe('home', () => {
 
   it('takes the profile from the latest non-empty values, else the token', async () => {
     const t = setup();
-    expect((await t.call(home)).profile).toEqual({ name: 'Amina Example', phone: '' });
+    expect((await t.call(home)).profile).toEqual({
+      name: 'Amina Example',
+      phone: '',
+      gender: null,
+    });
     t.put(
-      request('r1', { name: 'Old Name', phone: '765-555-0102', createdAt: 1 }),
+      request('r1', { name: 'Old Name', phone: '765-555-0102', gender: 'female', createdAt: 1 }),
       request('r2', { name: 'New Name', phone: '', createdAt: 2 }),
     );
-    expect((await t.call(home)).profile).toEqual({ name: 'New Name', phone: '765-555-0102' });
+    expect((await t.call(home)).profile).toEqual({
+      name: 'New Name',
+      phone: '765-555-0102',
+      gender: 'female',
+    });
   });
 
   it.each([
@@ -337,6 +346,7 @@ describe('requestFob', () => {
       email: 'amina@example.com',
       name: 'Amina Example',
       phone: '765-555-0101',
+      gender: 'female',
       source: 'app',
       appManaged: true,
       isTest: false,
@@ -694,6 +704,14 @@ describe('viewPin', () => {
 });
 
 describe('deleteAccount', () => {
+  it('removes the gender with the other details', async () => {
+    const t = setup();
+    const { request: r } = await t.call(askFob);
+    expect(t.req(r.id)).toMatchObject({ gender: 'female' });
+    await t.call(erase);
+    expect(t.req(r.id)).toMatchObject({ name: '', gender: null });
+  });
+
   const contact = /Amina|amina|765-555|uAmina/;
 
   function withHistory(over: Partial<MemberDeps> = {}) {

@@ -430,7 +430,11 @@ describe('a pending request', () => {
 describe('details', () => {
   it('has tappable phone and email', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
-    server({ record: detail({ row: row({ source: 'portal', note: 'Evenings are best' }) }) });
+    server({
+      record: detail({
+        row: row({ source: 'portal', note: 'Evenings are best', gender: 'female' }),
+      }),
+    });
     await open();
     await found('Amina Example');
     await fireEvent.press(screen.getByRole('link', { name: 'Call 7655550101' }));
@@ -441,6 +445,7 @@ describe('details', () => {
     ]);
     expect(screen.getByText('From the portal')).toBeTruthy();
     expect(screen.getByText('Evenings are best')).toBeTruthy();
+    expect(screen.getByText('Female')).toBeTruthy();
     openURL.mockRestore();
   });
 
@@ -676,6 +681,13 @@ describe('hand over a fob', () => {
     expect(changes()).toEqual([]);
     await type('Email (optional)', '');
     await press('1 year');
+    // Optional, so a second tap takes a mistaken choice back.
+    const male = () => screen.getByRole('radio', { name: 'Male' });
+    await fireEvent.press(male());
+    expect(male()).toBeChecked();
+    await fireEvent.press(male());
+    expect(male()).not.toBeChecked();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Female' }));
     const button = screen.getByRole('button', { name: 'Hand over' });
     await act(async () => {
       fireEvent.press(button);
@@ -687,6 +699,7 @@ describe('hand over a fob', () => {
         action: 'createForPerson',
         name: 'Farid Example',
         fobNumber: '88',
+        gender: 'female',
         expiresAt: '2027-12-24',
       },
     ]);
