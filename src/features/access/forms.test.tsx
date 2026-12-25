@@ -104,6 +104,7 @@ describe('requesting a key fob', () => {
     expect(sent('requestFob')).toEqual([]);
     await choose('Male');
     expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked();
+    expect(screen.queryByText('Choose male or female.')).toBeNull();
     await press('Send request');
     await waitFor(() => expect(sent('requestFob')).toHaveLength(1));
     expect(sent('requestFob')[0].gender).toBe('male');

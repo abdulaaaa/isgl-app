@@ -3,7 +3,18 @@ import { Platform, Pressable, Text, View } from 'react-native';
 
 import { fontFamily, tokens, useTheme } from './theme';
 
-type KeyEvent = { key: string; repeat?: boolean; preventDefault: () => void };
+type KeyEvent = {
+  key: string;
+  repeat?: boolean;
+  preventDefault: () => void;
+  currentTarget: { parentElement: { children: ArrayLike<{ focus: () => void }> } };
+};
+const STEPS: Partial<Record<string, number>> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
 
 /**
  * A question with a few short answers side by side. Unlike SegmentedControl it can start with none
@@ -40,9 +51,19 @@ export function ChoiceField<T extends string>({
         {options.map((o, i) => {
           const chosen = o.key === value;
           const press = () => (chosen && onClear ? onClear() : onChange(o.key));
-          // react-native-web presses a radio on Enter but not on Space.
+          // As in any web radio group: Tab reaches it once, arrows move the choice, Space chooses.
+          // react-native-web itself only handles Enter.
           const keyboard = {
+            tabIndex: chosen || (value === null && i === 0) ? 0 : -1,
             onKeyDown: (e: KeyEvent) => {
+              const step = STEPS[e.key];
+              if (step) {
+                e.preventDefault();
+                const next = (i + step + options.length) % options.length;
+                onChange(options[next]!.key);
+                e.currentTarget.parentElement.children[next]?.focus();
+                return;
+              }
               if (e.key !== ' ') return;
               e.preventDefault();
               if (!e.repeat) press();
@@ -69,7 +90,7 @@ export function ChoiceField<T extends string>({
                 paddingHorizontal: 16,
                 paddingVertical: 12,
                 borderRadius: tokens.radii.md,
-                borderWidth: 2,
+                borderWidth: error || chosen || focused === o.key ? 2 : 1,
                 borderColor: error
                   ? palette.danger
                   : chosen || focused === o.key
