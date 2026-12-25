@@ -362,6 +362,7 @@ async function createForPerson(
       name: action.name,
       email: action.email ?? '',
       phone: action.phone ?? '',
+      gender: action.gender ?? null,
       reason: null,
       note: '',
       visitStart: null,

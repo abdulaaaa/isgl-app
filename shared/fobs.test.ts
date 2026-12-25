@@ -243,7 +243,7 @@ const id = { requestId: 'req_1' };
 
 const memberActions = [
   { action: 'home' },
-  { action: 'requestFob', ...person, reason: 'new' },
+  { action: 'requestFob', ...person, gender: 'female', reason: 'new' },
   { action: 'requestVisit', ...visitFields },
   { action: 'cancelRequest', ...id },
   { action: 'confirmPickup', ...id },
@@ -297,7 +297,30 @@ describe.each([
 
 describe('action fields', () => {
   const visit = (over: object) => ({ action: 'requestVisit', ...visitFields, ...over });
-  const fobReq = (over: object) => ({ action: 'requestFob', ...person, reason: 'lost', ...over });
+  const fobReq = (over: object) => ({
+    action: 'requestFob',
+    ...person,
+    gender: 'male',
+    reason: 'lost',
+    ...over,
+  });
+
+  it('needs a gender to request a fob, but not to hand one over', () => {
+    for (const gender of ['male', 'female'])
+      expect(ok(memberActionSchema, fobReq({ gender }))).toBe(true);
+    for (const gender of [undefined, null, '', 'Male', 'other'])
+      expect(ok(memberActionSchema, fobReq({ gender }))).toBe(false);
+    const handOver = (over: object) =>
+      ok(adminActionSchema, {
+        action: 'createForPerson',
+        name: 'Sam Rivera',
+        fobNumber: '1',
+        ...over,
+      });
+    expect(handOver({})).toBe(true);
+    expect(handOver({ gender: 'female' })).toBe(true);
+    expect(handOver({ gender: 'x' })).toBe(false);
+  });
 
   it('limits visit length to 30 days inclusive, in order, real dates', () => {
     const range = (visitStart: string, visitEnd: string) =>

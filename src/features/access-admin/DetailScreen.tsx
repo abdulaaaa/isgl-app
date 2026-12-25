@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { DetailReply } from '../../../shared/fobReplies';
+import { GENDERS } from '../../../shared/fobs';
 import { useAuth } from '../../auth';
 import { fobErrorMessage, fobErrorReason, useAdminDetail } from '../../data/fobs';
 import { Button, Notice, StatusPill, TextField } from '../../ui/form';
@@ -44,6 +45,7 @@ function Details({ detail: { row } }: { detail: DetailReply }) {
   const { visitStart, visitEnd } = r;
   const info: [string, string | false | null | undefined][] = [
     ['Fob number', r.numberMissing ? 'Missing' : number],
+    ['Gender', GENDERS.find((g) => g.key === r.gender)?.label],
     ['Requested', dateOf(r.createdAt, now)],
     ['Reason', r.reason === 'lost' ? 'Replacing a lost fob' : r.reason === 'new' && 'New fob'],
     [

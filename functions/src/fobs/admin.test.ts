@@ -475,6 +475,7 @@ describe('the other changes', () => {
       action: 'createForPerson',
       name: 'Carim Example',
       email: 'member@example.com',
+      gender: 'male',
       fobNumber: '0300',
       note: 'Paper form',
     });
@@ -484,6 +485,7 @@ describe('the other changes', () => {
       uid: 'uid-member',
       appManaged: true,
       status: 'active',
+      gender: 'male',
       fobKey: '300',
     });
     expect(reply.row.fob).toMatchObject({ status: 'active', issuedAt: NOW, expiresAt: null });
@@ -497,7 +499,12 @@ describe('the other changes', () => {
   it('creates without an account, and refuses a held number', async () => {
     const t = setup();
     const reply = await t.run({ action: 'createForPerson', name: 'Dua Example', fobNumber: '5' });
-    expect(reply.row.request).toMatchObject({ uid: null, email: '', phone: '' });
+    expect(reply.row.request).toMatchObject({
+      uid: null,
+      email: '',
+      phone: '',
+      gender: null,
+    });
     const before = t.writes();
     await expect(
       t.run({ action: 'createForPerson', name: 'Ehan Example', fobNumber: '5' }),

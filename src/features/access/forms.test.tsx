@@ -92,8 +92,33 @@ describe('requesting a key fob', () => {
     await screen.findByLabelText('Name');
   };
 
+  const choose = (gender: 'Male' | 'Female') =>
+    fireEvent.press(screen.getByRole('radio', { name: gender }));
+
+  it('asks for a gender, choosing none itself', async () => {
+    await open();
+    for (const name of ['Male', 'Female'])
+      expect(screen.getByRole('radio', { name })).not.toBeChecked();
+    await press('Send request');
+    expect(screen.getByText('Choose male or female.')).toBeOnTheScreen();
+    expect(sent('requestFob')).toEqual([]);
+    await choose('Male');
+    expect(screen.getByRole('radio', { name: 'Male' })).toBeChecked();
+    await press('Send request');
+    await waitFor(() => expect(sent('requestFob')).toHaveLength(1));
+    expect(sent('requestFob')[0].gender).toBe('male');
+  });
+
+  it('starts from the gender given last time', async () => {
+    const reply = homeReply();
+    serve({ ...reply, profile: { ...reply.profile, gender: 'female' } });
+    await open();
+    expect(screen.getByRole('radio', { name: 'Female' })).toBeChecked();
+  });
+
   it('sends once on a double tap and goes back', async () => {
     await open();
+    await choose('Female');
     await type('Note (optional)', 'For Fajr');
     await press('Send request');
     await press('Send request');
@@ -103,6 +128,7 @@ describe('requesting a key fob', () => {
         action: 'requestFob',
         name: 'Amina Example',
         phone: '765 555 0100',
+        gender: 'female',
         reason: 'new',
         note: 'For Fajr',
       },
@@ -119,6 +145,7 @@ describe('requesting a key fob', () => {
     jest.replaceProperty(Platform, 'OS', 'web');
     await open('lost');
     expect(screen.getByText(/sending this reports it as lost/)).toBeOnTheScreen();
+    await choose('Female');
     await fireEvent(screen.getByLabelText('Phone'), 'submitEditing');
     await waitFor(() => expect(sent('requestFob')).toHaveLength(1));
     expect(sent('requestFob')[0].reason).toBe('lost');
@@ -150,6 +177,7 @@ describe('requesting a key fob', () => {
       throw Object.assign(new Error(), { details: { reason: 'already-open' } });
     });
     await open();
+    await choose('Male');
     await press('Send request');
     expect(await screen.findByText(/already have a request/)).toBeOnTheScreen();
     expect(router.back).not.toHaveBeenCalled();

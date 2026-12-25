@@ -84,6 +84,13 @@ export type FobStatus = z.infer<typeof FobStatusSchema>;
 export const RequestSourceSchema = z.enum(['app', 'portal', 'admin']);
 export type RequestSource = z.infer<typeof RequestSourceSchema>;
 
+export const GenderSchema = z.enum(['male', 'female']);
+export type Gender = z.infer<typeof GenderSchema>;
+export const GENDERS: readonly { key: Gender; label: string }[] = [
+  { key: 'male', label: 'Male' },
+  { key: 'female', label: 'Female' },
+];
+
 export const RequestReasonSchema = z.enum(['new', 'lost']);
 export type RequestReason = z.infer<typeof RequestReasonSchema>;
 
@@ -169,6 +176,8 @@ export const FobRequestSchema = z
     name: z.string(),
     email: z.string(),
     phone: z.string(),
+    /** Asked for with key fobs only. Visits and records from before it was asked have none. */
+    gender: GenderSchema.nullable().optional(),
     reason: RequestReasonSchema.nullable(),
     /** The requester's own optional message. */
     note: z.string().max(500),
@@ -328,6 +337,7 @@ export const memberActionSchema = z.discriminatedUnion('action', [
   act('requestFob', {
     name: Name,
     phone: Phone,
+    gender: GenderSchema,
     reason: RequestReasonSchema,
     note: optionalText(500),
   }),
@@ -358,6 +368,7 @@ export const adminActionSchema = z.discriminatedUnion('action', [
     name: Name,
     email: Email.optional(),
     phone: Phone.optional(),
+    gender: GenderSchema.optional(),
     fobNumber: FobNumber,
     expiresAt: DateStringSchema.optional(),
     note: optionalText(1000),

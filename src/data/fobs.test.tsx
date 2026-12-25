@@ -27,7 +27,11 @@ jest.mock('../auth', () => ({
 }));
 
 const user = { uid: 'u1', email: 'amina@example.com', emailVerified: true, name: 'Amina Example' };
-const home = { requests: [], isManager: false, profile: { name: 'Amina Example', phone: '' } };
+const home = {
+  requests: [],
+  isManager: false,
+  profile: { name: 'Amina Example', phone: '', gender: null },
+};
 const refused = (reason: string) => Object.assign(new Error('x'), { details: { reason } });
 const calls = (action: string) => mockCall.mock.calls.filter(([, a]) => a.action === action).length;
 
