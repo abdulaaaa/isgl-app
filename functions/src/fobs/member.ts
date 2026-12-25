@@ -47,6 +47,8 @@ export type MemberDeps = {
   readPinDirectory: () => Promise<unknown>;
   /** Any record there, of whatever role, means this account is also a portal sign-in. */
   portalAccess: PortalAccess;
+  /** Removes them from everything they sent through the service forms. */
+  forgetServices: (me: { uid: string; email: string; emailVerified: boolean }) => Promise<void>;
   deleteAuthUser: (uid: string) => Promise<void>;
 };
 
@@ -443,6 +445,7 @@ async function deleteAccount(deps: MemberDeps, me: Caller): Promise<DeleteAccoun
       record(tx, 'deletedMember', r, now, { uid: null, name: 'Deleted member' });
     }
   });
+  await deps.forgetServices({ uid: me.uid, email: me.email, emailVerified: true });
   // Last, so a failure here leaves the caller signed in and able to try again.
   await deps.deleteAuthUser(me.uid);
   return { deleted: true };

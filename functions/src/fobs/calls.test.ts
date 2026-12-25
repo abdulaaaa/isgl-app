@@ -16,6 +16,7 @@ function setup(over: Partial<CallDeps> = {}) {
       now,
       readPinDirectory: async () => null,
       portalAccess,
+      forgetServices: async () => {},
       deleteAuthUser: async () => {},
     },
     admin: {

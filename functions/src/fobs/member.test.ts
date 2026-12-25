@@ -103,6 +103,7 @@ function setup(over: Partial<MemberDeps> = {}) {
     now: () => clock.now,
     readPinDirectory: jest.fn(async () => schedule()),
     portalAccess: jest.fn(async () => null),
+    forgetServices: jest.fn(async () => {}),
     deleteAuthUser: jest.fn(async () => {}),
     ...over,
   };
@@ -169,6 +170,7 @@ describe('who may call', () => {
       t.put(request('r1'));
       await expect(t.call(action, member)).rejects.toMatchObject({ code: 'unverified-email' });
       expect(t.mem.writes()).toBe(0);
+      expect(t.deps.forgetServices).not.toHaveBeenCalled();
       expect(t.deps.deleteAuthUser).not.toHaveBeenCalled();
     }
   });
@@ -792,6 +794,11 @@ describe('deleteAccount', () => {
       });
     }
     expect(t.mem.blocks()).toEqual([personKey(amina.email)]);
+    expect(t.deps.forgetServices).toHaveBeenCalledWith({
+      uid: amina.uid,
+      email: 'amina@example.com',
+      emailVerified: true,
+    });
     expect(t.deps.deleteAuthUser).toHaveBeenCalledWith(amina.uid);
   });
 
