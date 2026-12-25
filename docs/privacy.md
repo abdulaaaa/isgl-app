@@ -56,6 +56,8 @@ Also optional. Only asking for a space needs a Google sign-in.
 
 **To stop spam**, the server counts how many requests come from one network or account. It stores a scrambled form that changes every day, never the address itself, and deletes old counts as new requests arrive. As with any request, Google's servers see your device's IP address.
 
+**Public events.** If you allow an event to be announced and it is approved, everyone can see its name, your group, the place, the day and the time in the Calendar and on the screen in the building. Your own name and contact details are never shown. Cancelling the event takes it down.
+
 **Deleting your account** also clears these requests and photos, and cancels spaces you have coming up. Requests you sent signed out are cleared too if they used the same email address. Anonymous feedback stays, because nothing links it to you. To have anything else removed, contact the office.
 
 ## Team page

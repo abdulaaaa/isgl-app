@@ -122,6 +122,8 @@ export function DetailActions({
 
   const { steps, why } = stepsFor(detail, new Date());
   const step = steps.find((s) => s.key === open);
+  // Asking for a space takes an email address, so without one this is ISGL's own event.
+  const nobody = r.kind === 'space' && r.email === '';
 
   const show = (key: string | null) => {
     setOpen(key);
@@ -158,14 +160,14 @@ export function DetailActions({
             <>
               <TextField
                 label={step.reasonRequired ? 'Reason' : 'Message to them (optional)'}
-                hint={step.reasonRequired ? 'They\u2019ll see this.' : undefined}
+                hint={step.reasonRequired && !nobody ? 'They\u2019ll see this.' : undefined}
                 error={errors.message}
                 value={message}
                 onChangeText={setMessage}
                 maxLength={500}
                 multiline
               />
-              {r.email === '' ? (
+              {nobody ? null : r.email === '' ? (
                 words(NO_EMAIL)
               ) : step.telling ? (
                 words(step.telling)

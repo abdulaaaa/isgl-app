@@ -453,6 +453,15 @@ describe('a space request', () => {
     expect(await found(/older portal\u2019s bookings could not be read/)).toBeTruthy();
   });
 
+  it('says nothing about emailing when it is an event ISGL added', async () => {
+    serve(space({ status: 'approved', name: 'ISGL', email: '', emailVerified: false }));
+    await open();
+    await ready('Cancel booking');
+    await press('Cancel booking');
+    expect(screen.getByLabelText('Reason')).toBeTruthy();
+    expect(screen.queryByText(/email address|be emailed|They\u2019ll see this/)).toBeNull();
+  });
+
   it('declines only with a message', async () => {
     serve(space());
     await open();
