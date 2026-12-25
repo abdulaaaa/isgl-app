@@ -387,7 +387,7 @@ async function createForPerson(
   return id;
 }
 
-/** Runs after the commit: the change stands whether or not the email could be queued. */
+/** Runs after the commit: the change stands whether or not the email could be sent. */
 async function sendEmail(deps: AdminDeps, by: FobManager, { request, email }: Done) {
   if (!email) return;
   const sent = await deps.notify(request, email).catch(() => false);

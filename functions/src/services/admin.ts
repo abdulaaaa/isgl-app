@@ -173,7 +173,7 @@ const event = (
   ...more,
 });
 
-/** Runs after the commit: the change stands whether or not the email could be queued. */
+/** Runs after the commit: the change stands whether or not the email could be sent. */
 async function tellThem(deps: AdminDeps, by: FobManager, r: ServiceRequest) {
   const email = emailForRequester(r, deps.now());
   if (!email) return;

@@ -40,7 +40,9 @@ export async function alertManagers(deps: NotifyDeps, r: ServiceRequest, reason:
     const emails = (await managersOf(deps, area))
       .map((to) => emailForManager(to, r, reason, deps.now()))
       .filter((e) => e !== null);
-    await Promise.all(emails.map((e) => deps.pushEmail(e)));
+    // Every one is waited for: work still going when the call ends may never finish.
+    const sent = await Promise.allSettled(emails.map((e) => deps.pushEmail(e)));
+    if (sent.some((s) => s.status === 'rejected')) deps.warn('manager alert failed');
   } catch {
     deps.warn('manager alert failed');
   }

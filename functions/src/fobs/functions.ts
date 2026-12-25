@@ -3,7 +3,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 
-import { callableOptions, pushEmail, readPortal } from '../portal';
+import { mailingOptions, pushEmail, readPortal } from '../portal';
 import { forgetMember } from '../services/member';
 import { firestoreServiceStore } from '../services/store';
 import { adminCall, CallError, memberCall, type CallDeps, type CallerToken } from './calls';
@@ -72,6 +72,6 @@ const serve =
   };
 
 /** What a signed-in member or visitor may do with their own requests. */
-export const fobMember = onCall(callableOptions, serve(memberCall));
+export const fobMember = onCall(mailingOptions, serve(memberCall));
 /** What a key fob manager may do. */
-export const fobAdmin = onCall(callableOptions, serve(adminCall));
+export const fobAdmin = onCall(mailingOptions, serve(adminCall));
