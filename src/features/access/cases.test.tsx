@@ -48,7 +48,6 @@ jest.mock('expo-router', () => {
 
 let mine: MyServiceRequest[];
 let answer: () => unknown;
-const refused = (reason: string) => Object.assign(new Error('x'), { details: { reason } });
 const forms = () =>
   mockCall.mock.calls.filter(([, a]) => a.action === 'submit').map(([, a]) => a.form);
 
@@ -164,6 +163,7 @@ describe('a reimbursement', () => {
 
   it('takes a past day and an amount as people type it', async () => {
     await open('reimbursement');
+    await screen.findByLabelText('Your role or committee');
     await type('Your role or committee', 'Events');
     await press(/^When did you pay\?/);
     await press('Previous month');

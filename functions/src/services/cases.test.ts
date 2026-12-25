@@ -117,7 +117,8 @@ it('is approved, declined or closed, and the emails quote nothing', async () => 
 describe('removing personal details', () => {
   it('leaves nothing when an account is deleted', async () => {
     const t = setup();
-    await t.submit(amina, nikah());
+    const { id } = await t.submit(amina, nikah());
+    await t.manage(boss, { action: 'addNote', requestId: id, note: 'Called Amina, SECRET' });
     await t.submit(undefined, nikah());
     await t.submit(amina, expense({ photo: jpeg().toString('base64') }));
     const { uid, token } = amina;
@@ -131,7 +132,8 @@ describe('removing personal details', () => {
     const { id } = await t.submit(undefined, nikah());
     const erase = () => t.manage<ServiceDetailReply>(boss, { action: 'erase', requestId: id });
     await expect(erase()).rejects.toMatchObject(refusal('wrong-status'));
-    await t.manage(boss, { ...set(id, 'approved'), emailThem: false });
+    await t.manage(boss, { action: 'addNote', requestId: id, note: 'SECRET plans' });
+    await t.manage(boss, { ...set(id, 'approved', 'SECRET message'), emailThem: false });
     await expect(erase()).rejects.toMatchObject(refusal('wrong-status'));
     await t.manage(boss, { ...set(id, 'closed'), emailThem: false });
     const reply = await erase();

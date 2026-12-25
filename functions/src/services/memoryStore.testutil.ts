@@ -61,6 +61,18 @@ export function memoryServiceStore() {
           limit: (key) => read<Limit>(`serviceLimits/${key}`),
           listed: async () =>
             (await read<{ events: PublicEvent[] }>('meta/events'))?.events ?? null,
+          notedEvents: async (id) => {
+            const noted = all<ServiceEvent>('serviceEvents').filter(
+              (e) => e.requestId === id && e.note,
+            );
+            await Promise.all(noted.map((e) => read(`serviceEvents/${e.id}`)));
+            return noted.map((e) => e.id);
+          },
+          clearNote: (id) =>
+            later(`serviceEvents/${id}`, {
+              ...(docs.get(`serviceEvents/${id}`)!.data as ServiceEvent),
+              note: null,
+            }),
           spacesFrom: (date) => query((r) => r.kind === 'space' && r.date >= date),
           touchDay: (date, at) => later(`spaceDays/${date}`, { at }),
           putRequest: (r) => {

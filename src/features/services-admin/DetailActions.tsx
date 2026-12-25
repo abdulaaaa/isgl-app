@@ -184,7 +184,7 @@ export function DetailActions({
           {step?.key === 'erase' ? (
             <>
               {words(
-                'Their name, contact details, answers and photo are removed. This can\u2019t be undone. The dates and what managers did stay.',
+                'Their name, contact details, answers and photo are removed, and so are managers\u2019 notes. This can\u2019t be undone. When things happened stays.',
               )}
               <Button
                 kind="danger"
