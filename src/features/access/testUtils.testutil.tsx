@@ -45,6 +45,7 @@ export function homeReply(requests: MemberRequest[] = [], patch: Partial<HomeRep
   return {
     requests,
     isManager: false,
+    managerAreas: [],
     profile: { name: 'Amina Example', phone: '765 555 0100', gender: null },
     canViewPinToday: null,
     ...patch,

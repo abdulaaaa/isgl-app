@@ -1,4 +1,10 @@
-import { adminActionSchema, type AdminAction, type FobManagerRecord } from '../../../shared/fobs';
+import {
+  adminActionSchema,
+  MANAGER_AREAS,
+  type AdminAction,
+  type FobManagerRecord,
+  type ManagerArea,
+} from '../../../shared/fobs';
 import type { ManagersReply, OverviewReply } from '../../../shared/fobReplies';
 import { handleAdmin, type AdminDeps } from './admin';
 import { memoryFobStore } from './memoryStore.testutil';
@@ -49,8 +55,14 @@ function setup(portal: Record<string, unknown> = {}) {
   return { mem, as, put, get, portalAccess };
 }
 const overview = { action: 'overview' } as const;
-const add = (name: string, role: 'lead' | 'manager' = 'manager') =>
-  ({ action: 'saveManager', email: `${name}@example.com`, name: `${name} Example`, role }) as const;
+const add = (name: string, role: 'lead' | 'manager' = 'manager', areas?: ManagerArea[]) =>
+  ({
+    action: 'saveManager',
+    email: `${name}@example.com`,
+    name: `${name} Example`,
+    role,
+    ...(areas && { areas }),
+  }) as const;
 const remove = (name: string) =>
   ({ action: 'removeManager', email: `${name}@example.com` }) as const;
 const refused = (code: string) => ({ code });
@@ -117,11 +129,20 @@ it('shows the list to managers, without the right to edit, and to nobody else', 
   expect(reply).toEqual({
     canEdit: false,
     managers: [
-      { email: lead.email, name: 'Lead Example', role: 'lead', by: null, at: null, isYou: false },
+      {
+        email: lead.email,
+        name: 'Lead Example',
+        role: 'lead',
+        areas: [...MANAGER_AREAS],
+        by: null,
+        at: null,
+        isYou: false,
+      },
       {
         email: sam.email,
         name: 'sam Example',
         role: 'manager',
+        areas: ['fobs'],
         by: 'Earlier Lead',
         at: 1,
         isYou: true,
@@ -166,7 +187,7 @@ it('records each change once, without an email address', async () => {
   await expect(t.as(lead)(remove('sam'))).rejects.toMatchObject(refused('not-found'));
   const events = t.mem.allEvents();
   expect(events.map((e) => [e.type, e.actorName, e.note])).toEqual([
-    ['managerAdded', 'Lead Example', 'sam Example (manager)'],
+    ['managerAdded', 'Lead Example', 'sam Example (manager: fobs)'],
     ['managerRoleChanged', 'Lead Example', 'sam Example (lead)'],
     ['managerRemoved', 'Lead Example', 'sam Example'],
   ]);
@@ -203,4 +224,82 @@ it('does not block a listed manager from visits', async () => {
   await expect(
     t.as(lead)({ action: 'setBlocked', requestId: 'r1', blocked: true }),
   ).rejects.toMatchObject(refused('manager-account'));
+});
+
+describe('areas', () => {
+  const areasOf = (reply: ManagersReply, name: string) =>
+    reply.managers.find((m) => m.email === `${name}@example.com`)?.areas;
+  const notes = (t: ReturnType<typeof setup>) => t.mem.allEvents().map((e) => [e.type, e.note]);
+
+  it('gives someone new fobs only, unless areas are named', async () => {
+    const t = setup();
+    expect(areasOf(await t.as(lead)(add('sam')), 'sam')).toEqual(['fobs']);
+    expect(t.get('sam')!.areas).toEqual(['fobs']);
+  });
+
+  it('stores each named area once, in the usual order', async () => {
+    const t = setup();
+    const reply = await t.as(lead)(add('sam', 'manager', ['spaces', 'maintenance', 'spaces']));
+    expect(t.get('sam')!.areas).toEqual(['maintenance', 'spaces']);
+    expect(areasOf(reply, 'sam')).toEqual(['maintenance', 'spaces']);
+    await expect(t.as(sam)(overview)).rejects.toMatchObject(refused('not-manager'));
+  });
+
+  it('keeps the current areas when none are named', async () => {
+    const t = setup();
+    t.put('sam', { areas: ['maintenance'] });
+    await t.as(lead)({ ...add('sam'), name: 'Sam Renamed' });
+    expect(t.get('sam')!.areas).toEqual(['maintenance']);
+  });
+
+  it('keeps the areas from the portal for someone not yet listed', async () => {
+    const t = setup({
+      sam: { active: true, volunteer: true, name: 'Sam', email: sam.email },
+    });
+    const before = await t.as(lead)({ action: 'managers' });
+    expect(areasOf(before, 'sam')).toEqual(['volunteers']);
+    await t.as(lead)(add('sam'));
+    expect(t.get('sam')!.areas).toEqual(['volunteers']);
+  });
+
+  it('starts someone who was removed on fobs only', async () => {
+    const t = setup();
+    t.put('sam', { active: false, areas: ['maintenance'] });
+    await t.as(lead)(add('sam'));
+    expect(t.get('sam')!.areas).toEqual(['fobs']);
+  });
+
+  it('records a change of areas alone, and nothing when they are the same', async () => {
+    const t = setup();
+    t.put('sam');
+    await t.as(lead)(add('sam', 'manager', ['fobs']));
+    expect(t.mem.writes()).toBe(0);
+    await t.as(lead)(add('sam', 'manager', ['spaces', 'maintenance']));
+    expect(notes(t)).toEqual([
+      ['managerRoleChanged', 'sam Example (manager: maintenance, spaces)'],
+    ]);
+  });
+
+  it('keeps no areas for a lead, and leaves fobs only when demoted', async () => {
+    const t = setup();
+    t.put('sam', { areas: ['maintenance'] });
+    const promoted = await t.as(lead)(add('sam', 'lead', ['spaces']));
+    expect(areasOf(promoted, 'sam')).toEqual(MANAGER_AREAS);
+    expect(t.get('sam')).not.toHaveProperty('areas');
+    await t.as(lead)(add('sam', 'lead', ['volunteers'])); // nothing changed
+    await t.as(lead)(add('sam'));
+    expect(t.get('sam')!.areas).toEqual(['fobs']);
+    expect(notes(t)).toEqual([
+      ['managerRoleChanged', 'sam Example (lead)'],
+      ['managerRoleChanged', 'sam Example (manager: fobs)'],
+    ]);
+  });
+
+  it('demotes a portal Super Admin to fobs only', async () => {
+    const t = setup({
+      sam: { active: true, role: 'Super Admin', name: 'Sam', email: sam.email },
+    });
+    await t.as(lead)(add('sam'));
+    expect(t.get('sam')!.areas).toEqual(['fobs']);
+  });
 });
