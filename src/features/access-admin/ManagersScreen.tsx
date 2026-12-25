@@ -309,7 +309,7 @@ export default function ManagersScreen() {
         <View aria-live="polite">
           <Notice
             title="Manager added"
-            body={`Ask them to open Access and sign in with Google as ${added}.`}
+            body={`Ask them to open Services and sign in with Google as ${added}.`}
           />
         </View>
       ) : null}

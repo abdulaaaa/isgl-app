@@ -10,6 +10,7 @@ import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { useTabBarClearance } from '../../ui/tabs';
+import { InfoRows } from '../info/InfoRows';
 import { Account } from './Account';
 import { Earlier, RequestCard } from './cards';
 import { actionsFor, splitRequests } from './items';
@@ -31,7 +32,7 @@ export function Loading() {
 }
 
 /** The ways in for managers: only those they have. */
-function ManageRows({ areas }: { areas: HomeReply['managerAreas'] }) {
+function ManageRows({ areas, isLead }: { areas: HomeReply['managerAreas']; isLead: boolean }) {
   const services = areas.some((a) => a !== 'fobs');
   if (areas.length === 0) return null;
   return (
@@ -50,6 +51,14 @@ function ManageRows({ areas }: { areas: HomeReply['managerAreas'] }) {
           label="Manage requests"
           detail="What people have sent you"
           href="/access/manage-services"
+        />
+      ) : null}
+      {isLead ? (
+        <NavRow
+          icon="edit"
+          label="Update information"
+          detail="Announcements, links, school and more"
+          href="/access/manage-info"
         />
       ) : null}
     </RowGroup>
@@ -119,9 +128,10 @@ function SignedIn({ email }: { email: string | null }) {
       {problem ? (
         <Notice tone="bad" title={problem.title} body={problem.body} action={retry} />
       ) : null}
-      {home.data ? <ManageRows areas={home.data.managerAreas} /> : null}
+      {home.data ? <ManageRows areas={home.data.managerAreas} isLead={home.data.isLead} /> : null}
       {home.data ? <Requests data={home.data} reload={reload} /> : problem ? null : <Loading />}
       <ServiceRows />
+      <InfoRows />
       <MyServices quiet={problem !== null} />
       <Account email={email} />
     </>
@@ -140,6 +150,7 @@ export function AccessScreen() {
         ) : auth.status === 'signedOut' ? (
           <>
             <ServiceRows />
+            <InfoRows />
             <SignedOut />
           </>
         ) : (

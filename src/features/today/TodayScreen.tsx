@@ -14,6 +14,7 @@ import { Icon } from '../../ui/Icon';
 import { PrayerListSkeleton } from '../../ui/Skeleton';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
+import { TodayAnnouncements } from '../info/InfoRows';
 import { DateSwitcher } from './components/DateSwitcher';
 import { Hero } from './components/Hero';
 import { JumuahSection } from './components/JumuahSection';
@@ -96,6 +97,7 @@ export default function TodayScreen() {
       >
         <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
           <Hero sky={sky} weather={weather} timeline={timeline} height={height} />
+          {isToday ? <TodayAnnouncements date={today} /> : null}
           <DateSwitcher
             date={shownDate}
             hijri={hijri}

@@ -1,6 +1,7 @@
 import { doc, getDoc, type Firestore } from 'firebase/firestore/lite';
 import { createContext, useContext } from 'react';
 
+import { PublishedContentSchema, type PublishedContent } from '../../shared/content';
 import {
   MonthScheduleDocSchema,
   SyncMetaDocSchema,
@@ -12,6 +13,8 @@ export interface ScheduleSource {
   /** null when the month is not published. Throws ScheduleValidationError for invalid docs. */
   getMonth(month: string): Promise<MonthScheduleDoc | null>;
   getSyncMeta(): Promise<SyncMetaDoc | null>;
+  /** What the masjid tells people; null until a lead first saves something. */
+  getContent?(): Promise<PublishedContent | null>;
 }
 
 export class ScheduleValidationError extends Error {
@@ -44,6 +47,13 @@ export function firestoreScheduleSource(db: Firestore): ScheduleSource {
       const parsed = SyncMetaDocSchema.safeParse(snap.data());
       if (!parsed.success) throw new ScheduleValidationError('sync meta', parsed.error.message);
       return parsed.data;
+    },
+    async getContent() {
+      const snap = await getDoc(doc(db, 'meta', 'content'));
+      if (!snap.exists()) return null;
+      const parsed = PublishedContentSchema.safeParse(snap.data());
+      if (!parsed.success) throw new ScheduleValidationError('content', parsed.error.message);
+      return parsed.data as PublishedContent;
     },
   };
 }

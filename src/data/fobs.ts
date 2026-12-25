@@ -1,4 +1,4 @@
-// Key fob data for the Access tab. Everything goes through two functions that check who is asking.
+// Key fob data for the Services tab. Everything goes through two functions that check who is asking.
 // Nothing here is saved on the device: persist.ts keeps only the prayer schedule, and calls fail at
 // once when offline instead of being stored to send later.
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';

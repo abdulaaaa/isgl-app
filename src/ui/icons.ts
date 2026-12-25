@@ -36,7 +36,13 @@ export type IconName =
   | 'repair'
   | 'space'
   | 'volunteer'
-  | 'feedback';
+  | 'feedback'
+  | 'give'
+  | 'school'
+  | 'document'
+  | 'magazine'
+  | 'announce'
+  | 'edit';
 
 type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
@@ -84,5 +90,11 @@ export const ICONS: Record<IconName, SymbolNames> = {
   space: { ios: 'calendar.badge.plus', android: 'event_available', web: 'event_available' },
   volunteer: { ios: 'heart', android: 'volunteer_activism', web: 'volunteer_activism' },
   feedback: { ios: 'text.bubble', android: 'rate_review', web: 'rate_review' },
+  give: { ios: 'gift', android: 'redeem', web: 'redeem' },
+  school: { ios: 'graduationcap', android: 'school', web: 'school' },
+  document: { ios: 'doc.text', android: 'description', web: 'description' },
+  magazine: { ios: 'book', android: 'menu_book', web: 'menu_book' },
+  announce: { ios: 'megaphone', android: 'campaign', web: 'campaign' },
+  edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
 };

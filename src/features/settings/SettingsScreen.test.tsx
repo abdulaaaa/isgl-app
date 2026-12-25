@@ -251,11 +251,11 @@ describe('SettingsScreen', () => {
     it.each([
       ['Email ISGL', 'mailto:admin@masjidisgl.org'],
       ['Call ISGL', 'tel:+17652332878'],
-      ['ISGL WhatsApp group', 'https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs'],
-      ['ISGL Facebook group', 'https://www.facebook.com/groups/isglmasjid'],
-      ['ISGL on Instagram', 'https://www.instagram.com/isgllafayette/'],
-      ['ISGL on YouTube', 'https://www.youtube.com/@ISGL'],
-      ['ISGL official website', 'https://www.masjidisgl.org/index'],
+      ['ISGL: WhatsApp', 'https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs'],
+      ['ISGL: Facebook', 'https://www.facebook.com/groups/isglmasjid'],
+      ['ISGL: Instagram', 'https://www.instagram.com/isgllafayette/'],
+      ['ISGL: YouTube', 'https://www.youtube.com/@ISGL'],
+      ['ISGL: Website', 'https://www.masjidisgl.org/index'],
       ['Source code on GitHub', 'https://github.com/abdulaaaa/isgl-app'],
     ])('%s opens %s', async (label, url) => {
       const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
@@ -269,11 +269,11 @@ describe('SettingsScreen', () => {
     it.each([
       ['Email ISGL', 'mail'],
       ['Call ISGL', 'phone'],
-      ['ISGL WhatsApp group', 'chat'],
-      ['ISGL Facebook group', 'group'],
-      ['ISGL on Instagram', 'camera'],
-      ['ISGL on YouTube', 'video'],
-      ['ISGL official website', 'globe'],
+      ['ISGL: WhatsApp', 'chat'],
+      ['ISGL: Facebook', 'group'],
+      ['ISGL: Instagram', 'camera'],
+      ['ISGL: YouTube', 'video'],
+      ['ISGL: Website', 'globe'],
       ['Source code on GitHub', 'code'],
     ] as const)('%s has a leading %s icon and a trailing external glyph', async (label, icon) => {
       await setup();
