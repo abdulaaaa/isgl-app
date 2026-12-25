@@ -42,12 +42,12 @@ The Community Portal keeps its own copy of requests made there. To have that rem
 
 ## Maintenance reports, spaces, volunteering and feedback
 
-Also optional. Only asking for a space needs a Google sign-in.
+Also optional. Only asking for a space, a reimbursement or an announcement needs a Google sign-in.
 
 **What is stored**, in ISGL's Firebase project:
 
 - what you write and choose in the form, with your name and, if you give them, your email address and phone number
-- the photo, if you add one to a maintenance report. The place and time your phone saved in it are removed first.
+- the photo, if you add one to a maintenance report or a reimbursement. The place and time your phone saved in it are removed first.
 - a history of what happened to the request. It names the manager who acted but not you.
 
 **Feedback is anonymous** unless you turn on "Share my name". Without it, nothing stored with the feedback says who sent it, even if you are signed in. ISGL then can't reply.
@@ -55,6 +55,8 @@ Also optional. Only asking for a space needs a Google sign-in.
 **Who can see it:** the managers of that area, for example maintenance managers for a repair. If you were signed in and it isn't anonymous, you can see it too. If you agree when you ask for an event, ISGL may announce the event once it is approved.
 
 **To stop spam**, the server counts how many requests come from one network or account. It stores a scrambled form that changes every day, never the address itself, and deletes old counts as new requests arrive. As with any request, Google's servers see your device's IP address.
+
+**Nikah, Janazah, temporary housing, reimbursements, announcements and the email list.** We keep what you answer, and only the managers ISGL has chosen for that kind of request can read it. Emails about it never repeat your answers. Please don't send IDs, marriage licenses, or bank or card numbers in these forms. Once a request is finished, a manager can remove your name, contact details, answers and photo. To ask for that, contact the office.
 
 **Public events.** If you allow an event to be announced and it is approved, everyone can see its name, your group, the place, the day and the time in the Calendar and on the screen in the building. Your own name and contact details are never shown. Cancelling the event takes it down.
 

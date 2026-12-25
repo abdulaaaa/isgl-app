@@ -2,6 +2,18 @@
 // Firebase functions and the app. Pure TS + zod only (no React / React Native).
 import { z } from 'zod';
 
+import {
+  AnswersSchema,
+  canMoveCase,
+  CASE_FORMS,
+  CASE_KINDS,
+  CaseKindSchema,
+  CaseStatusSchema,
+  isCase,
+  wrongAnswers,
+  wrongDates,
+  type CaseStatus,
+} from './cases';
 import { FOB_TIME_ZONE, localDate } from './fobs';
 import { DateStringSchema } from './schema';
 
@@ -20,7 +32,14 @@ export const SERVICE_ERRORS = [
 ] as const;
 export type ServiceErrorCode = (typeof SERVICE_ERRORS)[number];
 
-export const ServiceKindSchema = z.enum(['maintenance', 'space', 'volunteer', 'friday', 'general']);
+export const ServiceKindSchema = z.enum([
+  'maintenance',
+  'space',
+  'volunteer',
+  'friday',
+  'general',
+  ...CASE_KINDS,
+]);
 export type ServiceKind = z.infer<typeof ServiceKindSchema>;
 
 /** Which managers handle each kind. The values are manager areas. */
@@ -30,6 +49,12 @@ export const KIND_AREA = {
   volunteer: 'volunteers',
   friday: 'feedback',
   general: 'feedback',
+  nikah: 'ceremonies',
+  janazah: 'ceremonies',
+  housing: 'housing',
+  reimbursement: 'accounting',
+  media: 'media',
+  emailList: 'media',
 } as const satisfies Record<ServiceKind, string>;
 
 // Choices. The stored key never changes; labels may.
@@ -124,7 +149,7 @@ export const TaskStatusSchema = z.enum(['new', 'inProgress', 'fixed', 'closed'])
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
 export const SpaceStatusSchema = z.enum(['pending', 'approved', 'declined', 'cancelled']);
 export type SpaceStatus = z.infer<typeof SpaceStatusSchema>;
-export type ServiceStatus = TaskStatus | SpaceStatus;
+export type ServiceStatus = TaskStatus | SpaceStatus | CaseStatus;
 
 const TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   new: ['inProgress', 'fixed', 'closed'],
@@ -140,6 +165,10 @@ const SPACE_TRANSITIONS: Record<SpaceStatus, readonly SpaceStatus[]> = {
 };
 
 export function canMove(kind: ServiceKind, from: ServiceStatus, to: ServiceStatus): boolean {
+  if (isCase(kind)) {
+    const [a, b] = [CaseStatusSchema.safeParse(from), CaseStatusSchema.safeParse(to)];
+    return a.success && b.success && canMoveCase(kind, a.data, b.data);
+  }
   // Only something broken can be fixed.
   if (to === 'fixed' && kind !== 'maintenance') return false;
   const table: Partial<Record<ServiceStatus, readonly ServiceStatus[]>> =
@@ -260,9 +289,22 @@ export const ServiceRequestSchema = z.discriminatedUnion('kind', [
     topic: keys(FRIDAY_TOPICS).nullable(),
   }),
   z.object({ ...base, kind: z.literal('general'), status: TaskStatusSchema }),
+  z.object({
+    ...base,
+    kind: CaseKindSchema,
+    status: CaseStatusSchema,
+    /** By question, as asked in CASE_FORMS. */
+    answers: z.record(z.string(), z.string()),
+    hasPhoto: z.boolean(),
+  }),
 ]);
 export type ServiceRequest = z.infer<typeof ServiceRequestSchema>;
 export type RequestOf<K extends ServiceKind> = Extract<ServiceRequest, { kind: K }>;
+export type CaseRequest = Extract<ServiceRequest, { answers: unknown }>;
+
+/** Approved, but there is still something to do: a prayer to lead, a room to give, money to pay. */
+export const isUnderway = (r: { kind: ServiceKind; status: ServiceStatus }) =>
+  isCase(r.kind) && r.status === 'approved';
 
 /** What everyone may see of an event, in `meta/events`. */
 const PublicEventSchema = z.object({
@@ -311,6 +353,8 @@ export const ServiceEventSchema = z.object({
     'checkedByHand',
     'emailFailed',
     'deletedMember',
+    /** A manager removed the personal details of a finished request. */
+    'erased',
   ]),
   /** For 'moved'. */
   status: z.enum([...TaskStatusSchema.options, ...SpaceStatusSchema.options]).nullable(),
@@ -394,6 +438,25 @@ export const OwnEventSchema = z
   .superRefine(slotProblems);
 export type OwnEvent = z.infer<typeof OwnEventSchema>;
 
+const CaseFormSchema = z
+  .strictObject({
+    kind: CaseKindSchema,
+    ...contact,
+    phone: Phone,
+    details: maybe(MAX_DETAILS),
+    answers: AnswersSchema,
+    photo: Photo.optional(),
+  })
+  .superRefine((v, ctx) => {
+    const { details, phone, photo } = CASE_FORMS[v.kind];
+    const bad = (...path: string[]) =>
+      ctx.addIssue({ code: 'custom', path, message: 'check this answer' });
+    if (details.required && !v.details) bad('details');
+    if (phone === 'required' && !v.phone) bad('phone');
+    if (v.photo && !photo) bad('photo');
+    for (const key of wrongAnswers(v.kind, v.answers)) bad('answers', key);
+  });
+
 export const ServiceFormSchema = z.discriminatedUnion('kind', [
   form('maintenance', {
     ...contact,
@@ -412,9 +475,15 @@ export const ServiceFormSchema = z.discriminatedUnion('kind', [
     topic: keys(FRIDAY_TOPICS).optional(),
   }),
   form('general', { ...optionalContact, phone: Phone }),
+  CaseFormSchema,
 ]);
 export type ServiceForm = z.infer<typeof ServiceFormSchema>;
 export type FormOf<K extends ServiceKind> = Extract<ServiceForm, { kind: K }>;
+export type CaseSubmission = Extract<ServiceForm, { answers: unknown }>;
+
+/** Dates in a form that are on the wrong side of today. */
+export const caseDateProblems = (form: CaseSubmission, now: Date) =>
+  wrongDates(form.kind, form.answers, localDate(now));
 
 /** Checks that depend on today, which a schema can't make. */
 export function dateProblem(
@@ -449,11 +518,16 @@ export const serviceAdminActionSchema = z.discriminatedUnion('action', [
   onRequest('removePhoto'),
   act('setStatus', {
     requestId: RequestId,
-    status: TaskStatusSchema.exclude(['new']),
+    status: z.enum(['inProgress', 'fixed', 'closed', 'approved', 'declined']),
     message: Message,
     /** Nobody proved a typed email is theirs, so the manager decides each time. */
     emailThem: z.boolean(),
+  }).superRefine((v, ctx) => {
+    if (v.status === 'declined' && (v.message ?? '').length < 3) {
+      ctx.addIssue({ code: 'custom', path: ['message'], message: 'say why' });
+    }
   }),
+  onRequest('erase'),
   act('approveSpace', {
     requestId: RequestId,
     message: Message,

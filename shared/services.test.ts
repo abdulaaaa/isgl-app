@@ -164,6 +164,7 @@ describe.each([
       { action: 'declineSpace', ...id, message: 'Already in use' },
       { action: 'cancelSpaceFor', ...id, message: 'Building closed' },
       { action: 'addNote', ...id, note: 'Called' },
+      { action: 'erase', ...id },
     ],
   ],
 ] as const)('%s actions', (_name, schema, actions) => {

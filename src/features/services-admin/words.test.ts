@@ -19,8 +19,8 @@ it('titles a row by what matters for its kind', () => {
   expect(rowTitle(volunteer(), NOW)).toBe('Amina Example');
   expect(rowTitle(general(), NOW)).toBe('The tap keeps dripping all night long and\u2026');
   expect(rowTitle(general({ details: 'Thank you' }), NOW)).toBe('Thank you');
-  expect(rowTitle(volunteer({ name: '', accountDeleted: true }), NOW)).toBe('Deleted account');
-  expect(rowTitle(general({ details: '', accountDeleted: true }), NOW)).toBe('Deleted account');
+  expect(rowTitle(volunteer({ name: '', accountDeleted: true }), NOW)).toBe('Details removed');
+  expect(rowTitle(general({ details: '', accountDeleted: true }), NOW)).toBe('Details removed');
 });
 
 it('says who and when', () => {
@@ -102,7 +102,7 @@ it('labels every answer and skips the empty ones', () => {
     Topic: 'Audio / sound',
   });
   expect(labels(general({ name: '', details: '', accountDeleted: true }))).toEqual({
-    Name: 'This person deleted their account',
+    Name: 'Removed',
     Sent: 'Dec 22, 12:00 PM',
   });
 });

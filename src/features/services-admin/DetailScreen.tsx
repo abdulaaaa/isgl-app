@@ -132,7 +132,7 @@ function Photo({ requestId, send, busy, failure }: Sending & { requestId: string
         <Image
           accessible
           accessibilityRole="image"
-          accessibilityLabel="Photo of the problem"
+          accessibilityLabel="The photo they sent"
           source={{ uri: `data:image/jpeg;base64,${photo.data.photo}` }}
           resizeMode="contain"
           style={{
@@ -272,7 +272,7 @@ export default function DetailScreen({ requestId }: { requestId: string }) {
       <DetailActions key={`${r.id}:${r.status}`} detail={detail} {...sending} />
       {r.kind === 'space' ? <ThatDay detail={detail} /> : null}
       <Answers request={r} />
-      {r.kind === 'maintenance' && r.hasPhoto ? <Photo requestId={requestId} {...sending} /> : null}
+      {'hasPhoto' in r && r.hasPhoto ? <Photo requestId={requestId} {...sending} /> : null}
       <Notes requestId={requestId} events={detail.events} {...sending} />
     </Page>
   );
