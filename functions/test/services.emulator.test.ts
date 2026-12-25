@@ -29,7 +29,9 @@ import type {
   ServiceDetailReply,
   ServiceListReply,
 } from '../../shared/serviceReplies';
+import type { RegisterListReply } from '../../shared/registers';
 import type { ServiceRequest } from '../../shared/services';
+import { personKey } from '../src/fobs/store';
 import { friday, jpeg, maintenance, space } from '../src/services/testSetup.testutil';
 
 jest.setTimeout(60_000);
@@ -62,6 +64,7 @@ function visitor(name = 'visitor') {
     manage: call('serviceAdmin'),
     fobMember: call('fobMember'),
     content: call('contentAdmin'),
+    lists: call('registerAdmin'),
   };
 }
 async function person(name: string) {
@@ -304,6 +307,90 @@ it('clears 250 requests with an account', async () => {
   const all = (await stored('serviceRequests')) as ServiceRequest[];
   expect(JSON.stringify(all)).not.toMatch(/departing/i);
   expect(all.filter((r) => r.accountDeleted && r.status === 'cancelled')).toHaveLength(251);
+});
+
+describe('the lists managers keep', () => {
+  const save = (register: string, id: string, values: object, version = 0) => ({
+    action: 'save',
+    register,
+    id,
+    version,
+    values,
+  });
+  const stay = (over = {}) => ({
+    room: 'room-1',
+    name: 'Guest Example',
+    from: '2027-01-04',
+    until: '2027-01-08',
+    ...over,
+  });
+
+  it('are kept by their own managers, and one room never goes to two people', async () => {
+    const [rooms, cars] = await Promise.all([person('Rooms'), person('Cars')]);
+    const at = Date.now();
+    const manager = (p: Person, areas: string[]) =>
+      db.doc(`fobManagers/${personKey(p.email)}`).set({
+        email: p.email,
+        name: 'Example',
+        role: 'manager',
+        areas,
+        active: true,
+        by: 'Boss',
+        at,
+      });
+    await Promise.all([manager(rooms, ['housing']), manager(cars, ['parking'])]);
+
+    await rooms.lists(save('rooms', 'room-1', { name: '101' }));
+    const race = await Promise.allSettled(
+      ['stay-1', 'stay-2', 'stay-3'].map((id) => rooms.lists(save('stays', id, stay()))),
+    );
+    expect(race.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    for (const r of race) {
+      if (r.status === 'rejected') expect(r.reason).toMatchObject(refusal('room-taken'));
+    }
+    await rooms.lists(save('stays', 'stay-4', stay({ from: '2027-01-08', until: '2027-01-09' })));
+    await expect(
+      rooms.lists({ action: 'remove', register: 'rooms', id: 'room-1', version: 1 }),
+    ).rejects.toMatchObject(refusal('in-use'));
+    // Saving a stay marks its room, which must not count as a change to the room.
+    await rooms.lists(save('rooms', 'room-1', { name: '101A' }, 1));
+
+    const car = { plate: 'abc 123', region: 'in', name: 'Guest Example' };
+    await cars.lists(save('vehicles', 'IN-ABC123', car));
+    await expect(
+      cars.lists(save('vehicles', 'IN-ABC123', { ...car, name: 'Other Example' })),
+    ).rejects.toMatchObject(refusal('exists'));
+    const list = await cars.lists<RegisterListReply>({ action: 'list', register: 'vehicles' });
+    expect(list).toMatchObject({ full: false, records: [{ values: { plate: 'ABC123' } }] });
+
+    for (const [who, register] of [
+      [cars, 'stays'],
+      [rooms, 'vehicles'],
+      [huda, 'staffLinks'],
+    ] as const) {
+      await expect(who.lists({ action: 'list', register })).rejects.toMatchObject(
+        refusal('not-manager'),
+      );
+    }
+    await expect(cars.lists({ action: 'list', register: 'staffLinks' })).resolves.toMatchObject({
+      records: [],
+    });
+    await expect(
+      cars.lists(save('staffLinks', 'link-1', { title: 'x', url: 'https://example.com' })),
+    ).rejects.toMatchObject(refusal('not-lead'));
+    for (const path of [
+      'registers/vehicles/records',
+      'registers/stays/records',
+      'registerEvents',
+    ]) {
+      await expect(getDocs(collection(cars.firestore, path))).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+    }
+    await cars.lists({ action: 'remove', register: 'vehicles', id: 'IN-ABC123', version: 1 });
+    expect(await stored('registers/vehicles/records')).toEqual([]);
+    expect(JSON.stringify(await stored('registerEvents'))).not.toMatch(/ABC123|Guest/);
+  });
 });
 
 describe('what the masjid tells people', () => {

@@ -275,6 +275,7 @@ export const ManagerAreaSchema = z.enum([
   'housing',
   'accounting',
   'media',
+  'parking',
 ]);
 export type ManagerArea = z.infer<typeof ManagerAreaSchema>;
 export const MANAGER_AREAS: readonly ManagerArea[] = ManagerAreaSchema.options;
