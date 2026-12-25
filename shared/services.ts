@@ -264,6 +264,41 @@ export const ServiceRequestSchema = z.discriminatedUnion('kind', [
 export type ServiceRequest = z.infer<typeof ServiceRequestSchema>;
 export type RequestOf<K extends ServiceKind> = Extract<ServiceRequest, { kind: K }>;
 
+/** What everyone may see of an event, in `meta/events`. */
+const PublicEventSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  organization: z.string(),
+  place: z.string(),
+  date: DateStringSchema,
+  start: TimeSchema,
+  end: TimeSchema,
+});
+export type PublicEvent = z.infer<typeof PublicEventSchema>;
+/** Fields this version doesn't know are dropped, so later ones can add some. */
+export const PublicEventsSchema = z.object({
+  schemaVersion: z.literal(1),
+  updatedAt: Millis,
+  events: z.array(PublicEventSchema),
+});
+
+/** The public part of a booking, or null when it isn't a public event. Never who asked for it. */
+export function toPublicEvent(r: ServiceRequest): PublicEvent | null {
+  if (r.kind !== 'space' || r.status !== 'approved' || !r.listPublicly || r.use !== 'event') {
+    return null;
+  }
+  const { id, organization, date, start, end } = r;
+  return {
+    id,
+    title: r.eventName || 'Community event',
+    organization,
+    place: r.space === 'other' ? '' : labelOf(SPACES, r.space)!,
+    date,
+    start,
+    end,
+  };
+}
+
 export const ServiceEventSchema = z.object({
   id: z.string().min(1),
   requestId: z.string().min(1),
@@ -318,6 +353,18 @@ const contact = { name: text(100), email: MaybeEmail };
 /** Feedback carries a name and email only when they choose to share them. */
 const optionalContact = { share: z.boolean(), name: maybe(100), email: MaybeEmail };
 
+const slotProblems = (
+  v: { date: string; start: string; end: string },
+  ctx: z.core.$RefinementCtx,
+) => {
+  const bad = (field: string, message: string) =>
+    ctx.addIssue({ code: 'custom', path: [field], message });
+  if (v.end <= v.start) bad('end', 'ends before it starts');
+  for (const field of ['start', 'end'] as const) {
+    if (!isRealTime(v.date, v[field])) bad(field, 'the clocks skip this time');
+  }
+};
+
 const SpaceForm = form('space', {
   name: text(100),
   phone: Phone,
@@ -331,14 +378,21 @@ const SpaceForm = form('space', {
   people: People.optional(),
   help: maybe(1000),
   listPublicly: z.boolean(),
-}).superRefine((v, ctx) => {
-  const bad = (field: string, message: string) =>
-    ctx.addIssue({ code: 'custom', path: [field], message });
-  if (v.end <= v.start) bad('end', 'ends before it starts');
-  for (const field of ['start', 'end'] as const) {
-    if (!isRealTime(v.date, v[field])) bad(field, 'the clocks skip this time');
-  }
-});
+}).superRefine(slotProblems);
+
+/** An event ISGL holds itself. Adding it books the space at once. */
+export const OwnEventSchema = z
+  .strictObject({
+    eventName: text(160),
+    details: maybe(MAX_DETAILS),
+    space: SpaceSchema,
+    date: DateStringSchema,
+    start: TimeSchema,
+    end: TimeSchema,
+    listPublicly: z.boolean(),
+  })
+  .superRefine(slotProblems);
+export type OwnEvent = z.infer<typeof OwnEventSchema>;
 
 export const ServiceFormSchema = z.discriminatedUnion('kind', [
   form('maintenance', {
@@ -389,6 +443,7 @@ const Reason = z.string().trim().min(3).max(500);
 export const serviceAdminActionSchema = z.discriminatedUnion('action', [
   act('overview', {}),
   act('list', { kind: ServiceKindSchema }),
+  act('bookings', { month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/) }),
   onRequest('detail'),
   onRequest('photo'),
   onRequest('removePhoto'),
@@ -402,6 +457,11 @@ export const serviceAdminActionSchema = z.discriminatedUnion('action', [
   act('approveSpace', {
     requestId: RequestId,
     message: Message,
+    /** Only needed after 'portal-unreadable'. */
+    checkedByHand: z.boolean().optional(),
+  }),
+  act('addEvent', {
+    event: OwnEventSchema,
     /** Only needed after 'portal-unreadable'. */
     checkedByHand: z.boolean().optional(),
   }),

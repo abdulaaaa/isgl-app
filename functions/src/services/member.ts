@@ -10,6 +10,7 @@ import type { MyServiceRequest, ServiceMemberReplies } from '../../../shared/ser
 import { allow } from './limits';
 import { alertManagers, type NotifyDeps } from './notify';
 import { cleanJpeg } from './photo';
+import { relist } from './listing';
 import { ServiceError, type NewEvent, type ServiceTx } from './store';
 
 /** From the verified token only. */
@@ -164,12 +165,14 @@ async function cancelSpace(deps: MemberDeps, me: Member, id: string) {
     const r = await tx.request(id);
     // Someone else's request is indistinguishable from a missing one.
     if (!r || r.uid !== me.uid || r.kind !== 'space') throw new ServiceError('not-found');
+    const list = await relist(tx, deps.now());
     if (!canMove('space', r.status, 'cancelled')) throw new ServiceError('wrong-status');
     if (r.status === 'approved' && hasStarted(r, new Date(now))) {
       throw new ServiceError('date-passed');
     }
     const next: ServiceRequest = { ...r, status: 'cancelled', updatedAt: now };
     tx.putRequest(next);
+    list([next]);
     tx.addEvent(memberEvent(next, 'moved', now, 'cancelled'));
     return { before: r, after: next };
   });
@@ -207,7 +210,15 @@ function scrub(r: ServiceRequest, now: number): ServiceRequest {
     case 'space': {
       const ends = r.status === 'pending' || !hasStarted(r, new Date(now));
       const status = ends && canMove('space', r.status, 'cancelled') ? 'cancelled' : r.status;
-      return { ...r, ...gone, status, eventName: '', organization: '', help: '' };
+      return {
+        ...r,
+        ...gone,
+        status,
+        eventName: '',
+        organization: '',
+        help: '',
+        listPublicly: false,
+      };
     }
     case 'maintenance':
       return {
@@ -239,14 +250,18 @@ export async function forgetMember(
         ? await tx.requestsByEmail(me.email, SCRUB_BATCH)
         : [];
     const found = own.length > 0 ? own : typed;
+    const list = await relist(tx, deps.now());
+    const gone: ServiceRequest[] = [];
     for (const r of found) {
       const next = scrub(r, now);
+      gone.push(next);
       tx.putRequest(next);
       if (r.kind === 'maintenance' && r.hasPhoto) tx.deletePhoto(r.id);
       tx.addEvent(
         memberEvent(next, 'deletedMember', now, next.status === r.status ? null : next.status),
       );
     }
+    list(gone);
     return found.length;
   };
   while ((await deps.store.run(batch)) > 0);
