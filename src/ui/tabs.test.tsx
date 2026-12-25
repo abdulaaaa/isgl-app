@@ -26,7 +26,7 @@ describe('tabs', () => {
       ['index', 'Today', 'today'],
       ['month', 'Month', 'month'],
       ['calendar', 'Calendar', 'calendar'],
-      ['access', 'Access', 'key'],
+      ['access', 'Services', 'services'],
       ['settings', 'Settings', 'settings'],
     ]);
   });
