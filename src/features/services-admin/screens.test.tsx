@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { Linking } from 'react-native';
 
@@ -17,6 +17,7 @@ import {
   space,
   volunteer,
 } from './fixtures.testutil';
+import DetailScreen from './DetailScreen';
 import ListScreen from './ListScreen';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -141,7 +142,10 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-const SCREENS = [['list', <ListScreen key="l" />]] as const;
+const SCREENS = [
+  ['list', <ListScreen key="l" />],
+  ['detail', <DetailScreen key="d" requestId="r1" />],
+] as const;
 
 describe.each(SCREENS)('access to the %s screen', (_, ui) => {
   it('waits for sign-in without asking for anything', async () => {
@@ -255,5 +259,271 @@ describe('list', () => {
     server();
     await press('Try again');
     expect(await found('Kitchen sink')).toBeTruthy();
+  });
+});
+
+const open = () => show(<DetailScreen requestId="r1" />);
+const serve = (request: ServiceRow, patch: Partial<ServiceDetailReply> = {}) =>
+  server({ record: detail(request, patch) });
+const ready = (name: string) => screen.findByRole('button', { name });
+const emailSwitch = () => screen.getByRole('switch', { name: 'Email them' });
+const booking = (patch: Partial<ServiceDetailReply['sameDay'][number]> = {}) => ({
+  source: 'portal' as const,
+  space: 'kitchen' as const,
+  place: 'Kitchen',
+  title: 'Cooking class',
+  start: '17:00',
+  end: '19:00',
+  clashes: true,
+  ...patch,
+});
+
+describe('details', () => {
+  it('shows the answers with labels, and marks an unverified email', async () => {
+    serve(maintenance({ urgency: 'safety', emailVerified: false }));
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await open();
+    expect(await found('Plumbing')).toBeTruthy();
+    expect(screen.getByText(maintenance().details)).toBeTruthy();
+    expect(screen.getAllByText('Safety concern').length).toBeGreaterThan(0);
+    expect(screen.getByText('Email \u00b7 Not verified')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('link', { name: 'Call 765-555-0101' }));
+    await fireEvent.press(screen.getByRole('link', { name: 'Email amina@example.com' }));
+    expect(openURL.mock.calls).toEqual([['tel:7655550101'], ['mailto:amina@example.com']]);
+  });
+
+  it('shows feedback without a name as anonymous', async () => {
+    serve(friday({ name: '', email: '', phone: '', emailVerified: false }));
+    await open();
+    expect(await found('Anonymous')).toBeTruthy();
+    expect(screen.getByText('Needs improvement')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
+    await press('Close');
+    expect(
+      screen.getByText('They didn\u2019t give an email address, so they can\u2019t be emailed.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+    await press('Confirm close');
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        { action: 'setStatus', requestId: 'r1', status: 'closed', emailThem: false },
+      ]),
+    );
+  });
+
+  it('says when the person deleted their account, and offers no status change', async () => {
+    serve(general({ name: '', email: '', phone: '', details: '', accountDeleted: true }));
+    await open();
+    expect(await found('This person deleted their account')).toBeTruthy();
+    expect(button('Start work')).toBeNull();
+    expect(button('Close')).toBeNull();
+  });
+
+  it('lists what happened, newest first, and adds a note', async () => {
+    const events = [
+      event({ id: 'e2', type: 'moved', status: 'inProgress', actorUid: 'm1', actorName: 'Bilal' }),
+      event(),
+    ];
+    server({
+      record: detail(maintenance(), { events }),
+      change: () =>
+        detail(maintenance(), {
+          events: [
+            event({ id: 'e3', type: 'note', note: 'Part ordered', actorUid: 'm1' }),
+            ...events,
+          ],
+        }),
+    });
+    await open();
+    expect(await found('Bilal marked it in progress')).toBeTruthy();
+    expect(screen.getByText('Only managers see notes.')).toBeTruthy();
+    await press('Save note');
+    expect(screen.getByText('Write the note first.')).toBeTruthy();
+    await type('Add a note', 'Part ordered');
+    await press('Save note');
+    await waitFor(() => expect(screen.getByLabelText('Add a note').props.value).toBe(''));
+    expect(screen.getByText('Part ordered')).toBeTruthy();
+    expect(changes()).toEqual([{ action: 'addNote', requestId: 'r1', note: 'Part ordered' }]);
+  });
+
+  it('offers to try again when loading fails', async () => {
+    mockCall.mockRejectedValue(refused('not-found'));
+    await open();
+    expect(await found(/couldn\u2019t find that/)).toBeTruthy();
+    server();
+    await press('Try again');
+    expect(await found('Plumbing')).toBeTruthy();
+  });
+});
+
+describe('photo', () => {
+  it('is loaded only when asked, and removed only after asking', async () => {
+    server({
+      record: detail(maintenance({ hasPhoto: true })),
+      change: () => detail(maintenance({ hasPhoto: false })),
+    });
+    await open();
+    await ready('Show photo');
+    expect(sentTo('photo')).toEqual([]);
+    await press('Show photo');
+    const image = await screen.findByLabelText('Photo of the problem');
+    expect(image.props.source).toEqual({ uri: 'data:image/jpeg;base64,aGVsbG8=' });
+    await press('Remove photo');
+    expect(changes()).toEqual([]);
+    await press('Confirm remove');
+    await waitFor(() => expect(button('Show photo')).toBeNull());
+    expect(changes()).toEqual([{ action: 'removePhoto', requestId: 'r1' }]);
+  });
+});
+
+describe('a task', () => {
+  it('emails a proven address unless the manager says not to', async () => {
+    server({ change: () => detail(maintenance({ status: 'fixed' })) });
+    await open();
+    await ready('Mark fixed');
+    await press('Mark fixed');
+    expect(emailSwitch().props.value).toBe(true);
+    expect(changes()).toEqual([]);
+    await type('Message to them (optional)', ' All done ');
+    await press('Confirm mark fixed');
+    expect(await ready('Reopen')).toBeTruthy();
+    expect(changes()).toEqual([
+      {
+        action: 'setStatus',
+        requestId: 'r1',
+        status: 'fixed',
+        message: 'All done',
+        emailThem: true,
+      },
+    ]);
+  });
+
+  it('does not email a typed address unless the manager says so', async () => {
+    serve(maintenance({ emailVerified: false }));
+    await open();
+    await ready('Start work');
+    await press('Start work');
+    expect(emailSwitch().props.value).toBe(false);
+    expect(screen.getByText('They typed this address, so it may not be theirs')).toBeTruthy();
+    await press('Confirm start work');
+    await waitFor(() => expect(changes()[0]).toMatchObject({ emailThem: false }));
+  });
+
+  it('only offers Mark fixed for maintenance', async () => {
+    serve(volunteer());
+    await open();
+    expect(await ready('Start work')).toBeTruthy();
+    expect(button('Mark fixed')).toBeNull();
+  });
+
+  it('keeps what was typed after a failure, and sends once on a double tap', async () => {
+    let fail: (e: Error) => void = () => undefined;
+    server({ change: () => new Promise((_, reject) => (fail = reject)) });
+    await open();
+    await ready('Close');
+    await press('Close');
+    await type('Message to them (optional)', 'Thank you');
+    const confirm = screen.getByRole('button', { name: 'Confirm close' });
+    await fireEvent.press(confirm);
+    await fireEvent.press(confirm);
+    expect(changes()).toHaveLength(1);
+    await act(async () => fail(new Error('offline')));
+    expect(await found(/Check your connection and try again/)).toBeTruthy();
+    expect(screen.getByLabelText('Message to them (optional)').props.value).toBe('Thank you');
+  });
+});
+
+describe('a space request', () => {
+  it('lists that day and will not approve over a clash', async () => {
+    serve(space(), {
+      sameDay: [booking(), booking({ source: 'app', place: 'Lobby', clashes: false })],
+    });
+    await open();
+    expect(await found('Older portal')).toBeTruthy();
+    expect(screen.getByText('From the app')).toBeTruthy();
+    expect(screen.getByText('Clashes with this request')).toBeTruthy();
+    expect(screen.getByText(/can\u2019t be approved/)).toBeTruthy();
+    expect(button('Approve')).toBeNull();
+    expect(button('Decline')).toBeTruthy();
+  });
+
+  it('warns when the older portal could not be read', async () => {
+    serve(space(), { portalChecked: false });
+    await open();
+    expect(await found(/older portal\u2019s bookings could not be read/)).toBeTruthy();
+  });
+
+  it('declines only with a message', async () => {
+    serve(space());
+    await open();
+    await ready('Decline');
+    await press('Decline');
+    expect(screen.getByText(/They\u2019ll be emailed/)).toBeTruthy();
+    await press('Confirm decline');
+    expect(screen.getByText('Write a short reason.')).toBeTruthy();
+    expect(changes()).toEqual([]);
+    await type('Reason', 'The kitchen is being repaired');
+    await press('Confirm decline');
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        { action: 'declineSpace', requestId: 'r1', message: 'The kitchen is being repaired' },
+      ]),
+    );
+  });
+
+  it('sends checkedByHand only after the manager says they checked', async () => {
+    server({
+      record: detail(space(), { portalChecked: false }),
+      change: (sent) => {
+        if (!sent.checkedByHand) throw refused('portal-unreadable');
+        return detail(space({ status: 'approved' }));
+      },
+    });
+    await open();
+    await ready('Approve');
+    await press('Approve');
+    const label = 'I checked the older portal and the space is free';
+    expect(screen.queryByRole('switch', { name: label })).toBeNull();
+    await type('Message to them (optional)', 'Welcome');
+    await press('Confirm approval');
+    const checked = await screen.findByRole('switch', { name: label });
+    expect(screen.getByLabelText('Message to them (optional)').props.value).toBe('Welcome');
+    await fireEvent(checked, 'valueChange', true);
+    await press('Confirm approval');
+    expect(await ready('Cancel booking')).toBeTruthy();
+    expect(changes()).toEqual([
+      { action: 'approveSpace', requestId: 'r1', message: 'Welcome' },
+      { action: 'approveSpace', requestId: 'r1', message: 'Welcome', checkedByHand: true },
+    ]);
+  });
+
+  it('cancels an approved booking with a message', async () => {
+    serve(space({ status: 'approved' }));
+    await open();
+    await ready('Cancel booking');
+    await press('Cancel booking');
+    await type('Reason', 'The hall is needed');
+    await press('Confirm cancel booking');
+    await waitFor(() =>
+      expect(changes()).toEqual([
+        { action: 'cancelSpaceFor', requestId: 'r1', message: 'The hall is needed' },
+      ]),
+    );
+  });
+
+  it('can only be declined once its time has started', async () => {
+    serve(space({ date: '2026-12-24', start: '09:00' }));
+    await open();
+    expect(await ready('Decline')).toBeTruthy();
+    expect(button('Approve')).toBeNull();
+    expect(screen.getByText('Date passed')).toBeTruthy();
+  });
+
+  it('offers nothing for a booking that has started', async () => {
+    serve(space({ status: 'approved', date: '2026-12-24', start: '09:00' }));
+    await open();
+    expect(await found('That day')).toBeTruthy();
+    expect(button('Cancel booking')).toBeNull();
+    expect(button('Decline')).toBeNull();
   });
 });
