@@ -35,19 +35,23 @@ export function TodayAnnouncements({ date }: { date: string }) {
   const { content } = usePublicContent();
   const [first, ...others] = currentAnnouncements(content.announcements, date);
   if (!first) return null;
+  // Prayer times come first on this page, so a long message is cut short here.
+  const long = first.body.length > 140 || first.body.split('\n').length > 3;
+  const more =
+    others.length > 0 ? `See all ${others.length + 1} announcements` : long ? 'Read more' : null;
   return (
-    <>
-      <AnnouncementCard announcement={first} />
-      {others.length > 0 ? (
+    <View style={{ paddingBottom: 12 }}>
+      <AnnouncementCard announcement={first} lines={long ? 3 : undefined} />
+      {more ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
           <Button
             kind="quiet"
-            label={`See all ${others.length + 1} announcements`}
+            label={more}
             onPress={() => router.push('/access/info?page=announcements' as Href)}
           />
         </View>
       ) : null}
-    </>
+    </View>
   );
 }
 
