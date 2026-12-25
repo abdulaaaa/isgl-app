@@ -39,6 +39,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Lets you add a photo when you report a maintenance issue.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#0A1428",
