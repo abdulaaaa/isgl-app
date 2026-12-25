@@ -5,7 +5,7 @@ import { logger } from 'firebase-functions';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 
 import { CallError } from '../fobs/calls';
-import { callableOptions, pushEmail, readPortal } from '../portal';
+import { mailingOptions, pushEmail, readPortal } from '../portal';
 import { clientAddress, serviceAdminCall, serviceMemberCall, type ServiceCallDeps } from './calls';
 import { firestoreServiceStore } from './store';
 
@@ -42,7 +42,7 @@ const serve =
 
 /** Sending a request, signed in or not, and seeing or cancelling your own. */
 export const serviceMember = onCall(
-  callableOptions,
+  mailingOptions,
   serve((d, { auth, data, rawRequest }) =>
     serviceMemberCall(
       d,
@@ -54,6 +54,6 @@ export const serviceMember = onCall(
 );
 /** What the managers of each area may do. */
 export const serviceAdmin = onCall(
-  callableOptions,
+  mailingOptions,
   serve((d, { auth, data }) => serviceAdminCall(d, auth, data)),
 );

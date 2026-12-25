@@ -2,7 +2,7 @@ import type { FobRequest } from '../../../shared/fobs';
 
 export type EmailedChange = 'ready' | 'approved' | 'rejected' | 'revoked';
 
-/** One item in the queue the portal's script empties. The field names are its contract. */
+/** One email to one person. */
 export interface QueuedEmail {
   to: string;
   subject: string;
@@ -91,7 +91,7 @@ export function emailFor(r: FobRequest, change: EmailedChange, now: number): Que
 }
 
 /**
- * Queue the email. Returns false if it could not be queued, so the caller can record that; it never
+ * Sends the email. Returns false if it could not be sent, so the caller can record that; it never
  * throws, because the change itself is already saved.
  */
 export async function queueEmail(
