@@ -15,6 +15,7 @@ import {
   collection,
   connectFirestoreEmulator,
   doc,
+  getDoc,
   getDocs,
   getFirestore,
   setDoc,
@@ -60,6 +61,7 @@ function visitor(name = 'visitor') {
     member: call('serviceMember'),
     manage: call('serviceAdmin'),
     fobMember: call('fobMember'),
+    content: call('contentAdmin'),
   };
 }
 async function person(name: string) {
@@ -239,4 +241,40 @@ it('clears 250 requests with an account', async () => {
   const all = (await stored('serviceRequests')) as ServiceRequest[];
   expect(JSON.stringify(all)).not.toMatch(/departing/i);
   expect(all.filter((r) => r.accountDeleted && r.status === 'cancelled')).toHaveLength(251);
+});
+
+describe('what the masjid tells people', () => {
+  it('is published by a lead, read by anyone, and closed where it is edited', async () => {
+    const [lead, other] = await Promise.all([person('Leadcontent'), person('Othercontent')]);
+    await portal
+      .ref(`managerAccess/${lead.uid}`)
+      .set({ active: true, role: 'Super Admin', name: 'Lead Example', email: lead.email });
+    const people = [
+      { id: 'p', hidden: false, name: 'Amina Example', role: '', group: 'board', email: '' },
+    ];
+    const save = { action: 'save', section: 'team', version: 0, value: { hidden: true, people } };
+    await expect(other.content(save)).rejects.toMatchObject(refusal('not-lead'));
+    // Two leads saving at once: one is told, neither is lost silently.
+    const both = await Promise.allSettled([lead.content(save), lead.content(save)]);
+    expect(both.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(both.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: refusal('changed'),
+    });
+
+    const anyone = visitor().firestore;
+    const open = (await getDoc(doc(anyone, 'meta/content'))).data();
+    expect(open).toMatchObject({ schemaVersion: 1, team: [] });
+    expect(JSON.stringify(open)).not.toContain('Amina');
+    for (const who of [anyone, lead.firestore]) {
+      await expect(getDoc(doc(who, 'content/current'))).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+      await expect(getDocs(collection(who, 'contentEvents'))).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+      await expect(setDoc(doc(who, 'meta/content'), {})).rejects.toMatchObject({
+        code: 'permission-denied',
+      });
+    }
+  });
 });

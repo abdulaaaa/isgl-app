@@ -71,7 +71,7 @@
     "web:setup": "setup-skia-web public",
     "web:demo": "npm run web:setup && EXPO_PUBLIC_DEMO_SCHEDULE=1 expo start --web",
     "build:web": "npm run web:setup && expo export -p web --output-dir dist && node scripts/check-web-bundle.js dist",
-    "deploy:web": "npm run build:web && npx --prefix functions firebase deploy --only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,functions:serviceMember,functions:serviceAdmin,hosting --project isgl-community-portal"
+    "deploy:web": "npm run build:web && npx --prefix functions firebase deploy --only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,functions:serviceMember,functions:serviceAdmin,functions:contentAdmin,hosting --project isgl-community-portal"
   },
   "expo": {
     "autolinking": {
