@@ -6,6 +6,7 @@ import Today from '../src/app/(tabs)/index';
 import Month from '../src/app/(tabs)/month';
 import Calendar from '../src/app/(tabs)/calendar';
 import Settings from '../src/app/(tabs)/settings';
+import Access from '../src/app/(tabs)/access';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 // expo-router's testing library installs its own Reanimated stub, so stub the Skia views instead.
@@ -15,6 +16,12 @@ jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
 /* eslint-enable @typescript-eslint/no-require-imports */
+jest.mock('../src/auth', () => ({
+  useAuth: () => ({ status: 'signedOut' }),
+  preloadAuth: () => Promise.resolve(),
+  signInAvailability: () => 'ready',
+  onSignedOut: () => () => undefined,
+}));
 jest.mock('expo-font', () => ({ useFonts: () => [true, null] }));
 
 const routes = {
@@ -24,6 +31,7 @@ const routes = {
   '(tabs)/month': Month,
   '(tabs)/calendar': Calendar,
   '(tabs)/settings': Settings,
+  '(tabs)/access': Access,
 };
 
 jest.mock('@react-native-community/netinfo', () =>
@@ -37,14 +45,14 @@ describe('navigation shell', () => {
     expect(screen).toHavePathname('/');
   });
 
-  it.each(['/month', '/calendar', '/settings'])('routes to %s', async (path) => {
+  it.each(['/month', '/calendar', '/access', '/settings'])('routes to %s', async (path) => {
     await renderRouter(routes, { initialUrl: path });
     expect(screen).toHavePathname(path);
   });
 
-  it('exposes the four tabs by accessible name', async () => {
+  it('exposes the five tabs by accessible name', async () => {
     await renderRouter(routes, { initialUrl: '/' });
-    for (const name of ['Today', 'Month', 'Calendar', 'Settings']) {
+    for (const name of ['Today', 'Month', 'Calendar', 'Access', 'Settings']) {
       expect(screen.getByRole('button', { name: new RegExp(name) })).toBeTruthy();
     }
   });

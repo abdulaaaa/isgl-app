@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
-import { Linking, Text } from 'react-native';
+import { Linking, Platform, Share, Text } from 'react-native';
 
 import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
 import { MASJID } from '../../config/masjid';
@@ -163,7 +163,9 @@ describe('SettingsScreen', () => {
     expect(screen.getByText(MASJID.name)).toBeTruthy();
     expect(screen.getByText(MASJID.address)).toBeTruthy();
     expect(screen.getByText('Times from ISGL via Masjidal')).toBeTruthy();
-    expect(screen.getByText(/No account, no tracking/)).toBeTruthy();
+    expect(
+      screen.getByText(/No tracking. You only need an account for key fobs and visits/),
+    ).toBeTruthy();
   });
 
   it('says when ISGL\u2019s times were updated and when the app last checked', async () => {
@@ -181,13 +183,63 @@ describe('SettingsScreen', () => {
       MASJID.address,
       'Times from ISGL via Masjidal',
       /^Calculated values/,
-      /^No account, no tracking/,
+      /^No tracking/,
     ]) {
       expect(screen.getByText(text)).toHaveStyle({ textAlign: 'center' });
     }
   });
 
-  it.each(['appearance', 'reminders', 'times', 'contact', 'about'])(
+  const sections = () => [
+    ...new Set(
+      screen.getAllByTestId(/^settings-group-/).map((el) => String(el.props.testID).slice(15)),
+    ),
+  ];
+
+  it('orders the sections from most to least important', async () => {
+    await setup();
+    expect(sections()).toEqual([
+      'reminders',
+      'times',
+      'calendar-feed',
+      'appearance',
+      'contact',
+      'about',
+    ]);
+  });
+
+  it('puts the reminders note after the calendar where reminders do nothing (web)', async () => {
+    (remindersSupported as jest.Mock).mockReturnValue(false);
+    await setup();
+    expect(sections()).toEqual([
+      'times',
+      'calendar-feed',
+      'reminders',
+      'appearance',
+      'contact',
+      'about',
+    ]);
+    (remindersSupported as jest.Mock).mockReturnValue(true);
+  });
+
+  it('calls the times section Prayer times: Hijri, then midnight, then Duha', async () => {
+    await setup();
+    const group = within(screen.getByTestId('settings-group-times'));
+    expect(screen.getByRole('header', { name: 'Prayer times' })).toBeTruthy();
+    expect(
+      group
+        .getAllByTestId(/^(stepper-hijri|night-maghrib-fajr|stepper-duha)$/)
+        .map((el) => el.props.testID),
+    ).toEqual(['stepper-hijri', 'night-maghrib-fajr', 'stepper-duha']);
+  });
+
+  it('keeps the appearance caption off the edge of its card', async () => {
+    await setup();
+    expect(screen.getByText('Auto follows the sky at the masjid.')).toHaveStyle({
+      paddingBottom: 12,
+    });
+  });
+
+  it.each(['appearance', 'reminders', 'times', 'calendar-feed', 'contact', 'about'])(
     'renders the %s section in a grouped card',
     async (name) => {
       await setup();
@@ -283,6 +335,9 @@ describe('SettingsScreen', () => {
   });
 
   describe('add to your calendar', () => {
+    const options = () => screen.getByRole('button', { name: /^Calendar options/ });
+    const openOptions = () => fireEvent.press(options());
+
     const googleFeed = async () => {
       const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
       await fireEvent.press(screen.getByRole('link', { name: 'Subscribe in Google Calendar' }));
@@ -303,6 +358,7 @@ describe('SettingsScreen', () => {
       await setup();
       expect((await googleFeed()).searchParams.get('p')).toBe('fajr,dhuhr,asr,maghrib,isha,jumuah');
 
+      await openOptions();
       await fireEvent(screen.getByTestId('feed-dhuhr'), 'valueChange', false);
       await fireEvent.press(screen.getByTestId('feed-anchor-athan'));
       await fireEvent.press(screen.getByTestId('feed-before-inc'));
@@ -321,8 +377,174 @@ describe('SettingsScreen', () => {
     it('keeps at least one prayer in the calendar', async () => {
       useSettings.getState().updateCalendarFeed({ items: ['fajr'] });
       await setup();
+      await openOptions();
       await fireEvent(screen.getByTestId('feed-fajr'), 'valueChange', false);
       expect(useSettings.getState().calendarFeed.items).toEqual(['fajr']);
+    });
+
+    it('disables the last chosen prayer and says why', async () => {
+      useSettings.getState().updateCalendarFeed({ items: ['jumuah'] });
+      await setup();
+      await openOptions();
+      expect(screen.getByTestId('feed-jumuah').props.disabled).toBe(true);
+      expect(screen.getByTestId('feed-fajr').props.disabled).toBeFalsy();
+      expect(screen.getByText('Keep at least one')).toBeTruthy();
+      expect(screen.queryByText('Replaces Dhuhr on Fridays')).toBeNull();
+
+      await fireEvent(screen.getByTestId('feed-fajr'), 'valueChange', true);
+      expect(screen.getByTestId('feed-jumuah').props.disabled).toBeFalsy();
+      expect(screen.queryByText('Keep at least one')).toBeNull();
+    });
+
+    it('folds the options away behind one row, above the links', async () => {
+      await setup();
+      expect(screen.queryByTestId('feed-fajr')).toBeNull();
+      expect(screen.queryByTestId('feed-before')).toBeNull();
+      expect(options().props.accessibilityState).toMatchObject({ expanded: false });
+      const group = within(screen.getByTestId('settings-group-calendar-feed'));
+      const order = () =>
+        group.getAllByTestId(/^(feed-options|feed-fajr|feed-share)$/).map((el) => el.props.testID);
+      expect(order()).toEqual(['feed-options', 'feed-share']);
+
+      await openOptions();
+      expect(options().props.accessibilityState).toMatchObject({ expanded: true });
+      expect(order()).toEqual(['feed-options', 'feed-fajr', 'feed-share']);
+      expect(screen.getByTestId('feed-options-chevron')).toHaveStyle({
+        transform: [{ rotate: '90deg' }],
+      });
+
+      await openOptions();
+      expect(screen.queryByTestId('feed-fajr')).toBeNull();
+    });
+
+    it.each([
+      [{}, 'All prayers, 5 min before Iqamah, 30 min'],
+      [
+        { items: ['fajr', 'isha'], anchor: 'athan', minutesBefore: 0 },
+        'Fajr, Isha, at the Athan, 30 min',
+      ],
+      [
+        { items: ['jumuah'], minutesBefore: 0, durationMinutes: 45 },
+        'Jumu\u2019ah, at the Iqamah, 45 min',
+      ],
+    ] as const)('sums up the choice %j', async (choice, summary) => {
+      useSettings.getState().updateCalendarFeed(choice as never);
+      await setup();
+      expect(within(options()).getByText(summary)).toBeTruthy();
+    });
+
+    describe('the copy link', () => {
+      const writeText = jest.fn();
+      const clipboard = (value: unknown) =>
+        Object.defineProperty(globalThis.navigator, 'clipboard', { configurable: true, value });
+      let os: { restore: () => void };
+
+      beforeEach(() => {
+        jest.useFakeTimers();
+        os = jest.replaceProperty(Platform, 'OS', 'web');
+        writeText.mockReset().mockResolvedValue(undefined);
+        clipboard({ writeText });
+      });
+      afterEach(() => {
+        os.restore();
+        clipboard(undefined);
+        jest.useRealTimers();
+      });
+
+      const copy = () =>
+        act(async () => {
+          await fireEvent.press(screen.getByTestId('feed-share'));
+        });
+      const wait = (ms: number) =>
+        act(async () => {
+          jest.advanceTimersByTime(ms);
+        });
+
+      it('says it copied, politely, for 2 seconds', async () => {
+        await setup();
+        await copy();
+        expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/api/prayer-times.ics?p='));
+        expect(screen.getByTestId('feed-announce')).toHaveTextContent('Link copied');
+        expect(screen.getByTestId('feed-announce').props['aria-live']).toBe('polite');
+        await wait(1999);
+        expect(screen.getAllByText('Link copied')).toHaveLength(2); // shown and read out
+        await wait(1);
+        expect(screen.getByText('Copy link')).toBeTruthy();
+      });
+
+      it('starts the 2 seconds again on another copy', async () => {
+        await setup();
+        await copy();
+        await wait(1500);
+        await copy();
+        await wait(1500);
+        expect(screen.getAllByText('Link copied')).toHaveLength(2); // shown and read out
+      });
+
+      it('takes it back at once when an option changes', async () => {
+        await setup();
+        await openOptions();
+        for (const change of [
+          () => fireEvent(screen.getByTestId('feed-dhuhr'), 'valueChange', false),
+          () => fireEvent.press(screen.getByTestId('feed-anchor-athan')),
+          () => fireEvent.press(screen.getByTestId('feed-before-inc')),
+          () => fireEvent.press(screen.getByTestId('feed-length-dec')),
+        ]) {
+          await copy();
+          expect(screen.getAllByText('Link copied')).toHaveLength(2); // shown and read out
+          await change();
+          expect(screen.getByText('Copy link')).toBeTruthy();
+        }
+      });
+
+      it('does not claim an old link was copied if an option changed meanwhile', async () => {
+        let finish = () => {};
+        writeText.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+        await setup();
+        await openOptions();
+        await copy();
+        await fireEvent.press(screen.getByTestId('feed-anchor-athan'));
+        await act(async () => finish());
+        expect(screen.getByText('Copy link')).toBeTruthy();
+      });
+
+      it.each([
+        ['the clipboard refuses', () => writeText.mockRejectedValue(new Error('denied'))],
+        ['there is no clipboard', () => clipboard(undefined)],
+      ])('says it couldn\u2019t copy when %s', async (_, arrange) => {
+        arrange();
+        await setup();
+        await copy();
+        expect(screen.getByTestId('feed-announce')).toHaveTextContent(
+          'Couldn\u2019t copy the link',
+        );
+        await wait(2000);
+        expect(screen.getByText('Copy link')).toBeTruthy();
+      });
+
+      it('leaves no timer behind when the screen closes', async () => {
+        await setup();
+        await copy();
+        const clear = jest.spyOn(globalThis, 'clearTimeout');
+        const set = jest.spyOn(globalThis, 'setTimeout');
+        await screen.unmount();
+        expect(clear).toHaveBeenCalled();
+        expect(set.mock.calls.filter((c) => c[1] === 2000)).toEqual([]);
+        clear.mockRestore();
+        set.mockRestore();
+      });
+    });
+
+    it('shares the link on phones, with no copy message', async () => {
+      const share = jest.spyOn(Share, 'share').mockRejectedValue(new Error('closed'));
+      await setup();
+      await act(async () => {
+        await fireEvent.press(screen.getByTestId('feed-share'));
+      });
+      expect(share).toHaveBeenCalled();
+      expect(screen.getByText('Share link')).toBeTruthy();
+      expect(screen.queryByText(/copy the link/)).toBeNull();
+      share.mockRestore();
     });
   });
 });

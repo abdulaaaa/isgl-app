@@ -83,6 +83,9 @@ export function SegmentedControl<T extends string>({
               width: segment,
               borderRadius: tokens.radii.pill,
               backgroundColor: palette.glassStrong,
+              // Without an edge the choice is white on white on the light sky.
+              borderWidth: 1,
+              borderColor: palette.inkFaint,
             },
             thumbStyle,
           ]}

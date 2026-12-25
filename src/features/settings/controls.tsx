@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Linking, Pressable, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 import { Glass } from '../../ui/Glass';
 import { Icon, type IconName } from '../../ui/Icon';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { timeText, tokens, useTheme } from '../../ui/theme';
+import { Toggle } from '../../ui/Toggle';
 
 export function Section({
   title,
@@ -27,8 +28,8 @@ export function Section({
         {title}
       </Text>
       <Glass testID={`settings-group-${name}`} style={{ marginHorizontal: 16 }}>
-        {/* Negative margin clips the last row's hairline inside the card. */}
-        <View style={{ marginBottom: -tokens.hairline, paddingVertical: 4 }}>{children}</View>
+        {/* Negative margin clips the last row's hairline, so nothing may sit below it. */}
+        <View style={{ marginBottom: -tokens.hairline, paddingTop: 4 }}>{children}</View>
       </Glass>
       {footer ? (
         <Text
@@ -70,6 +71,7 @@ export function SwitchRow({
   detail,
   testID,
   indent,
+  disabled,
 }: {
   label: string;
   value: boolean;
@@ -77,6 +79,7 @@ export function SwitchRow({
   detail?: string;
   testID?: string;
   indent?: number;
+  disabled?: boolean;
 }) {
   const { palette, type } = useTheme();
   return (
@@ -85,12 +88,12 @@ export function SwitchRow({
         <Text style={[type.body, { color: palette.ink }]}>{label}</Text>
         {detail ? <Text style={[type.caption, { color: palette.inkMuted }]}>{detail}</Text> : null}
       </View>
-      <Switch
+      <Toggle
         testID={testID}
         accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
-        trackColor={{ true: palette.accent, false: palette.glassStrong }}
+        disabled={disabled}
       />
     </Row>
   );
@@ -130,6 +133,9 @@ export function Stepper({
         justifyContent: 'center',
         borderRadius: 22,
         backgroundColor: palette.glassStrong,
+        // Without an edge these vanish on the light sky.
+        borderWidth: 1,
+        borderColor: palette.inkFaint,
         opacity: enabled ? 1 : 0.35,
       }}
     >
