@@ -2,7 +2,7 @@
 // request well formed, and which errors the app may see.
 import type { z } from 'zod';
 
-import { adminActionSchema, memberActionSchema, type FobErrorCode } from '../../../shared/fobs';
+import { adminActionSchema, memberActionSchema } from '../../../shared/fobs';
 import type { AdminReply, MemberReply } from '../../../shared/fobReplies';
 import { handleAdmin, type AdminDeps } from './admin';
 import { handleMember, type MemberDeps } from './member';
@@ -21,7 +21,7 @@ export type CallErrorCode =
 export class CallError extends Error {
   constructor(
     readonly code: CallErrorCode,
-    readonly reason?: FobErrorCode,
+    readonly reason?: string,
   ) {
     super(reason ?? code);
   }
@@ -37,12 +37,12 @@ export interface CallDeps {
 }
 
 /** A name for the log that cannot contain anyone's data. */
-const label = (e: unknown) => {
+export const label = (e: unknown) => {
   const { name, code } = (e ?? {}) as { name?: unknown; code?: unknown };
   return [name, code].filter((x) => typeof x === 'string' || typeof x === 'number').join(' ');
 };
 
-function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
+export function parse<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
   const parsed = schema.safeParse(data);
   if (!parsed.success) throw new CallError('invalid-argument');
   return parsed.data;
