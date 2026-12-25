@@ -2,6 +2,7 @@
 import { useState, type ComponentProps, type Ref } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { Button } from '../../ui/form';
 import { tokens, useTheme } from '../../ui/theme';
 import { dateWords } from './items';
 import { DayCalendar } from './RangeCalendar';
@@ -15,6 +16,7 @@ export function DateField({
   to,
   error,
   inputRef,
+  onClear,
 }: {
   label: string;
   value: string | null;
@@ -25,6 +27,8 @@ export function DateField({
   to: string;
   error?: string | null;
   inputRef?: Ref<{ focus: () => void }>;
+  /** For days that needn't be chosen. */
+  onClear?: () => void;
 }) {
   const { palette, type } = useTheme();
   const [open, setOpen] = useState(false);
@@ -72,6 +76,16 @@ export function DateField({
               setOpen(false);
             }}
           />
+          {value && onClear ? (
+            <Button
+              kind="quiet"
+              label="Clear this day"
+              onPress={() => {
+                onClear();
+                setOpen(false);
+              }}
+            />
+          ) : null}
         </View>
       ) : null}
     </View>

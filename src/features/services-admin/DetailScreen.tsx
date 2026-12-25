@@ -1,4 +1,5 @@
 // One request: what can be done now, then what they sent, then what has happened.
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Image, Text, View } from 'react-native';
 
@@ -9,6 +10,7 @@ import { Button, Notice, StatusPill, TextField } from '../../ui/form';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { tokens, useTheme } from '../../ui/theme';
 import { ConfirmButton } from '../access/parts';
+import { fromRequest } from '../lists/words';
 import { Panel } from '../access-admin/DetailActions';
 import { Loading, Page } from '../access-admin/parts';
 import { whenText } from '../access-admin/words';
@@ -253,6 +255,7 @@ export default function DetailScreen({ requestId }: { requestId: string }) {
   const r = detail.request;
   const now = new Date();
   const pill = statusPill(r.status);
+  const record = fromRequest(r);
   const sending = { send, busy, failure };
   return (
     <Page title={TITLE}>
@@ -272,6 +275,18 @@ export default function DetailScreen({ requestId }: { requestId: string }) {
       <DetailActions key={`${r.id}:${r.status}`} detail={detail} {...sending} />
       {r.kind === 'space' ? <ThatDay detail={detail} /> : null}
       <Answers request={r} />
+      {record ? (
+        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+          <Button
+            kind="secondary"
+            icon="add"
+            label={record.register === 'stays' ? 'Add to the list of stays' : 'Add to repairs'}
+            onPress={() =>
+              router.push(`/access/lists?list=${record.register}&request=${r.id}` as Href)
+            }
+          />
+        </View>
+      ) : null}
       {'hasPhoto' in r && r.hasPhoto ? <Photo requestId={requestId} {...sending} /> : null}
       <Notes requestId={requestId} events={detail.events} {...sending} />
     </Page>

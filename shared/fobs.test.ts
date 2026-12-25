@@ -461,6 +461,7 @@ describe('manager areas', () => {
       'housing',
       'accounting',
       'media',
+      'parking',
     ]);
     expect(managerAreas({ role: 'lead', areas: [] })).toEqual(MANAGER_AREAS);
     expect(managerAreas({ role: 'manager' })).toEqual(['fobs']);
@@ -475,7 +476,7 @@ describe('manager areas', () => {
     const save = { action: 'saveManager', email: 'sam@example.com', name: 'Sam', role: 'manager' };
     expect(ok(adminActionSchema, { ...save, areas: ['spaces'] })).toBe(true);
     expect(ok(adminActionSchema, { ...save, areas: MANAGER_AREAS })).toBe(true);
-    for (const areas of [[], ['doors'], 'fobs', Array(10).fill('fobs')]) {
+    for (const areas of [[], ['doors'], 'fobs', Array(11).fill('fobs')]) {
       expect(ok(adminActionSchema, { ...save, areas })).toBe(false);
     }
   });
