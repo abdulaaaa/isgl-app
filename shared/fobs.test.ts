@@ -19,6 +19,8 @@ import {
   PermanentStatusSchema,
   SAME_DAY_WINDOW_DAYS,
   VisitStatusSchema,
+  MANAGER_AREAS,
+  managerAreas,
 } from './fobs';
 
 const at = (iso: string) => new Date(iso);
@@ -444,5 +446,26 @@ describe('FobRequestSchema status and kind', () => {
     ['visit', 'approved', true],
   ])('%s with %s: %s', (kind, status, ok) => {
     expect(FobRequestSchema.safeParse({ ...base, kind, status }).success).toBe(ok);
+  });
+});
+
+describe('manager areas', () => {
+  it('gives a lead everything, and a record without areas fobs only', () => {
+    expect(MANAGER_AREAS).toEqual(['fobs', 'maintenance', 'spaces', 'volunteers', 'feedback']);
+    expect(managerAreas({ role: 'lead', areas: [] })).toEqual(MANAGER_AREAS);
+    expect(managerAreas({ role: 'manager' })).toEqual(['fobs']);
+    expect(managerAreas({ role: 'manager', areas: [] })).toEqual([]);
+    expect(managerAreas({ role: 'manager', areas: ['spaces', 'fobs', 'spaces'] })).toEqual([
+      'fobs',
+      'spaces',
+    ]);
+  });
+
+  it('takes one to five known areas with saveManager', () => {
+    const save = { action: 'saveManager', email: 'sam@example.com', name: 'Sam', role: 'manager' };
+    expect(ok(adminActionSchema, { ...save, areas: ['spaces'] })).toBe(true);
+    for (const areas of [[], ['doors'], 'fobs', Array(6).fill('fobs')]) {
+      expect(ok(adminActionSchema, { ...save, areas })).toBe(false);
+    }
   });
 });

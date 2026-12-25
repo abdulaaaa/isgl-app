@@ -259,8 +259,16 @@ describe('home', () => {
     const t = setup({
       portalAccess: async (uid) => (uid === amina.uid ? { active: true, keyFob: true } : null),
     });
-    expect((await t.call(home)).isManager).toBe(true);
-    expect((await t.call(home, bilal)).isManager).toBe(false);
+    expect(await t.call(home)).toMatchObject({ isManager: true, managerAreas: ['fobs'] });
+    expect(await t.call(home, bilal)).toMatchObject({ isManager: false, managerAreas: [] });
+  });
+
+  it('keeps the fobs row from managers of other areas', async () => {
+    const t = setup({ portalAccess: async () => ({ active: true, maintenance: true }) });
+    expect(await t.call(home)).toMatchObject({
+      isManager: false,
+      managerAreas: ['maintenance'],
+    });
   });
 
   it('takes the profile from the latest non-empty values, else the token', async () => {
@@ -826,6 +834,21 @@ describe('deleteAccount', () => {
     t.mem.seed(path, { ...listed, active: false });
     await t.call(erase);
     expect(t.mem.get(path)).toBeNull();
+  });
+
+  it('refuses a listed manager of another area', async () => {
+    const t = withHistory();
+    t.mem.seed(`fobManagers/${personKey('amina@example.com')}`, {
+      email: 'amina@example.com',
+      name: 'Amina Example',
+      role: 'manager',
+      areas: ['feedback'],
+      active: true,
+      by: 'Lead Example',
+      at: NOW,
+    });
+    await expect(t.call(erase)).rejects.toMatchObject({ code: 'manager-account' });
+    expect(t.mem.writes()).toBe(0);
   });
 
   it('refuses a portal manager and changes nothing', async () => {

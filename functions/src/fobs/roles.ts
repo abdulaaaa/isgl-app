@@ -1,7 +1,13 @@
-import { normaliseEmail, type ManagerRole } from '../../../shared/fobs';
+import {
+  MANAGER_AREAS,
+  managerAreas,
+  normaliseEmail,
+  type ManagerArea,
+  type ManagerRole,
+} from '../../../shared/fobs';
 import { FobError, personKey, type FobTx } from './store';
 
-export type FobManager = { uid: string; name: string; role: ManagerRole };
+export type FobManager = { uid: string; name: string; role: ManagerRole; areas: ManagerArea[] };
 
 /** Who is calling, from their verified token. */
 export type ManagerCaller = { uid: string; email: string; emailVerified: boolean };
@@ -9,22 +15,42 @@ export type ManagerCaller = { uid: string; email: string; emailVerified: boolean
 /** Reads the portal's managerAccess/{uid}, or null when there is none. */
 export type PortalAccess = (uid: string) => Promise<unknown>;
 
+/** The portal's permission flags that open each area. */
+const PORTAL_FLAGS: Record<ManagerArea, readonly string[]> = {
+  fobs: ['keyFob'],
+  maintenance: ['maintenance'],
+  spaces: ['roomBooking', 'events'],
+  volunteers: ['volunteer'],
+  feedback: ['fridayFeedback', 'generalRequests'],
+};
+
+export type PortalManager = {
+  name: string;
+  email: string;
+  role: ManagerRole;
+  areas: ManagerArea[];
+};
+
 /**
  * The manager behind a portal managerAccess/{uid} record, or null. The record is untrusted JSON, so
  * only real booleans count. The service dates are for display in the portal; `active` decides
  * access. A Super Admin there is a lead here.
  */
-export function portalManager(
-  access: unknown,
-): { name: string; email: string; role: ManagerRole } | null {
+export function portalManager(access: unknown): PortalManager | null {
   if (typeof access !== 'object' || access === null) return null;
-  const { active, keyFob, role, name, email } = access as Record<string, unknown>;
+  const record = access as Record<string, unknown>;
+  const { active, role, name, email } = record;
   if (active !== true || role === 'System Account') return null;
-  if (role !== 'Super Admin' && keyFob !== true) return null;
+  const lead = role === 'Super Admin';
+  const areas = MANAGER_AREAS.filter(
+    (area) => lead || PORTAL_FLAGS[area].some((flag) => record[flag] === true),
+  );
+  if (areas.length === 0) return null;
   return {
     name: (typeof name === 'string' && name.trim()) || 'Manager',
     email: typeof email === 'string' ? normaliseEmail(email) : '',
-    role: role === 'Super Admin' ? 'lead' : 'manager',
+    role: lead ? 'lead' : 'manager',
+    areas,
   };
 }
 
@@ -34,7 +60,7 @@ export function portalManager(
  * list has never named.
  */
 export async function findManager(
-  tx: FobTx,
+  tx: Pick<FobTx, 'manager'>,
   portalAccess: PortalAccess,
   caller: ManagerCaller,
 ): Promise<(FobManager & { emails: string[] }) | null> {
@@ -42,9 +68,9 @@ export async function findManager(
   const own = email ? await tx.manager(personKey(email)) : null;
   // The list is by email, so an email nobody has proved they own opens nothing.
   if (own) {
-    return own.active && caller.emailVerified
-      ? { uid: caller.uid, name: own.name, role: own.role, emails: [email] }
-      : null;
+    if (!own.active || !caller.emailVerified) return null;
+    const { name, role } = own;
+    return { uid: caller.uid, name, role, areas: managerAreas(own), emails: [email] };
   }
   const portal = portalManager(await portalAccess(caller.uid));
   if (!portal) return null;
@@ -55,12 +81,19 @@ export async function findManager(
     uid: caller.uid,
     name: listed?.name ?? portal.name,
     role: listed?.role ?? portal.role,
+    areas: listed ? managerAreas(listed) : portal.areas,
     emails: [email, portal.email].filter(Boolean),
   };
 }
 
-export async function requireManager(...args: Parameters<typeof findManager>) {
-  const manager = await findManager(...args);
-  if (!manager) throw new FobError('not-manager');
+/** The manager calling, who must look after `area`. */
+export async function requireManager(
+  tx: Pick<FobTx, 'manager'>,
+  portalAccess: PortalAccess,
+  caller: ManagerCaller,
+  area: ManagerArea,
+) {
+  const manager = await findManager(tx, portalAccess, caller);
+  if (!manager?.areas.includes(area)) throw new FobError('not-manager');
   return manager;
 }

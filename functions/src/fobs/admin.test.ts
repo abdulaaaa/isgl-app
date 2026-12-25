@@ -164,10 +164,28 @@ describe('who may act', () => {
     });
   });
 
-  describe.each(refused)('%s', (_label, access) => {
+  const elsewhere = { ...manager, keyFob: false, maintenance: true, email: boss.email };
+  const listed = {
+    email: boss.email,
+    name: 'Amina Example',
+    role: 'manager',
+    active: true,
+    by: 'Lead Example',
+    at: 1,
+    areas: ['maintenance'],
+  };
+  refused.push(
+    ['maintenance only, by the portal', elsewhere],
+    ['maintenance given as a string', { ...manager, keyFob: false, maintenance: 'true' }],
+    // The app's list comes first, so the portal's keyFob does not count.
+    ['maintenance only, by the app list', manager],
+  );
+
+  describe.each(refused)('%s', (label, access) => {
     it.each(actions)('cannot %s', async (action) => {
       const uidForEmail = jest.fn(async () => 'uid-member');
       const t = setup({ portalAccess: async () => access, uidForEmail });
+      if (label.endsWith('app list')) t.seed(`fobManagers/${personKey(boss.email)}`, listed);
       t.addRequest(request('r1'));
       const spies = (['newId', 'allRequests', 'allFobs', 'allManagers', 'events'] as const).map(
         (m) => jest.spyOn(t.store, m),

@@ -30,6 +30,7 @@ const user = { uid: 'u1', email: 'amina@example.com', emailVerified: true, name:
 const home = {
   requests: [],
   isManager: false,
+  managerAreas: [],
   profile: { name: 'Amina Example', phone: '', gender: null },
 };
 const refused = (reason: string) => Object.assign(new Error('x'), { details: { reason } });

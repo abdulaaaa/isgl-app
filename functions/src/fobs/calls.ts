@@ -104,7 +104,9 @@ export function adminCall(
     const caller = { uid: auth.uid, email: email ?? '', emailVerified: email_verified === true };
     if (action.action === 'overview' || action.action === 'list') {
       // handleAdmin checks this again; here it stops anyone else from setting off an import.
-      await deps.admin.store.run((tx) => requireManager(tx, deps.admin.portalAccess, caller));
+      await deps.admin.store.run((tx) =>
+        requireManager(tx, deps.admin.portalAccess, caller, 'fobs'),
+      );
       await freshen(deps);
     }
     return handleAdmin(deps.admin, caller, action);
