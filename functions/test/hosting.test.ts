@@ -18,7 +18,7 @@ it('deploys every function the app calls along with the site', () => {
   const callables = [...index.matchAll(/^export \{ (.+) \} from/gm)].flatMap((m) =>
     m[1]!.split(', '),
   );
-  expect(callables).toHaveLength(4);
+  expect(callables).toHaveLength(5);
   for (const name of callables) expect(scripts['deploy:web']).toContain(`functions:${name},`);
 });
 
@@ -68,7 +68,7 @@ describe('hosting rewrites', () => {
       scripts: Record<string, string>;
     };
     expect(pkg.scripts['deploy:web']).toContain(
-      '--only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,functions:serviceMember,functions:serviceAdmin,hosting',
+      '--only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,functions:serviceMember,functions:serviceAdmin,functions:contentAdmin,hosting',
     );
   });
 });
