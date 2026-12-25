@@ -483,7 +483,7 @@ export type CaseSubmission = Extract<ServiceForm, { answers: unknown }>;
 
 /** Dates in a form that are on the wrong side of today. */
 export const caseDateProblems = (form: CaseSubmission, now: Date) =>
-  wrongDates(form.kind, form.answers, localDate(now));
+  wrongDates(CASE_FORMS[form.kind].questions, form.answers, localDate(now));
 
 /** Checks that depend on today, which a schema can't make. */
 export function dateProblem(

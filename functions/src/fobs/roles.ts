@@ -26,6 +26,7 @@ const PORTAL_FLAGS: Record<ManagerArea, readonly string[]> = {
   housing: [],
   accounting: [],
   media: [],
+  parking: [],
 };
 
 export type PortalManager = {

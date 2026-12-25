@@ -60,6 +60,8 @@ Also optional. Only asking for a space, a reimbursement or an announcement needs
 
 **Public events.** If you allow an event to be announced and it is approved, everyone can see its name, your group, the place, the day and the time in the Calendar and on the screen in the building. Your own name and contact details are never shown. Cancelling the event takes it down.
 
+**Lists ISGL's managers keep.** Managers can keep lists of vehicles allowed to park (plate, name, room and dates), parking violations (plate, place, time and what was wrong), who stays in which room and when, and repairs. Only managers of parking, housing or maintenance can see their own list. These are ISGL's records and aren't linked to your account, so deleting your account doesn't change them. To ask what they hold about you, or to have it removed, contact the office. A removed record is deleted for good.
+
 **Deleting your account** also clears these requests, photos and managers' notes about them, and cancels spaces you have coming up. Requests you sent signed out are cleared too if they used the same email address. Anonymous feedback stays, because nothing links it to you. To have anything else removed, contact the office.
 
 ## Team page
