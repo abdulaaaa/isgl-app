@@ -1,21 +1,21 @@
-import { Link, router, type Href } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { ScrollView, View } from 'react-native';
 
 import type { HomeReply } from '../../../shared/fobReplies';
 import { useAuth } from '../../auth';
 import { fobErrorMessage, fobErrorReason, useMemberHome } from '../../data/fobs';
 import { Button, Notice } from '../../ui/form';
 import { Glass } from '../../ui/Glass';
-import { Icon } from '../../ui/Icon';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { useTabBarClearance } from '../../ui/tabs';
-import { fontFamily, useTheme } from '../../ui/theme';
 import { Account } from './Account';
 import { Earlier, RequestCard } from './cards';
 import { actionsFor, splitRequests } from './items';
+import { MyServices } from './MyServices';
 import { useOnline } from './parts';
+import { NavRow, RowGroup, ServiceRows } from './rows';
 import { SignedOut } from './SignedOut';
 
 export function Loading() {
@@ -30,37 +30,29 @@ export function Loading() {
   );
 }
 
-function ManageRow() {
-  const { palette, type } = useTheme();
+/** The ways in for managers: only those they have. */
+function ManageRows({ areas }: { areas: HomeReply['managerAreas'] }) {
+  const services = areas.some((a) => a !== 'fobs');
+  if (areas.length === 0) return null;
   return (
-    <Glass style={{ marginHorizontal: 16 }}>
-      <Link href={'/access/manage' as Href} asChild>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Manage key fobs"
-          accessibilityHint="Requests, fobs, visitors and managers"
-          style={{
-            minHeight: 68,
-            paddingHorizontal: 20,
-            paddingVertical: 12,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-          }}
-        >
-          <Icon name="key" size={22} color={palette.accent} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
-              Manage key fobs
-            </Text>
-            <Text style={[type.callout, { color: palette.inkMuted }]}>
-              Requests, fobs, visitors and managers
-            </Text>
-          </View>
-          <Icon name="chevron" size={16} color={palette.inkMuted} />
-        </Pressable>
-      </Link>
-    </Glass>
+    <RowGroup title="For managers">
+      {areas.includes('fobs') ? (
+        <NavRow
+          icon="key"
+          label="Manage key fobs"
+          detail="Requests, fobs, visitors and managers"
+          href="/access/manage"
+        />
+      ) : null}
+      {services ? (
+        <NavRow
+          icon="services"
+          label="Manage requests"
+          detail="What people have sent you"
+          href="/access/manage-services"
+        />
+      ) : null}
+    </RowGroup>
   );
 }
 
@@ -69,7 +61,6 @@ function Requests({ data, reload }: { data: HomeReply; reload: () => void }) {
   const next = actionsFor(data.requests);
   return (
     <>
-      {data.isManager ? <ManageRow /> : null}
       {[...fobs, ...visits].map((r) => (
         <RequestCard
           key={r.id}
@@ -128,7 +119,10 @@ function SignedIn({ email }: { email: string | null }) {
       {problem ? (
         <Notice tone="bad" title={problem.title} body={problem.body} action={retry} />
       ) : null}
+      {home.data ? <ManageRows areas={home.data.managerAreas} /> : null}
       {home.data ? <Requests data={home.data} reload={reload} /> : problem ? null : <Loading />}
+      <ServiceRows />
+      <MyServices quiet={problem !== null} />
       <Account email={email} />
     </>
   );
@@ -140,11 +134,14 @@ export function AccessScreen() {
   return (
     <ScreenBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: clearance + 16 }}>
-        <ScreenHeader title="Access" overline="Key fobs and visits" />
+        <ScreenHeader title="Services" overline="Your masjid" />
         {auth.status === 'loading' ? (
           <Loading />
         ) : auth.status === 'signedOut' ? (
-          <SignedOut />
+          <>
+            <ServiceRows />
+            <SignedOut />
+          </>
         ) : (
           // Keyed by account, so nothing on screen carries over to another one.
           <SignedIn key={auth.user.uid} email={auth.user.email} />

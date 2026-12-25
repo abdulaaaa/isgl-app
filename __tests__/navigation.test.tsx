@@ -52,7 +52,7 @@ describe('navigation shell', () => {
 
   it('exposes the five tabs by accessible name', async () => {
     await renderRouter(routes, { initialUrl: '/' });
-    for (const name of ['Today', 'Month', 'Calendar', 'Access', 'Settings']) {
+    for (const name of ['Today', 'Month', 'Calendar', 'Services', 'Settings']) {
       expect(screen.getByRole('button', { name: new RegExp(name) })).toBeTruthy();
     }
   });
