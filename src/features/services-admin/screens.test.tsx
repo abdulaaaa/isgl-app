@@ -281,7 +281,7 @@ const booking = (patch: Partial<ServiceDetailReply['sameDay'][number]> = {}) => 
 describe('details', () => {
   it('shows the answers with labels, and marks an unverified email', async () => {
     serve(maintenance({ urgency: 'safety', emailVerified: false }));
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await open();
     expect(await found('Plumbing')).toBeTruthy();
     expect(screen.getByText(maintenance().details)).toBeTruthy();
