@@ -57,6 +57,13 @@ Maintenance reports, space and event requests, offers to volunteer, and Friday a
 - **Emails** use the same queue as key fobs. Managers of the area get a notice that names nobody, at most 20 a day per area. A typed email address isn't proof of who owns it, so for those the manager decides each time whether to write.
 - **Deleting an account** clears these requests in batches of 100, then the sign-in last, so a failure part way can be tried again.
 
+### Events
+
+- **`meta/events`** is the public list: approved bookings that are events and whose owner agreed to have them listed, plus events managers add themselves. It holds the name, group, place, day and time, never who asked. The Calendar and `/display`, the page for the screen in the building, read it straight from Firestore.
+- It changes in the same transaction as the booking (`functions/src/services/listing.ts`), so cancelling an event or deleting the account behind it takes it off the list at once. Events more than a month old drop off at the next change.
+- An event a manager adds is a space request that starts as approved, so it goes through the same check for double booking.
+- **Booking calendar:** the `bookings` action gives managers of spaces a month of the app's bookings and the older portal's.
+
 ## Information from the masjid
 
 Giving links, Sunday School, documents, the magazine, announcements and the team page. The rules are in `shared/content.ts`, the function in `functions/src/content/`, the pages in `src/features/info/` and `src/features/info-admin/`.

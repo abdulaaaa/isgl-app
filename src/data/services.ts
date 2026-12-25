@@ -18,6 +18,7 @@ import {
   type ServiceMemberAction,
 } from '../../shared/services';
 import { callFunction, onSignedOut, useAuth } from '../auth';
+import { ISGL_EVENTS } from './isglEvents';
 
 const ROOT = 'services';
 /** How often an open request is checked while its screen is showing. */
@@ -139,6 +140,17 @@ export function useServiceList(kind: ServiceKind) {
   });
 }
 
+/** What is booked in a month (YYYY-MM), here and in the older portal. */
+export function useServiceBookings(month: string) {
+  const uid = useUid();
+  return useQuery({
+    ...shared,
+    queryKey: [ROOT, uid, 'admin', 'bookings', month],
+    queryFn: () => admin({ action: 'bookings', month }),
+    enabled: uid !== null,
+  });
+}
+
 export function useServiceDetail(requestId: string) {
   const uid = useUid();
   return useQuery({
@@ -163,7 +175,7 @@ export function useServicePhoto(requestId: string, enabled: boolean) {
 
 export type ServiceChange = Exclude<
   ServiceAdminAction,
-  { action: 'overview' | 'list' | 'detail' | 'photo' }
+  { action: 'overview' | 'list' | 'bookings' | 'detail' | 'photo' }
 >;
 
 /** Any manager change. The reply is the fresh detail, so only the lists are read again. */
@@ -175,15 +187,18 @@ export function useServiceChange() {
     ...once,
     mutationFn: (action: ServiceChange): Promise<ServiceDetailReply> => admin(action),
     onSuccess: (reply, action) => {
-      client.setQueryData([...key, 'detail', action.requestId], reply);
+      client.setQueryData([...key, 'detail', reply.request.id], reply);
       if (action.action === 'removePhoto') {
         client.removeQueries({ queryKey: [...key, 'photo', action.requestId] });
       }
       void client.invalidateQueries({ queryKey: [...key, 'list'] });
+      void client.invalidateQueries({ queryKey: [...key, 'bookings'] });
+      void client.invalidateQueries({ queryKey: ISGL_EVENTS });
       void client.invalidateQueries({ queryKey: [...key, 'overview'] });
     },
     // Someone else may have acted first: show what is true now.
     onError: (_, action) =>
-      void client.invalidateQueries({ queryKey: [...key, 'detail', action.requestId] }),
+      'requestId' in action &&
+      client.invalidateQueries({ queryKey: [...key, 'detail', action.requestId] }),
   });
 }

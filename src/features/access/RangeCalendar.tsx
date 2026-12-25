@@ -46,6 +46,8 @@ export function DayCalendar({
   single = false,
   canPick,
   onPick,
+  notesFor,
+  onMonth,
 }: {
   today: string;
   /** The latest date worth showing. */
@@ -55,6 +57,9 @@ export function DayCalendar({
   single?: boolean;
   canPick: (date: string) => boolean;
   onPick: (date: string) => void;
+  /** What to read out for a day that has something on it, which also gets a dot. */
+  notesFor?: (date: string) => string | null;
+  onMonth?: (month: string) => void;
 }) {
   const { palette, type } = useTheme();
   const first = today.slice(0, 7);
@@ -67,7 +72,10 @@ export function DayCalendar({
       accessibilityLabel={label}
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
-      onPress={() => setMonth(addMonths(month, delta))}
+      onPress={() => {
+        setMonth(addMonths(month, delta));
+        onMonth?.(addMonths(month, delta));
+      }}
       style={{
         width: tokens.minTouchTarget,
         height: tokens.minTouchTarget,
@@ -113,11 +121,13 @@ export function DayCalendar({
             const end = isStart || isEnd;
             const selected = end || (!!range.end && date > range.start! && date < range.end);
             const enabled = canPick(date);
+            const note = notesFor?.(date);
             const notes = [
               longDate(date),
               ...(date === today ? ['today'] : []),
               ...(isStart && !single ? ['first day'] : []),
               ...(isEnd && !single ? ['last day'] : []),
+              ...(note ? [note] : []),
             ];
             return (
               <Pressable
@@ -149,6 +159,18 @@ export function DayCalendar({
                 >
                   {gDay}
                 </Text>
+                {note ? (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      bottom: 4,
+                      width: 6,
+                      height: 6,
+                      borderRadius: 3,
+                      backgroundColor: end ? palette.accentInk : palette.accent,
+                    }}
+                  />
+                ) : null}
               </Pressable>
             );
           })}

@@ -144,11 +144,23 @@ describe.each([
     [
       { action: 'overview' },
       { action: 'list', kind: 'space' },
+      { action: 'bookings', month: '2026-10' },
       { action: 'detail', ...id },
       { action: 'photo', ...id },
       { action: 'removePhoto', ...id },
       { action: 'setStatus', ...id, status: 'fixed', emailThem: false },
       { action: 'approveSpace', ...id },
+      {
+        action: 'addEvent',
+        event: {
+          eventName: 'Quran night',
+          space: 'mainHall',
+          date: '2026-10-09',
+          start: '19:00',
+          end: '20:30',
+          listPublicly: true,
+        },
+      },
       { action: 'declineSpace', ...id, message: 'Already in use' },
       { action: 'cancelSpaceFor', ...id, message: 'Building closed' },
       { action: 'addNote', ...id, note: 'Called' },

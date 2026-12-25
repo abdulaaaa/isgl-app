@@ -390,7 +390,7 @@ export function SpaceForm({ sender, form, submitRef }: Props) {
             <Card>
               <SwitchRow
                 label="You may announce it"
-                detail="If it is approved, ISGL may list it as an upcoming event."
+                detail="If it is approved, everyone can see its name, your group, the place, day and time."
                 value={listPublicly}
                 onValueChange={setListPublicly}
               />

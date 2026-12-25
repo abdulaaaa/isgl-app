@@ -9,7 +9,7 @@ import type { ServiceKind } from '../../../shared/services';
 import { useAuth } from '../../auth';
 import { serviceErrorMessage, useServiceList, useServiceOverview } from '../../data/services';
 import { BackBar } from '../../ui/BackBar';
-import { Notice, StatusPill, TextField } from '../../ui/form';
+import { Button, Notice, StatusPill, TextField } from '../../ui/form';
 import { Icon } from '../../ui/Icon';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { fontFamily, useTheme } from '../../ui/theme';
@@ -218,6 +218,22 @@ function Queue({
         >
           Nothing needs doing.
         </Text>
+      ) : null}
+      {kind === 'space' && list.data && !searching ? (
+        <View style={{ paddingHorizontal: 16, gap: 12 }}>
+          <Button
+            kind="secondary"
+            icon="calendar"
+            label="See all bookings"
+            onPress={() => router.push('/access/manage-services/bookings' as Href)}
+          />
+          <Button
+            kind="secondary"
+            icon="add"
+            label="Add an event"
+            onPress={() => router.push('/access/manage-services/new' as Href)}
+          />
+        </View>
       ) : null}
       <View style={{ height: 12 }} />
     </View>
