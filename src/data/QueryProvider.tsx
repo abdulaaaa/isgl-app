@@ -18,7 +18,7 @@ import { setupReactQueryEnvironment } from './useMonthSchedule';
 /** A source whose every call fails with the config error (surfaces as an error state, no crash). */
 function failingSource(error: unknown): ScheduleSource {
   const fail = () => Promise.reject(error);
-  return { getMonth: fail, getSyncMeta: fail };
+  return { getMonth: fail, getSyncMeta: fail, getContent: fail };
 }
 
 /** `live` is true only for the real backend, which is the only time there is one to refresh. */
