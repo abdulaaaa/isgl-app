@@ -17,6 +17,8 @@ initializeApp();
 export { contentAdmin } from './content/functions';
 // Key fobs: called by the app's Services tab.
 export { fobAdmin, fobMember } from './fobs/functions';
+// Parking, housing, repairs and staff links: kept by managers.
+export { registerAdmin } from './registers/functions';
 // Maintenance, space, volunteer and feedback requests: also called by the Services tab.
 export { serviceAdmin, serviceMember } from './services/functions';
 

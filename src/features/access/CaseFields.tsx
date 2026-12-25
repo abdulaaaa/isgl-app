@@ -32,7 +32,7 @@ import {
 } from './serviceForms';
 import type { FormState } from './ServiceScreen';
 
-const field = (key: string) => `answers.${key}`;
+export const field = (key: string) => `answers.${key}`;
 
 /** The order on screen, for putting the cursor on the first mistake. */
 export const caseOrder = (kind: CaseKind) => [
@@ -40,7 +40,7 @@ export const caseOrder = (kind: CaseKind) => [
   ...['details', 'photo', 'name', 'email', 'phone'],
 ];
 
-const WRONG: Record<Question['type'], string> = {
+export const WRONG: Record<Question['type'], string> = {
   text: 'Write an answer.',
   long: 'Write an answer.',
   choice: 'Choose one.',
@@ -58,7 +58,8 @@ export function caseMessage(kind: CaseKind, wrong: string): string | null {
   return WRONG[q.type];
 }
 
-function Answer({
+/** One question, as the control that suits it. */
+export function Answer({
   question: q,
   value,
   onChange,
@@ -69,13 +70,15 @@ function Answer({
   question: Question;
   value: string | undefined;
   onChange: (value: string) => void;
-  form: FormState;
+  form: Pick<FormState, 'errors' | 'ref'>;
   today: string;
   /** For an end: the start it has to follow. */
   after: string | undefined;
 }) {
   const name = field(q.key);
   const shared = { label: q.label, inputRef: form.ref(name), error: form.errors[name] };
+  // A car or a tenant may be allowed for years.
+  const reach = q.type === 'date' && q.when === 'any' ? 4 : 1;
   switch (q.type) {
     case 'choice':
       return (
@@ -99,8 +102,9 @@ function Answer({
           value={value || null}
           onChange={(d) => onChange(d ?? '')}
           today={today}
-          from={q.when === 'past' ? addLocalDays(today, -MAX_DAYS_AHEAD) : (after ?? today)}
-          to={q.when === 'past' ? today : addLocalDays(today, MAX_DAYS_AHEAD)}
+          onClear={q.required ? undefined : () => onChange('')}
+          from={after ?? (q.when === 'upcoming' ? today : addLocalDays(today, -MAX_DAYS_AHEAD))}
+          to={q.when === 'past' ? today : addLocalDays(today, MAX_DAYS_AHEAD * reach)}
         />
       );
     case 'time':

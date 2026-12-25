@@ -27,7 +27,7 @@ export type Question = {
 } & (
   | { type: 'text' | 'long' | 'time' | 'number' | 'money' }
   /** `upcoming` can't be before today, `past` can't be after it. */
-  | { type: 'date'; when: 'upcoming' | 'past' }
+  | { type: 'date'; when: 'upcoming' | 'past' | 'any' }
   | { type: 'choice'; options: Options }
 );
 
@@ -287,11 +287,15 @@ export function wrongAnswers(kind: CaseKind, answers: Answers): string[] {
 }
 
 /** Dates on the wrong side of today, which a schema can't check. */
-export function wrongDates(kind: CaseKind, answers: Answers, today: string): string[] {
-  return CASE_FORMS[kind].questions
+export function wrongDates(
+  questions: readonly Question[],
+  answers: Answers,
+  today: string,
+): string[] {
+  return questions
     .filter((q) => {
       const answer = answers[q.key];
-      if (q.type !== 'date' || !answer) return false;
+      if (q.type !== 'date' || q.when === 'any' || !answer) return false;
       return q.when === 'upcoming' ? answer < today : answer > today;
     })
     .map((q) => q.key);

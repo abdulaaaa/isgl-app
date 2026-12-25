@@ -73,6 +73,18 @@ Nikah, Janazah, temporary housing, reimbursements, announcement requests and the
 - An event a manager adds is a space request that starts as approved, so it goes through the same check for double booking.
 - **Booking calendar:** the `bookings` action gives managers of spaces a month of the app's bookings and the older portal's.
 
+## Lists managers keep
+
+Allowed vehicles, parking violations, rooms, stays, repairs and staff links. `REGISTERS` in `shared/registers.ts` describes each one: who keeps it and its fields. The server checks records against it (`functions/src/registers/`) and the app draws the lists and forms from it (`src/features/lists/`), so a new list is mostly a new entry there.
+
+- **`registerAdmin`** (`list`, `save`, `remove`) checks the manager's area on every call. Every manager may read staff links and only leads change them. `parking`, like the other private areas, is given out only by a lead in this app.
+- **Collections**, closed to clients: `registers/{register}/records` and `registerEvents`, which says who changed which list and when, never what it held. Removing a record deletes it.
+- **Versions:** a change names the version it was made from, so two managers can't overwrite each other unseen. New ids are chosen by the app, so sending again after a lost reply can't add twice.
+- **One vehicle, one record:** a vehicle's id is its state and plate. They can't be edited, only removed and added again.
+- **Rooms:** saving a stay reads the room's other stays and writes to the room in one transaction, so two saves at once can't both take it. Someone may arrive on the day another leaves. A room that has stays can't be removed.
+- A list sends its 2,000 most recently changed records and says so when there are more.
+- The older portal's lists have not been copied here.
+
 ## Information from the masjid
 
 Giving links, Sunday School, documents, the magazine, announcements and the team page. The rules are in `shared/content.ts`, the function in `functions/src/content/`, the pages in `src/features/info/` and `src/features/info-admin/`.

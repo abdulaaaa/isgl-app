@@ -10,6 +10,7 @@ import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { useTabBarClearance } from '../../ui/tabs';
+import { listsDetail } from '../lists/words';
 import { InfoRows } from '../info/InfoRows';
 import { Account } from './Account';
 import { Earlier, RequestCard } from './cards';
@@ -33,7 +34,8 @@ export function Loading() {
 
 /** The ways in for managers: only those they have. */
 function ManageRows({ areas, isLead }: { areas: HomeReply['managerAreas']; isLead: boolean }) {
-  const services = areas.some((a) => a !== 'fobs');
+  // Parking has a list, but nobody sends requests about it.
+  const services = areas.some((a) => a !== 'fobs' && a !== 'parking');
   if (areas.length === 0) return null;
   return (
     <RowGroup title="For managers">
@@ -53,6 +55,7 @@ function ManageRows({ areas, isLead }: { areas: HomeReply['managerAreas']; isLea
           href="/access/manage-services"
         />
       ) : null}
+      <NavRow icon="document" label="Lists" detail={listsDetail(areas)} href="/access/lists" />
       {isLead ? (
         <NavRow
           icon="edit"

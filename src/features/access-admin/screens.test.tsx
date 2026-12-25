@@ -816,7 +816,7 @@ describe('managers', () => {
     answer(true, () => ({ managers: [lead, sam], canEdit: true }));
     await show(<ManagersScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Add a manager' }));
-    expect(screen.getAllByRole('switch')).toHaveLength(9);
+    expect(screen.getAllByRole('switch')).toHaveLength(10);
     expect(chosen()).toEqual(['Key fobs']);
     await type('Name', 'Kim Example');
     await type('Email', 'kim@example.com');
