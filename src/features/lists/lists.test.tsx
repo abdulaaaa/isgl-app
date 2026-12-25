@@ -72,7 +72,8 @@ function server({
   areas = ['parking', 'housing', 'maintenance'],
   isLead = false,
   full = false,
-}: { areas?: ManagerArea[]; isLead?: boolean; full?: boolean } = {}) {
+  notCopied = 0,
+}: { areas?: ManagerArea[]; isLead?: boolean; full?: boolean; notCopied?: number } = {}) {
   mockCall.mockImplementation(async (fn: string, sent: Sent) => {
     if (fn === 'fobMember') {
       return {
@@ -85,7 +86,7 @@ function server({
       } satisfies HomeReply;
     }
     if (fn === 'serviceAdmin') return detail(maintenance());
-    if (sent.action === 'list') return { records: lists[sent.register!] ?? [], full };
+    if (sent.action === 'list') return { records: lists[sent.register!] ?? [], full, notCopied };
     return onChange(sent);
   });
 }
@@ -171,8 +172,9 @@ describe('vehicles', () => {
   });
 
   it('never lets an incomplete list look complete', async () => {
-    server({ full: true });
+    server({ full: true, notCopied: 2 });
     await show();
+    expect(await screen.findByText(/^2 records in the older portal/)).toBeTruthy();
     expect(await screen.findByText('This isn\u2019t the whole list')).toBeTruthy();
   });
 

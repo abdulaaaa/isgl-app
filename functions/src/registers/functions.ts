@@ -6,12 +6,14 @@ import type { FobManagerRecord } from '../../../shared/fobs';
 import { RegisterRecordSchema, type Register } from '../../../shared/registers';
 import { CallError } from '../fobs/calls';
 import { callableOptions, readPortal } from '../portal';
+import { copyFromPortal, type CopyState } from './portalCopy';
 import { registerCall, type RegisterDeps } from './registers';
 
 /** registers/{register}/records and registerEvents are closed to the app. */
 function registerDeps(): RegisterDeps {
   const db = getFirestore();
   const records = (register: Register) => db.collection(`registers/${register}/records`);
+  const copies = db.collection('registerCopies');
   // Drops the room's own bookkeeping.
   const read = (data: unknown) => RegisterRecordSchema.parse(data);
   return {
@@ -38,6 +40,29 @@ function registerDeps(): RegisterDeps {
     list: async (register, max) =>
       (await records(register).orderBy('updatedAt', 'desc').limit(max).get()).docs.map((d) =>
         read(d.data()),
+      ),
+    copy: (register) =>
+      copyFromPortal(
+        {
+          run: (fn) =>
+            db.runTransaction((t) =>
+              fn({
+                state: async (r) =>
+                  ((await t.get(copies.doc(r))).data() as CopyState | undefined) ?? null,
+                putState: (r, s) => void t.set(copies.doc(r), s),
+                stored: async (r, id) => {
+                  const doc = await t.get(records(r).doc(id));
+                  return doc.exists
+                    ? { ...read(doc.data()), source: doc.get('source') as string | undefined }
+                    : null;
+                },
+                put: (r, record) => void t.set(records(r).doc(record.id), record),
+              }),
+            ),
+          readPortal,
+          now: () => Date.now(),
+        },
+        register,
       ),
     now: () => Date.now(),
     portalAccess: (uid) => readPortal(`managerAccess/${uid}`),

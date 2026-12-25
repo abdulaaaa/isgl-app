@@ -48,6 +48,7 @@ function setup() {
   const docs = new Map<string, RegisterRecord>();
   const events: RegisterEvent[] = [];
   const touched: string[] = [];
+  const copied: string[] = [];
   const all = (register: Register) =>
     [...docs].filter(([k]) => k.startsWith(`${register}/`)).map(([, r]) => r);
   const deps: RegisterDeps = {
@@ -62,6 +63,10 @@ function setup() {
         addEvent: (e) => void events.push(e),
       }),
     list: async (register, max) => all(register).slice(0, max),
+    copy: async (register) => {
+      copied.push(register);
+      return 0;
+    },
     now: () => NOW,
     portalAccess: async (uid) =>
       uid === 'boss' ? { active: true, role: 'Super Admin', name: 'Boss' } : null,
@@ -73,6 +78,8 @@ function setup() {
     docs,
     events,
     touched,
+    copied,
+    deps,
     call,
     save: (
       register: Register,
@@ -133,6 +140,8 @@ describe('who may use a list', () => {
       await expect(t.save(register, { who })).rejects.toMatchObject(refusal('not-manager'));
       await expect(t.remove(register, 1, who)).rejects.toMatchObject(refusal('not-manager'));
     }
+    // Nobody else can make the server read the portal.
+    expect(t.copied).toEqual([]);
     await expect(t.call(undefined, { action: 'list', register })).rejects.toMatchObject({
       code: 'unauthenticated',
     });
@@ -274,6 +283,19 @@ describe('rooms and stays', () => {
     await t.remove('rooms', 2);
     expect(t.docs.size).toBe(0);
   });
+});
+
+it('ignores stays that have ended, and still opens the list when the portal can\u2019t be read', async () => {
+  const t = setup();
+  await t.save('rooms');
+  const old = { ...stay, from: '2026-12-01', until: '2026-12-23' };
+  await t.save('stays', { id: 'old-stay', values: old });
+  await t.save('stays', { values: { ...stay, from: '2026-12-20' } });
+  t.deps.copy = () => Promise.reject(new Error('Amina'));
+  await expect(t.call(boss, { action: 'list', register: 'stays' })).resolves.toMatchObject({
+    notCopied: 0,
+  });
+  expect(JSON.stringify((t.deps.warn as jest.Mock).mock.calls)).not.toContain('Amina');
 });
 
 it('says who changed what, without saying what it held', async () => {
