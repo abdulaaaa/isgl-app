@@ -23,7 +23,7 @@ This part is optional. You sign in with Google, which gives ISGL your name, emai
 
 **What is stored**, in ISGL's Firebase project:
 
-- what you enter in a request: name, phone number, reason, note, and for a visit the dates, number of people and purpose
+- what you enter in a request: name, phone number, gender (for a key fob), reason, note, and for a visit the dates, number of people and purpose
 - your email address
 - the fob number you hold, when it was handed over and when it ends
 - a history of each request (approved, handed over, reported lost and so on). It names the manager who acted but not the member. Managers can add notes to it.
@@ -32,7 +32,7 @@ If you asked for a fob or a visit in the ISGL Community Portal, the app brings o
 
 **Who can see it:** you see your own requests. ISGL's key fob managers see all requests. If you are a manager, the other managers see your name and email. The database itself is closed to everyone, and ISGL's server checks who is asking each time. ISGL may email you when a request changes.
 
-**Deleting your account:** open Access and choose "Delete my account". This removes your sign-in and your name, email, phone number and notes from your requests. Three things stay:
+**Deleting your account:** open Access and choose "Delete my account". This removes your sign-in and your name, email, phone number, gender and notes from your requests. Three things stay:
 
 - If you still hold a fob, its record stays until the fob is returned or closed, because it opens the door. Your details are then removed.
 - The history stays, without your name. A note written by a manager stays as written.

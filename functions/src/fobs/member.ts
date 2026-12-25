@@ -218,7 +218,11 @@ async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
         .filter((r) => !isRepeat(r, fobs.get(r.id)))
         .map((r) => view(r, fobs.get(r.id)?.fob ?? null, now)),
       isManager,
-      profile: { name: latest('name') ?? me.name, phone: latest('phone') ?? '' },
+      profile: {
+        name: latest('name') ?? me.name,
+        phone: latest('phone') ?? '',
+        gender: requests.find((r) => r.gender)?.gender ?? null,
+      },
       canViewPinToday: blocked ? null : (requests.find((r) => !pinRefusal(r, now))?.id ?? null),
     };
   });
@@ -262,6 +266,7 @@ function requestFob(
       reason: action.reason,
       name: action.name,
       phone: action.phone,
+      gender: action.gender,
       note: action.note ?? '',
     });
     tx.putRequest(created);

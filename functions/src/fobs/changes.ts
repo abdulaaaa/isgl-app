@@ -11,6 +11,7 @@ export function scrubRequest(r: FobRequest): FobRequest {
     name: '',
     email: '',
     phone: '',
+    gender: null,
     note: '',
     purpose: null,
     message: null,

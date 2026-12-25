@@ -2,8 +2,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { GENDERS, type Gender } from '../../../shared/fobs';
 import { useAuth } from '../../auth';
 import { fobErrorMessage, fobErrorReason, useAdminOverview } from '../../data/fobs';
+import { ChoiceField } from '../../ui/ChoiceField';
 import { Button, Notice, TextField } from '../../ui/form';
 import { check, type FieldErrors } from './check';
 import { Panel } from './DetailActions';
@@ -18,6 +20,7 @@ export default function HandOverScreen() {
   // Asked only to hear whether the server counts this person as a manager.
   const overview = useAdminOverview();
   const [form, setForm] = useState(BLANK);
+  const [gender, setGender] = useState<Gender | null>(null);
   const [end, setEnd] = useState<EndDateInput>(NO_END);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [done, setDone] = useState(false);
@@ -54,6 +57,7 @@ export default function HandOverScreen() {
       fobNumber: form.fobNumber,
       email: optional(form.email),
       phone: optional(form.phone),
+      gender: gender ?? undefined,
       note: optional(form.note),
       expiresAt: 'date' in date ? (date.date ?? undefined) : undefined,
     };
@@ -100,6 +104,13 @@ export default function HandOverScreen() {
           keyboardType="phone-pad"
           maxLength={20}
           {...field('phone')}
+        />
+        <ChoiceField
+          label="Gender (optional)"
+          options={GENDERS}
+          value={gender}
+          onChange={setGender}
+          onClear={() => setGender(null)}
         />
         <EndDateField value={end} onChange={setEnd} error={errors.expiresAt} />
         <TextField

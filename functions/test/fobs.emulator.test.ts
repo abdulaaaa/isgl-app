@@ -112,10 +112,15 @@ afterAll(async () => {
 });
 
 it('takes a request from asking to revoking', async () => {
-  const { request } = await amina.member({ action: 'requestFob', ...contact, reason: 'new' });
+  const { request } = await amina.member({
+    action: 'requestFob',
+    ...contact,
+    gender: 'female',
+    reason: 'new',
+  });
   expect(request.status).toBe('pending');
   await expect(
-    amina.member({ action: 'requestFob', ...contact, reason: 'new' }),
+    amina.member({ action: 'requestFob', ...contact, gender: 'female', reason: 'new' }),
   ).rejects.toMatchObject(refusal('already-open'));
 
   const { requests } = await boss.manage<RequestsReply>({ action: 'list', view: 'requests' });
@@ -156,6 +161,7 @@ it('gives one fob number to one person when two managers act at once', async () 
   const [x, y] = await Promise.all([person('Xena'), person('Yusuf')]);
   const ask = {
     action: 'requestFob',
+    gender: 'female',
     name: 'X Example',
     phone: '7655550103',
     reason: 'new',
@@ -201,7 +207,7 @@ it('refuses an unverified email, even one that matches a portal record', async (
   const faker = await person('Bilal2', false);
   for (const action of [
     { action: 'home' },
-    { action: 'requestFob', ...contact, reason: 'new' },
+    { action: 'requestFob', ...contact, gender: 'female', reason: 'new' },
   ] as MemberAction[]) {
     await expect(faker.member(action)).rejects.toMatchObject(refusal('unverified-email'));
   }
@@ -285,6 +291,7 @@ it("deletes a member's account and details", async () => {
   const leaver = await person('Leaver');
   await leaver.member({
     action: 'requestFob',
+    gender: 'female',
     name: 'Leaver Example',
     phone: '765-555-0109',
     reason: 'new',
