@@ -340,6 +340,25 @@ describe('the lists managers keep', () => {
       });
     await Promise.all([manager(rooms, ['housing']), manager(cars, ['parking'])]);
 
+    // The portal's own rooms and stays come along, overlapping history and all, once each.
+    const past = {
+      room: '7',
+      name: 'Past Example',
+      startDate: '2026-01-01',
+      endDate: '2026-02-01',
+    };
+    await portal.ref('housingDirectory').set({
+      rooms: { 'Room 7': { room: '7', active: true } },
+      stays: { a: past, b: { ...past, name: 'Other Example' }, c: { name: 'No Dates' } },
+    });
+    const list = (register: string) => rooms.lists<RegisterListReply>({ action: 'list', register });
+    const [room] = (await list('rooms')).records;
+    // Two managers opening it at once must not copy twice.
+    await Promise.all([list('stays'), list('stays')]);
+    const stays = await list('stays');
+    expect(stays).toMatchObject({ notCopied: 1 });
+    expect(stays.records.map((r) => r.values.room)).toEqual([room!.id, room!.id]);
+
     await rooms.lists(save('rooms', 'room-1', { name: '101' }));
     const race = await Promise.allSettled(
       ['stay-1', 'stay-2', 'stay-3'].map((id) => rooms.lists(save('stays', id, stay()))),
@@ -360,8 +379,8 @@ describe('the lists managers keep', () => {
     await expect(
       cars.lists(save('vehicles', 'IN-ABC123', { ...car, name: 'Other Example' })),
     ).rejects.toMatchObject(refusal('exists'));
-    const list = await cars.lists<RegisterListReply>({ action: 'list', register: 'vehicles' });
-    expect(list).toMatchObject({ full: false, records: [{ values: { plate: 'ABC123' } }] });
+    const allowed = await cars.lists<RegisterListReply>({ action: 'list', register: 'vehicles' });
+    expect(allowed).toMatchObject({ full: false, records: [{ values: { plate: 'ABC123' } }] });
 
     for (const [who, register] of [
       [cars, 'stays'],
@@ -382,6 +401,7 @@ describe('the lists managers keep', () => {
       'registers/vehicles/records',
       'registers/stays/records',
       'registerEvents',
+      'registerCopies',
     ]) {
       await expect(getDocs(collection(cars.firestore, path))).rejects.toMatchObject({
         code: 'permission-denied',
