@@ -57,6 +57,18 @@ Maintenance reports, space and event requests, offers to volunteer, and Friday a
 - **Emails** use the same queue as key fobs. Managers of the area get a notice that names nobody, at most 20 a day per area. A typed email address isn't proof of who owns it, so for those the manager decides each time whether to write.
 - **Deleting an account** clears these requests in batches of 100, then the sign-in last, so a failure part way can be tried again.
 
+## Information from the masjid
+
+Giving links, Sunday School, documents, the magazine, announcements and the team page. The rules are in `shared/content.ts`, the function in `functions/src/content/`, the pages in `src/features/info/` and `src/features/info-admin/`.
+
+- **`meta/content`** is the published copy. Everyone reads it straight from Firestore, one read when the app opens, and it is kept for offline use. Until a lead first saves something it doesn't exist, and the app shows `DEFAULT_CONTENT`.
+- **`content/current`** is what leads edit, with what is hidden. It is closed to clients, like `contentEvents`, the record of who changed what.
+- **`contentAdmin`** (`read`, `save`) is for leads only. A save replaces one section and writes all three in one transaction. It names the version it was edited from, so two leads can't overwrite each other unseen.
+- `published()` alone decides what goes out. An announcement whose last day has passed is hidden by the app at once and leaves the published copy at the next save. One with a later first day is already in the published copy, so it isn't secret.
+- Links must be plain `https`. The Give page waits for the current links rather than showing older ones, because they take money.
+- Documents and magazine issues are links to files kept elsewhere, such as Google Drive. There is no file storage.
+- The history keeps no copy of the team section, so removing a person really removes them.
+
 ## Time handling
 
 - Times are stored as local wall-clock `HH:mm` and resolved per day into instants in `America/Indiana/Indianapolis`.

@@ -176,7 +176,14 @@ function Team({ team }: { team: PublishedContent['team'] }) {
   ));
 }
 
-export function AnnouncementCard({ announcement: a }: { announcement: OpenAnnouncement }) {
+export function AnnouncementCard({
+  announcement: a,
+  lines,
+}: {
+  announcement: OpenAnnouncement;
+  /** Shows only this many lines of the message. */
+  lines?: number;
+}) {
   const { palette, type } = useTheme();
   return (
     <Glass style={card} testID="announcement">
@@ -187,7 +194,11 @@ export function AnnouncementCard({ announcement: a }: { announcement: OpenAnnoun
         <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
           {a.title}
         </Text>
-        {a.body ? <Text style={[type.body, { color: palette.ink }]}>{a.body}</Text> : null}
+        {a.body ? (
+          <Text numberOfLines={lines} style={[type.body, { color: palette.ink }]}>
+            {a.body}
+          </Text>
+        ) : null}
       </View>
       {a.linkUrl ? (
         <Button

@@ -58,6 +58,10 @@ Also optional. Only asking for a space needs a Google sign-in.
 
 **Deleting your account** also clears these requests and photos, and cancels spaces you have coming up. Requests you sent signed out are cleared too if they used the same email address. Anonymous feedback stays, because nothing links it to you. To have anything else removed, contact the office.
 
+## Team page
+
+ISGL can choose to show a page with the names, roles and, optionally, email addresses of the people who serve it. It is off until a lead turns it on. Anyone can see what is on it. A lead can remove a person at any time, and no copy of their details is kept in the app's history. A device that is offline may show the page as it last saw it.
+
 ## Location
 
 The app does **not** use your location. Sun, moon and calculated times are computed for the masjid's fixed coordinates.

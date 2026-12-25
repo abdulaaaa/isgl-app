@@ -176,6 +176,14 @@ describe('ways in', () => {
     expect(router.push).toHaveBeenCalledWith('/access/info?page=announcements');
   });
 
+  it('cuts a long message short on Today, with a way to read it all', async () => {
+    const announcements = [news('a', { body: 'word '.repeat(60) })];
+    await show(<TodayAnnouncements date={TODAY} />, publish({ announcements }));
+    expect((await screen.findByText(/^word word/)).props.numberOfLines).toBe(3);
+    await press('Read more');
+    expect(router.push).toHaveBeenCalledWith('/access/info?page=announcements');
+  });
+
   it('knows a site only by its real name', () => {
     expect(linkIcon('https://chat.whatsapp.com/x')).toBe('chat');
     expect(linkIcon('https://notwhatsapp.com/x')).toBe('globe');
