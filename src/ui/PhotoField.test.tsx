@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 import { useState, type ReactNode } from 'react';
 
 import { pickPhoto, preloadPhotoTools, preparePhoto } from './photo';
@@ -123,4 +124,15 @@ it('still lets someone try if loading ahead failed', async () => {
   await render(<Harness />, { wrapper });
   await press();
   expect(changes).toHaveBeenLastCalledWith('QUJD');
+});
+
+it('can be tried again in a browser that never says the chooser was closed', async () => {
+  const web = jest.replaceProperty(Platform, 'OS', 'web');
+  pick.mockReturnValueOnce(new Promise(() => undefined));
+  await render(<Harness />, { wrapper });
+  await press();
+  expect(chooser()).toBeEnabled();
+  await press();
+  expect(changes).toHaveBeenLastCalledWith('QUJD');
+  web.restore();
 });

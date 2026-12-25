@@ -22,7 +22,7 @@ export function PhotoField({
 }) {
   const { palette, type } = useTheme();
   const [ready, setReady] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState<'choosing' | 'preparing' | null>(null);
   const [failed, setFailed] = useState(false);
   const [focused, setFocused] = useState(false);
   const mounted = useRef(true);
@@ -46,12 +46,13 @@ export function PhotoField({
   }, []);
 
   const choose = async () => {
-    setBusy(true);
+    setStep('choosing');
     setFailed(false);
     let uri: string | null = null;
     try {
       uri = await pickPhoto();
       if (uri !== null && mounted.current) {
+        setStep('preparing');
         const photo = await preparePhoto(uri);
         if (mounted.current) change.current(photo);
       }
@@ -59,12 +60,14 @@ export function PhotoField({
       if (mounted.current) setFailed(true);
     } finally {
       if (uri !== null) forgetPhoto(uri);
-      if (mounted.current) setBusy(false);
+      if (mounted.current) setStep(null);
     }
   };
 
   const shownError = failed ? UNUSABLE : error;
-  const off = !ready || busy;
+  const busy = step === 'preparing';
+  // Some browsers never say that the chooser was closed, so there the button keeps working.
+  const off = !ready || busy || (step === 'choosing' && Platform.OS !== 'web');
   const text = busy ? 'Preparing photo\u2026' : 'Choose a photo';
   return (
     <View style={{ gap: 6 }}>
