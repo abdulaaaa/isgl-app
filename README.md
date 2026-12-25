@@ -74,7 +74,9 @@ The function and Firestore live in ISGL's Firebase project (`.firebaserc`).
 2. Store the Khutbah sheet's CSV export URL as a secret. The repo is public and the sheet has other tabs, so the link stays out of the code:
    `cd functions && npx firebase functions:secrets:set KHUTBAH_SHEET_CSV_URL`
    The value has the form `https://docs.google.com/spreadsheets/d/<sheet id>/export?format=csv&gid=<schedule tab id>`, and the sheet must be shared as "anyone with the link can view". An empty value turns khateeb names off.
-3. Deploy the function only: `cd functions && npm run deploy`
+3. Store the mailbox the app sends email from, as its address, a space, then a Google app password (the account needs 2-Step Verification). Deploying fails without it:
+   `cd functions && npx firebase functions:secrets:set MAIL_LOGIN`
+4. Deploy the function only: `cd functions && npm run deploy`
 
 > **Firestore rules:** the project is shared with other ISGL services. The Firestore database was created for this app (Dec 2026), and `firestore.rules` denies everything except public reads of `schedules` and `meta`. **Before any rules deploy, check the live rules in the Firebase console.** If another service has added rules, merge this file's `schedules` and `meta` blocks into them instead of overwriting.
 >
