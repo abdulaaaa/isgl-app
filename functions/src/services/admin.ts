@@ -354,7 +354,7 @@ function removePhoto(deps: AdminDeps, caller: ManagerCaller, id: string) {
   });
 }
 
-/** Removes the personal details of a finished request. The history stays, naming nobody. */
+/** Removes the personal details of a finished request, and the notes about it. The history stays. */
 function erase(deps: AdminDeps, caller: ManagerCaller, id: string) {
   return deps.store.run(async (tx) => {
     const { by, r } = await load(deps, tx, caller, id);
@@ -363,6 +363,8 @@ function erase(deps: AdminDeps, caller: ManagerCaller, id: string) {
     }
     const now = deps.now();
     const next = scrub(r, now);
+    const noted = await tx.notedEvents(id);
+    noted.forEach((e) => tx.clearNote(e));
     tx.putRequest(next);
     if ('hasPhoto' in r && r.hasPhoto) tx.deletePhoto(id);
     tx.addEvent(event(by, next, 'erased', now));

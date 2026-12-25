@@ -174,6 +174,20 @@ describe.each(SCREENS)('access to the %s screen', (_, ui) => {
 });
 
 describe('list', () => {
+  it('opens on what is waiting, and puts the empty kinds away when there are many', async () => {
+    const quiet = ['maintenance', 'space', 'volunteer', 'friday', 'general'] as const;
+    server({
+      kinds: [...quiet.map((kind) => ({ kind, open: 0 })), { kind: 'nikah', open: 1 }],
+      requests: [nikah()],
+    });
+    await show(<ListScreen />);
+    expect(await screen.findByRole('button', { name: 'Nikah, 1' })).toBeSelected();
+    expect(screen.queryByRole('button', { name: 'Spaces, 0' })).toBeNull();
+    await press('All kinds');
+    expect(screen.getByRole('button', { name: 'Spaces, 0' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'All kinds' })).toBeNull();
+  });
+
   it('offers only the kinds this manager handles, with open counts', async () => {
     await show(<ListScreen />);
     expect(await found('Kitchen sink')).toBeTruthy();

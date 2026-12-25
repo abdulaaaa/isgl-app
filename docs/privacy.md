@@ -56,11 +56,11 @@ Also optional. Only asking for a space, a reimbursement or an announcement needs
 
 **To stop spam**, the server counts how many requests come from one network or account. It stores a scrambled form that changes every day, never the address itself, and deletes old counts as new requests arrive. As with any request, Google's servers see your device's IP address.
 
-**Nikah, Janazah, temporary housing, reimbursements, announcements and the email list.** We keep what you answer, and only the managers ISGL has chosen for that kind of request can read it. Emails about it never repeat your answers. Please don't send IDs, marriage licenses, or bank or card numbers in these forms. Once a request is finished, a manager can remove your name, contact details, answers and photo. To ask for that, contact the office.
+**Nikah, Janazah, temporary housing, reimbursements, announcements and the email list.** We keep what you answer, and only the managers ISGL has chosen for that kind of request can read it. Emails about it never repeat your answers. Please don't send IDs, marriage licenses, or bank or card numbers in these forms. Once a request is finished, a manager can remove your name, contact details, answers and photo, and any notes about it. To ask for that, contact the office.
 
 **Public events.** If you allow an event to be announced and it is approved, everyone can see its name, your group, the place, the day and the time in the Calendar and on the screen in the building. Your own name and contact details are never shown. Cancelling the event takes it down.
 
-**Deleting your account** also clears these requests and photos, and cancels spaces you have coming up. Requests you sent signed out are cleared too if they used the same email address. Anonymous feedback stays, because nothing links it to you. To have anything else removed, contact the office.
+**Deleting your account** also clears these requests, photos and managers' notes about them, and cancels spaces you have coming up. Requests you sent signed out are cleared too if they used the same email address. Anonymous feedback stays, because nothing links it to you. To have anything else removed, contact the office.
 
 ## Team page
 

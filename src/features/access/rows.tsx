@@ -100,8 +100,8 @@ export const SERVICES: Record<ServiceKind, { icon: IconName; label: string; deta
 
 const GROUPS: [title: string, kinds: ServiceKind[]][] = [
   ['Ask, report or help', ['maintenance', 'space', 'volunteer', 'friday', 'general']],
-  ['Marriage, funerals and housing', ['nikah', 'janazah', 'housing']],
-  ['Stay in touch, and for our teams', ['emailList', 'reimbursement', 'media']],
+  ['Ceremonies and housing', ['nikah', 'janazah', 'housing']],
+  ['Email list and teams', ['emailList', 'reimbursement', 'media']],
 ];
 
 export function ServiceRows() {

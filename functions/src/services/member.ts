@@ -278,6 +278,8 @@ export async function forgetMember(
         : [];
     const found = own.length > 0 ? own : typed;
     const list = await relist(tx, deps.now());
+    const noted = await Promise.all(found.map((r) => tx.notedEvents(r.id)));
+    noted.flat().forEach((e) => tx.clearNote(e));
     const gone: ServiceRequest[] = [];
     for (const r of found) {
       const next = scrub(r, now);
