@@ -76,7 +76,7 @@ function Form({ profile, reason }: { profile: HomeReply['profile']; reason: Requ
           options={GENDERS}
           value={gender}
           onChange={setGender}
-          error={errors.gender}
+          error={gender ? null : errors.gender}
         />
         <Field
           inputRef={noteRef}
