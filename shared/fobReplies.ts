@@ -39,6 +39,8 @@ export type HomeReply = {
   /** Manages key fobs. */
   isManager: boolean;
   managerAreas: ManagerArea[];
+  /** Chooses managers and changes what the masjid tells people. */
+  isLead: boolean;
   profile: { name: string; phone: string; gender: Gender | null };
   /** The visit whose PIN can be asked for today. */
   canViewPinToday: string | null;

@@ -13,9 +13,11 @@ import { firestoreStore, syncSchedules } from './sync';
 
 initializeApp();
 
-// Key fobs: called by the app's Access tab.
+// Links, announcements, Sunday School, documents, magazine and team: changed by leads in the app.
+export { contentAdmin } from './content/functions';
+// Key fobs: called by the app's Services tab.
 export { fobAdmin, fobMember } from './fobs/functions';
-// Maintenance, space, volunteer and feedback requests: also called by the Access tab.
+// Maintenance, space, volunteer and feedback requests: also called by the Services tab.
 export { serviceAdmin, serviceMember } from './services/functions';
 
 const MASJIDAL_SERVER_KEY = defineSecret('MASJIDAL_SERVER_KEY');

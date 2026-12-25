@@ -193,7 +193,8 @@ function pinRefusal(r: FobRequest, now: number) {
 async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
   return deps.store.run(async (tx) => {
     const caller = { uid: me.uid, email: me.email, emailVerified: true };
-    const areas = (await findManager(tx, deps.portalAccess, caller))?.areas ?? [];
+    const manager = await findManager(tx, deps.portalAccess, caller);
+    const areas = manager?.areas ?? [];
     const now = deps.now();
     const own = await tx.requestsByUid(me.uid);
     const old = (await unlinked(tx, me.email)).filter((r) => !r.isTest);
@@ -221,6 +222,7 @@ async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
         .map((r) => view(r, fobs.get(r.id)?.fob ?? null, now)),
       isManager: areas.includes('fobs'),
       managerAreas: areas,
+      isLead: manager?.role === 'lead',
       profile: {
         name: latest('name') ?? me.name,
         phone: latest('phone') ?? '',
