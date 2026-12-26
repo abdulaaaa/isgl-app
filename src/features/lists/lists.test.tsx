@@ -81,6 +81,7 @@ function server({
         isManager: false,
         managerAreas: areas,
         isLead,
+        visitorEmail: null,
         profile: { name: '', phone: '', gender: null },
         canViewPinToday: null,
       } satisfies HomeReply;

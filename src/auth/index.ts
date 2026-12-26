@@ -116,6 +116,15 @@ export async function signInWithGoogle(): Promise<'ok' | 'cancelled'> {
   }
 }
 
+/** Signs a visitor in with the token the server gives for a right code. Works on every platform. */
+export async function signInWithToken(token: string): Promise<void> {
+  try {
+    await (await load()).signInWithToken(token);
+  } catch (error) {
+    throw toAuthError(error);
+  }
+}
+
 export async function signOut(): Promise<void> {
   const auth = await load();
   const id = webClientId();
