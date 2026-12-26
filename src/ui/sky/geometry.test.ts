@@ -3,6 +3,7 @@ import {
   moonCraters,
   moonPosition,
   moonTerminator,
+  placeMoon,
   seededStars,
   stepClock,
   sunPosition,
@@ -151,5 +152,23 @@ describe('moonCraters', () => {
   });
   it('varies with the seed', () => {
     expect(moonCraters(1)).not.toEqual(moonCraters(2));
+  });
+});
+
+describe('placeMoon', () => {
+  it('sits in the middle of the space a phone page leaves for it', () => {
+    const at = placeMoon(60, 30, 390, 844, 560, { top: 140, height: 100 });
+    expect(at).toEqual({ x: 390 * 0.74, y: 190, where: 'gap' });
+  });
+  it('is behind the text when the space is missing or too small', () => {
+    expect(placeMoon(60, 30, 390, 844, 560, null).where).toBe('behind');
+    expect(placeMoon(60, 30, 390, 844, 560, { top: 140, height: 67 }).where).toBe('behind');
+  });
+  it('follows its altitude beside the text on a wide window, glow and all', () => {
+    const at = placeMoon(60, 60, 1440, 800, 560, { top: 140, height: 200 });
+    expect(at).toEqual({ x: 1000 + 180, y: moonPosition(60, 1440, 800).y, where: 'beside' });
+    // Too narrow for that: use the space on the page instead.
+    const tablet = placeMoon(60, 60, 1024, 800, 560, { top: 140, height: 200 });
+    expect(tablet.where).toBe('gap');
   });
 });

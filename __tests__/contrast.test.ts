@@ -1,5 +1,6 @@
 import { compositeOver, contrastRatio, relativeLuminance } from '../src/ui/theme/contrast';
 import { dark, light, skyPalettes, type Palette } from '../src/ui/theme/palettes';
+import { MOON_BEHIND_TEXT } from '../src/ui/sky/geometry';
 import { applyWeatherToPalette } from '../src/ui/sky/weatherLook';
 
 describe('contrast math', () => {
@@ -81,6 +82,23 @@ describe('ink on glass over the sky', () => {
         contrastRatio(p.accent, compositeOver(p.glassStrong, p.skyBottom)),
       ).toBeGreaterThanOrEqual(3);
     });
+  });
+});
+
+describe('text over the faint moon', () => {
+  const alpha = Math.round(MOON_BEHIND_TEXT * 255)
+    .toString(16)
+    .padStart(2, '0');
+  const nights = all.filter((p) => p.scheme === 'dark');
+  it.each(nights.map((p) => [p.name, p] as const))('%s', (_n, p) => {
+    for (const sky of [p.skyTop, p.skyBottom]) {
+      const moon = compositeOver(p.moon + alpha, sky);
+      for (const seen of [moon, compositeOver(p.glass, moon), compositeOver(p.glassStrong, moon)]) {
+        expect(contrastRatio(p.ink, seen)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(p.inkMuted, seen)).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(p.accent, seen)).toBeGreaterThanOrEqual(3);
+      }
+    }
   });
 });
 
