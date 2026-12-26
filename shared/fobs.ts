@@ -25,6 +25,8 @@ export const FOB_ERRORS = [
   'not-today',
   'limit',
   'manager-account',
+  /** Signed in with an emailed code, which isn't enough for this. */
+  'google-needed',
   'not-lead',
   'own-access',
   'unverified-email',

@@ -21,6 +21,8 @@ export { fobAdmin, fobMember } from './fobs/functions';
 export { registerAdmin } from './registers/functions';
 // Maintenance, space, volunteer and feedback requests: also called by the Services tab.
 export { serviceAdmin, serviceMember } from './services/functions';
+// Signing in with an emailed code, for visitors without a Google account.
+export { visitorCode } from './visitors/functions';
 
 const MASJIDAL_SERVER_KEY = defineSecret('MASJIDAL_SERVER_KEY');
 const KHUTBAH_SHEET_CSV_URL = defineSecret('KHUTBAH_SHEET_CSV_URL');

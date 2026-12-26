@@ -1,6 +1,7 @@
 import { MANAGER_AREAS, type FobManagerRecord } from '../../../shared/fobs';
 import { findManager, portalManager, requireManager } from './roles';
 import { personKey } from './store';
+import { visitorUid } from '../visitors/identity';
 
 const base = {
   active: true,
@@ -153,4 +154,15 @@ describe('findManager', () => {
       code: 'not-manager',
     });
   });
+});
+
+it('never takes someone with an emailed code for a manager, even if the portal lists that uid', async () => {
+  const portal = jest.fn(async () => ({ active: true, role: 'Super Admin', name: 'X' }));
+  const own = jest.fn();
+  const caller = { uid: visitorUid('boss@example.com'), email: 'boss@example.com' };
+  expect(
+    await findManager({ manager: own }, portal, { ...caller, emailVerified: true }),
+  ).toBeNull();
+  expect(portal).not.toHaveBeenCalled();
+  expect(own).not.toHaveBeenCalled();
 });

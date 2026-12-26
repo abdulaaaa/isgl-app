@@ -41,6 +41,8 @@ export type HomeReply = {
   managerAreas: ManagerArea[];
   /** Chooses managers and changes what the masjid tells people. */
   isLead: boolean;
+  /** Set for someone signed in with an emailed code, who has visits and forms only. */
+  visitorEmail: string | null;
   profile: { name: string; phone: string; gender: Gender | null };
   /** The visit whose PIN can be asked for today. */
   canViewPinToday: string | null;

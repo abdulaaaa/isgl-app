@@ -23,13 +23,17 @@ const amina: Member = {
   email: ' Amina@Example.com ',
   emailVerified: true,
   name: 'Amina Example',
+  visitor: false,
 };
 const bilal: Member = {
   uid: 'uBilal',
   email: 'bilal@example.com',
   emailVerified: true,
   name: 'Bilal Sample',
+  visitor: false,
 };
+/** The same person as Amina, signed in with an emailed code. */
+const visitor: Member = { ...amina, uid: 'visitor-1', name: '', visitor: true };
 
 const schedule = (extra: object = {}) => ({
   schedules: {
@@ -897,5 +901,78 @@ describe('repeat portal records of one fob', () => {
     for (const id of ['main', 'extra']) {
       expect(t.req(id)).toMatchObject({ status: 'cancelled', fobKey: null });
     }
+  });
+});
+
+describe('signed in with an emailed code', () => {
+  it('visits like anyone else, with the same limits', async () => {
+    const t = setup();
+    const { request: r, needsApproval } = await t.call(askVisit(), visitor);
+    expect(needsApproval).toBe(false);
+    expect(await t.call(on('viewPin', r.id), visitor)).toMatchObject({ pin: PIN });
+    t.mem.seed(`fobBlocks/${personKey('amina@example.com')}`, { by: 'x', at: NOW });
+    await expect(t.call(on('viewPin', r.id), visitor)).rejects.toThrow('blocked');
+  });
+
+  it('shares the same-day limit with the Google account of that address', async () => {
+    const t = setup();
+    for (let i = 0; i < MAX_SAME_DAY_VISITS; i++) {
+      const { request: r } = await t.call(askVisit(), amina);
+      await t.call(on('cancelRequest', r.id), amina);
+    }
+    expect((await t.call(askVisit(), visitor)).needsApproval).toBe(true);
+  });
+
+  it('sees and takes nothing of the Google account or old records with that address', async () => {
+    const t = setup();
+    t.put(request('mine'), request('old', { uid: null, source: 'portal' }));
+    const reply = await t.call(home, visitor);
+    expect(reply).toMatchObject({
+      requests: [],
+      profile: { name: '', phone: '' },
+      visitorEmail: 'amina@example.com',
+    });
+    expect(t.req('old')!.uid).toBeNull();
+    await expect(t.call(on('cancelRequest', 'mine'), visitor)).rejects.toThrow('not-found');
+  });
+
+  it.each([askFob, on('confirmPickup'), on('reportLost')])('has no key fobs: %j', async (a) => {
+    const t = setup();
+    t.put(request('r1', { uid: visitor.uid, status: 'active' }));
+    await expect(t.call(a, visitor)).rejects.toThrow('google-needed');
+  });
+
+  it('is never a manager, whatever either list says', async () => {
+    const lead = { active: true, role: 'Super Admin', name: 'A', email: 'amina@example.com' };
+    const t = setup({ portalAccess: async () => lead });
+    t.mem.seed(`fobManagers/${personKey('amina@example.com')}`, {
+      email: 'amina@example.com',
+      name: 'Amina',
+      role: 'lead',
+      active: true,
+      by: 'x',
+      at: NOW,
+    });
+    expect(await t.call(home, visitor)).toMatchObject({ managerAreas: [], isLead: false });
+  });
+
+  it('deletes only what was sent with the code sign-in', async () => {
+    const t = setup();
+    const key = `fobManagers/${personKey('amina@example.com')}`;
+    // Someone whose access was removed: without this record the portal would decide again.
+    const removed = { email: 'a@b.c', name: 'A', role: 'manager', active: false, by: 'x', at: NOW };
+    t.mem.seed(key, removed);
+    t.put(request('mine'), request('old', { uid: null }), visit('v1', { uid: visitor.uid }));
+    await t.call(erase, visitor);
+    expect(t.req('mine')).toEqual(request('mine'));
+    expect(t.req('old')).toEqual(request('old', { uid: null }));
+    expect(t.req('v1')).toMatchObject({ status: 'cancelled', name: '', email: '' });
+    expect(t.mem.get(key)).toEqual(removed);
+    expect(t.deps.forgetServices).toHaveBeenCalledWith({
+      uid: visitor.uid,
+      email: 'amina@example.com',
+      emailVerified: false,
+    });
+    expect(t.deps.deleteAuthUser).toHaveBeenCalledWith(visitor.uid);
   });
 });
