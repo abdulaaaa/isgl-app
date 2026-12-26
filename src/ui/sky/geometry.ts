@@ -40,12 +40,16 @@ export function moonPosition(altitudeDeg: number, w: number, h: number): Point {
  */
 export const MOON_BEHIND_TEXT = 0.045;
 
+/** The moon's glow reaches this many times its radius. */
+export const MOON_GLOW = 3;
+
 /** Empty space on a page, measured from the top of the page. */
 export type MoonGap = { top: number; height: number };
 
 /**
  * Where the moon goes so that it never covers text:
- * - beside: the window is so wide that the moon is clear of the text column. It follows its altitude.
+ * - beside: the window is wide enough for the moon and its glow to clear the text column. It
+ *   follows its altitude.
  * - gap: in the space a page left for it. It scrolls with that page.
  * - behind: nowhere is free, so it is faint.
  */
@@ -58,7 +62,8 @@ export function placeMoon(
   gap: MoonGap | null,
 ): Point & { where: 'beside' | 'gap' | 'behind' } {
   const free = moonPosition(altitudeDeg, w, h);
-  if (free.x - radius >= (w + columnWidth) / 2) return { ...free, where: 'beside' };
+  const besideX = Math.max(free.x, (w + columnWidth) / 2 + radius * MOON_GLOW);
+  if (besideX + radius <= w) return { x: besideX, y: free.y, where: 'beside' };
   if (gap && gap.height >= radius * 2 + 8) {
     return { x: free.x, y: gap.top + gap.height / 2, where: 'gap' };
   }
