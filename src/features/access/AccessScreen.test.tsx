@@ -105,9 +105,11 @@ describe('before signing in', () => {
     await show();
     expect(mockPreload).toHaveBeenCalled();
     expect(screen.getByText(/Sign in to request a key fob or a space/)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Sign in' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Need help? Ask the office' })).toBeOnTheScreen();
     await press('Continue with Google');
     expect(mockSignIn).toHaveBeenCalledTimes(1);
-    await fireEvent.press(screen.getByRole('link', { name: /email code page/ }));
+    await fireEvent.press(screen.getByRole('link', { name: 'Visitors: use an email code' }));
     await fireEvent.press(screen.getByRole('link', { name: /^Call/ }));
     await fireEvent.press(screen.getByRole('link', { name: /^Email/ }));
     expect(open.mock.calls.map(([u]) => u)).toEqual([
