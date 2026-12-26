@@ -1,23 +1,29 @@
 // The lists of links on the Services tab.
 import { Link, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View, type ViewStyle } from 'react-native';
 
 import type { ServiceKind } from '../../../shared/services';
 import { Glass } from '../../ui/Glass';
 import { Icon, type IconName } from '../../ui/Icon';
 import { fontFamily, tokens, useTheme } from '../../ui/theme';
 
-export function RowGroup({ title, children }: { title: string; children: ReactNode }) {
+export function GroupTitle({ children }: { children: string }) {
   const { palette, type } = useTheme();
   return (
+    <Text
+      accessibilityRole="header"
+      style={[type.overline, { color: palette.inkMuted, paddingHorizontal: 32, marginBottom: 8 }]}
+    >
+      {children}
+    </Text>
+  );
+}
+
+export function RowGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
     <View style={{ marginTop: 16 }}>
-      <Text
-        accessibilityRole="header"
-        style={[type.overline, { color: palette.inkMuted, paddingHorizontal: 32, marginBottom: 8 }]}
-      >
-        {title}
-      </Text>
+      <GroupTitle>{title}</GroupTitle>
       <Glass style={{ marginHorizontal: 16 }}>
         {/* Negative margin clips the last row's hairline. */}
         <View style={{ marginBottom: -tokens.hairline }}>{children}</View>
@@ -26,45 +32,67 @@ export function RowGroup({ title, children }: { title: string; children: ReactNo
   );
 }
 
-export function NavRow({
-  icon,
-  label,
-  detail,
-  href,
-}: {
-  icon: IconName;
-  label: string;
-  detail: string;
-  href: string;
-}) {
+type RowWords = { icon: IconName; label: string; detail: string };
+
+function useRowStyle(): ViewStyle {
+  const { palette } = useTheme();
+  return {
+    minHeight: 68,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderBottomWidth: tokens.hairline,
+    borderBottomColor: palette.glassBorder,
+  };
+}
+
+function RowContent({ icon, label, detail, end }: RowWords & { end: IconName }) {
   const { palette, type } = useTheme();
+  return (
+    <>
+      <Icon name={icon} size={22} color={palette.accent} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
+          {label}
+        </Text>
+        <Text style={[type.callout, { color: palette.inkMuted }]}>{detail}</Text>
+      </View>
+      <Icon name={end} size={16} color={palette.inkMuted} />
+    </>
+  );
+}
+
+export function NavRow({ href, ...words }: RowWords & { href: string }) {
+  const style = useRowStyle();
   return (
     <Link href={href as Href} asChild>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={label}
-        accessibilityHint={detail}
-        style={{
-          minHeight: 68,
-          paddingHorizontal: 20,
-          paddingVertical: 12,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 12,
-          borderBottomWidth: tokens.hairline,
-          borderBottomColor: palette.glassBorder,
-        }}
+        accessibilityLabel={words.label}
+        accessibilityHint={words.detail}
+        style={style}
       >
-        <Icon name={icon} size={22} color={palette.accent} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
-            {label}
-          </Text>
-          <Text style={[type.callout, { color: palette.inkMuted }]}>{detail}</Text>
-        </View>
-        <Icon name="chevron" size={16} color={palette.inkMuted} />
+        <RowContent {...words} end="chevron" />
       </Pressable>
     </Link>
+  );
+}
+
+/** Looks like a `NavRow`, but opens the phone, the mail app or another site. */
+export function OutsideRow({ url, ...words }: RowWords & { url: string }) {
+  const style = useRowStyle();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={words.label}
+      accessibilityHint={words.detail}
+      onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      style={style}
+    >
+      <RowContent {...words} end="external" />
+    </Pressable>
   );
 }
 
