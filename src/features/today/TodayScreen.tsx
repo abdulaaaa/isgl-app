@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useContext, useMemo, useState } from 'react';
+import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { hijriFor } from '../../domain/hijri';
@@ -12,6 +13,7 @@ import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icon';
 import { PrayerListSkeleton } from '../../ui/Skeleton';
+import { MoonGapContext } from '../../ui/sky/moonGap';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { TodayAnnouncements } from '../info/InfoRows';
@@ -41,6 +43,11 @@ export default function TodayScreen() {
   // The sky itself is drawn once by the tab layout; Today reads it for the hero.
   const sky = useSkyState();
   const weather = useWeather();
+  const moon = useContext(MoonGapContext);
+  const moonScroll = moon?.scroll;
+  const onScroll = useAnimatedScrollHandler((e) => {
+    if (moonScroll) moonScroll.set(e.contentOffset.y);
+  });
   const clearance = useTabBarClearance();
   const timeline = useLiveTimeline(today);
 
@@ -90,13 +97,21 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
+      <Animated.ScrollView
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: clearance + tokens.spacing[4] }}
         contentInsetAdjustmentBehavior="never"
       >
         <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
-          <Hero sky={sky} weather={weather} timeline={timeline} height={height} />
+          <Hero
+            sky={sky}
+            weather={weather}
+            timeline={timeline}
+            height={height}
+            onGap={moon?.setGap}
+          />
           {isToday ? <TodayAnnouncements date={today} /> : null}
           <DateSwitcher
             date={shownDate}
@@ -150,7 +165,7 @@ export default function TodayScreen() {
             </Glass>
           </Pressable>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }
