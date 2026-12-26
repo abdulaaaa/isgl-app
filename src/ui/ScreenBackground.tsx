@@ -14,7 +14,14 @@ function OwnSky() {
   const sky = useSkyState();
   const weather = useWeather();
   return (
-    <SkyBackdrop sky={sky} weather={weather} palette={palette} width={width} height={height} />
+    <SkyBackdrop
+      sky={sky}
+      weather={weather}
+      palette={palette}
+      width={width}
+      height={height}
+      quiet
+    />
   );
 }
 
