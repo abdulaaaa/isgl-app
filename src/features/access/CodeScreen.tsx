@@ -61,10 +61,16 @@ function EmailStep({ first, onSent }: { first: string; onSent: (sent: Sent) => v
   return (
     <>
       <View style={{ paddingHorizontal: 16, gap: 16 }}>
-        <Text style={[type.body, { color: palette.ink }]}>
-          For visitors without a Google account. We&apos;ll email you a 6-digit code to sign in
-          with.
-        </Text>
+        <View style={{ gap: 8 }}>
+          <Text style={[type.body, { color: palette.ink }]}>
+            {
+              'For visitors without a Google account. We\u2019ll email you a 6-digit code to sign in with.'
+            }
+          </Text>
+          <Text style={[type.callout, { color: palette.inkMuted }]}>
+            To ask for a key fob, sign in with Google instead.
+          </Text>
+        </View>
         <Field
           inputRef={ref}
           label="Email"
@@ -79,9 +85,6 @@ function EmailStep({ first, onSent }: { first: string; onSent: (sent: Sent) => v
           onEnter={send}
         />
         <Button label="Email me a code" onPress={send} busy={busy} />
-        <Text style={[type.callout, { color: palette.inkMuted }]}>
-          Members asking for a key fob need to sign in with Google.
-        </Text>
       </View>
       {refusal ? <Notice tone="bad" title={refusal} /> : null}
     </>
@@ -158,16 +161,14 @@ function CodeStep({
           onEnter={check}
         />
         <Button label="Sign in" onPress={check} busy={checking} />
-        <View>
-          <Button
-            kind="quiet"
-            label={left > 0 ? `Send a new code in ${left}s` : 'Send a new code'}
-            onPress={again}
-            busy={sending}
-            disabled={left > 0}
-          />
-          <Button kind="quiet" label="Use a different email" onPress={onChangeEmail} />
-        </View>
+        <Button
+          kind="secondary"
+          label={left > 0 ? `Send a new code in ${left}s` : 'Send a new code'}
+          onPress={again}
+          busy={sending}
+          disabled={left > 0}
+        />
+        <Button kind="quiet" label="Use a different email" onPress={onChangeEmail} />
       </View>
       {refusal ? <Notice tone="bad" title={refusal} /> : null}
     </>
