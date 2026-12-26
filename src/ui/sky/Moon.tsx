@@ -2,7 +2,7 @@ import { Circle, Group, Path } from '@shopify/react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 
 import { useBlendedColor, useBlendedNumber, type ColorPair } from './blend';
-import { moonCraters, moonTerminator } from './geometry';
+import { MOON_GLOW, moonCraters, moonTerminator } from './geometry';
 
 type Props = {
   x: number;
@@ -32,7 +32,7 @@ export function Moon({ x, y, radius, illumination, waxing, fade, visible, color,
   return (
     <Group opacity={opacity}>
       <Group transform={at}>
-        <Circle cx={0} cy={0} r={radius * 3} color={c} opacity={0.025 + 0.03 * k} />
+        <Circle cx={0} cy={0} r={radius * MOON_GLOW} color={c} opacity={0.025 + 0.03 * k} />
         <Circle cx={0} cy={0} r={radius * 2.2} color={c} opacity={0.03 + 0.04 * k} />
         <Circle cx={0} cy={0} r={radius * 1.5} color={c} opacity={0.04 + 0.06 * k} />
         <Circle cx={0} cy={0} r={radius} color={EARTHSHINE} opacity={0.13} />
