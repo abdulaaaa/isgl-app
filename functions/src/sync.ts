@@ -58,22 +58,48 @@ export function localDate(now: Date, timeZone: string = MASJID_TIME_ZONE) {
 
 const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
+/** Nights left in the month, and the month after it. */
+function monthEnd(now: Date) {
+  const { y, m, d } = localDate(now);
+  const next = m === 12 ? { y: y + 1, m: 1 } : { y, m: m + 1 };
+  return { daysLeft: daysInMonth(y, m) - d, next };
+}
+
 /**
- * One request per run, covering only what is needed: today → month end (→ end of next
- * month in the last 7 days). `backfillMonth` starts at the 1st instead — used once, when
- * the current month has never been stored, so the monthly timetable is complete.
+ * One request per run, always inside one month: Masjidal answered HTTP 400 to 2026-12-25 →
+ * 2027-01-31. Normally today → month end. `backfillMonth` starts at the 1st instead, used once,
+ * when the current month has never been stored. `nextMonth` asks for the whole next month.
  */
 export function computeRange(
   now: Date,
-  opts: { backfillMonth?: boolean } = {},
+  opts: { backfillMonth?: boolean; nextMonth?: boolean } = {},
 ): { start: string; end: string } {
-  const { y, m, d: today } = localDate(now);
-  const d = opts.backfillMonth ? 1 : today;
-  const dim = daysInMonth(y, m);
-  const nearEnd = dim - today < 7;
-  const em = nearEnd ? (m === 12 ? 1 : m + 1) : m;
-  const ey = nearEnd && m === 12 ? y + 1 : y;
-  return { start: `${y}-${pad(m)}-${pad(d)}`, end: `${ey}-${pad(em)}-${pad(daysInMonth(ey, em))}` };
+  const { y, m, d } = localDate(now);
+  const range = (ry: number, rm: number, from: number) => ({
+    start: `${ry}-${pad(rm)}-${pad(from)}`,
+    end: `${ry}-${pad(rm)}-${pad(daysInMonth(ry, rm))}`,
+  });
+  if (opts.nextMonth) {
+    const { next } = monthEnd(now);
+    return range(next.y, next.m, 1);
+  }
+  return range(y, m, opts.backfillMonth ? 1 : d);
+}
+
+/**
+ * What tonight's one request should cover. In the last 7 days the next month goes first, until it
+ * is stored. It only gets every other night, so when it can't be fetched the current month is
+ * still kept up to date.
+ */
+async function chooseRange(now: Date, store: ScheduleStore) {
+  const { y, m } = localDate(now);
+  if ((await store.getMonth(`${y}-${pad(m)}`)) === null) {
+    return computeRange(now, { backfillMonth: true });
+  }
+  const { daysLeft, next } = monthEnd(now);
+  const itsNight = daysLeft < 7 && daysLeft % 2 === 0;
+  const nextMonth = itsNight && (await store.getMonth(`${next.y}-${pad(next.m)}`)) === null;
+  return computeRange(now, { nextMonth });
 }
 
 function canonical(v: unknown): unknown {
@@ -165,9 +191,7 @@ export async function syncSchedules(deps: {
 }): Promise<{ changedMonths: string[] }> {
   const { now, store, log, clock = () => new Date() } = deps;
   const nowIso = now.toISOString();
-  const { y, m } = localDate(now);
-  const currentMonth = `${y}-${pad(m)}`;
-  const range = computeRange(now, { backfillMonth: (await store.getMonth(currentMonth)) === null });
+  const range = await chooseRange(now, store);
   const raw = await deps.fetchTimings(range);
   if (raw.data.timezone !== MASJID_TIME_ZONE) {
     log.warn(`Masjidal timezone ${raw.data.timezone} differs from expected ${MASJID_TIME_ZONE}`);

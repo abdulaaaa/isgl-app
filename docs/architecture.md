@@ -2,7 +2,7 @@
 
 ## Data flow
 
-1. **`functions/src/index.ts` (`syncMasjidal`)** runs daily at 02:00 masjid time. It makes **one** Masjidal request (`GET /timings`) with the key from Secret Manager (`MASJIDAL_SERVER_KEY`). The range covers today to the end of the month, or to the end of next month in the last 7 days. When the current month isn't stored yet, the range starts on the 1st.
+1. **`functions/src/index.ts` (`syncMasjidal`)** runs daily at 02:00 masjid time. It makes **one** Masjidal request (`GET /timings`) with the key from Secret Manager (`MASJIDAL_SERVER_KEY`). The range covers today to the end of the month, and never crosses into another month. When the current month isn't stored yet, the range starts on the 1st. In the last 7 days, every other night asks for the whole next month instead, until it is stored; if that fails, the nights between still update the current month.
 2. **`normalize.ts`** converts the response into `shared/schema.ts` documents:
    - times as `HH:mm` wall-clock strings
    - "N/A" becomes `null`
