@@ -11,6 +11,7 @@ import { useCountdown } from '../../../hooks/useCountdown';
 import { Glass } from '../../../ui/Glass';
 import { TopBar } from '../../../ui/TopBar';
 import { Icon, type IconName } from '../../../ui/Icon';
+import type { MoonGap } from '../../../ui/sky/geometry';
 import { useTheme } from '../../../ui/theme';
 import { formatTime } from '../viewModel';
 import { RollingNumber } from './RollingNumber';
@@ -21,6 +22,8 @@ type Props = {
   timeline: PrayerEvent[];
   /** Window height; the hero fills most of the first screen so the sky shows. */
   height: number;
+  /** Told where the empty sky above the countdown is, so the moon can sit there. */
+  onGap?: (gap: MoonGap) => void;
 };
 
 export function weatherIcon(w: Weather): IconName {
@@ -72,7 +75,7 @@ function Chip({
  * Top of Today: where we are in the day, a large live countdown over the sky, and the
  * weather and moon at the masjid. Always reflects now, not the browsed date.
  */
-export function Hero({ sky, weather, timeline, height }: Props) {
+export function Hero({ sky, weather, timeline, height, onGap }: Props) {
   const { palette, type, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   const cd = useCountdown(timeline);
@@ -132,7 +135,13 @@ export function Hero({ sky, weather, timeline, height }: Props) {
         </Text>
       </View>
 
-      <View style={{ flex: 1 }} />
+      <View
+        testID="hero-gap"
+        style={{ flex: 1 }}
+        onLayout={({ nativeEvent: { layout } }) =>
+          onGap?.({ top: layout.y, height: layout.height })
+        }
+      />
 
       {next && remaining ? (
         <View

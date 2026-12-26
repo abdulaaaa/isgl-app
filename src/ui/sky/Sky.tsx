@@ -14,12 +14,14 @@ import {
   useReducedMotion,
   useSharedValue,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 
 import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
+import { MAX_CONTENT_WIDTH } from '../tabs';
 import { motion, type Palette, type SkyPhase } from '../theme';
-import { moonPosition, stepClock, sunPosition } from './geometry';
+import { MOON_BEHIND_TEXT, placeMoon, type MoonGap, stepClock, sunPosition } from './geometry';
 import { Horizon } from './Horizon';
 import { Moon } from './Moon';
 import { Stars } from './Stars';
@@ -92,16 +94,36 @@ type Props = {
   height: number;
   reducedMotion?: boolean;
   weather?: Weather | null;
+  /** For pages of text from top to bottom: the moon is faint wherever text can cross it. */
+  quiet?: boolean;
+  /** The space Today leaves for the moon, and how far Today has scrolled. */
+  gap?: MoonGap | null;
+  scroll?: SharedValue<number>;
 };
 
-export function Sky({ state, palette, width, height, reducedMotion, weather = null }: Props) {
+export function Sky({
+  state,
+  palette,
+  width,
+  height,
+  reducedMotion,
+  weather = null,
+  quiet = false,
+  gap = null,
+  scroll,
+}: Props) {
   const systemReduced = useReducedMotion();
   const still = reducedMotion ?? systemReduced;
   const { sun, moon, phase } = state;
   const wl = lookForWeather(weather, phase);
   const moonUp = moon.aboveHorizon && !sun.aboveHorizon;
   // Under heavy cloud the moon glows faintly through instead of vanishing, so its phase still shows.
-  const moonLevel = !moonUp ? 0 : wl.cloudCover > 0.85 ? MOON_THROUGH_CLOUD : 1;
+  const clouded = wl.cloudCover > 0.85 ? MOON_THROUGH_CLOUD : 1;
+  const radius = Math.min(width, height) * 0.24;
+  const moonRadius = radius * 0.32;
+  const moonPos = placeMoon(moon.altitudeDeg, moonRadius, width, height, MAX_CONTENT_WIDTH, gap);
+  const faint = moonPos.where === 'behind' || (quiet && moonPos.where === 'gap');
+  const moonLevel = !moonUp ? 0 : faint ? MOON_BEHIND_TEXT : clouded;
 
   // One transition progress (0 = previous look, 1 = current) drives every layer.
   const fade = useSharedValue(1);
@@ -128,7 +150,10 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
       return;
     }
     fade.value = 0;
-    fade.value = withTiming(1, { duration: motion.duration.sky });
+    // Changing page only dims or brightens the moon. Be quick, or it lingers behind the new text.
+    const onlyMoon = sameLook({ ...from, moon: to.moon }, to);
+    const { slow, sky } = motion.duration;
+    fade.value = withTiming(1, { duration: onlyMoon ? slow : sky });
   }, [from, to, still, fade]);
 
   // Shared clock for twinkle and cloud drift, written at most ~20 times a second.
@@ -182,9 +207,7 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
   const time = palette.scheme === 'dark' ? 'night' : 'day';
   const toneLook = to.cover > 0 ? to : from;
 
-  const radius = Math.min(width, height) * 0.24;
   const sunPos = sunPosition(sun.dayProgress, sun.altitudeDeg, width, height);
-  const moonPos = moonPosition(moon.altitudeDeg, width, height);
   const pairOf = (pick: (p: Palette) => string) => ({
     from: pick(from.palette),
     to: pick(to.palette),
@@ -237,7 +260,8 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
           <Moon
             x={moonPos.x}
             y={moonPos.y}
-            radius={radius * 0.32}
+            radius={moonRadius}
+            scroll={moonPos.where === 'gap' ? scroll : undefined}
             illumination={moon.illumination}
             waxing={moon.waxing}
             fade={fade}

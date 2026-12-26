@@ -9,7 +9,11 @@ jest.mock('../hooks/useSkyState', () => ({ useSkyState: () => ({ mocked: true })
 jest.mock('./sky/SkyBackdrop', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View } = require('react-native');
-  return { SkyBackdrop: () => <View testID="sky-backdrop" /> };
+  return {
+    SkyBackdrop: ({ quiet }: { quiet?: boolean }) => (
+      <View testID={quiet ? 'sky-backdrop' : 'bright-sky'} />
+    ),
+  };
 });
 
 const wrap = (ui: React.ReactNode) => (
