@@ -86,6 +86,7 @@ export function Button({
   disabled = false,
   icon,
   hint,
+  role = 'button',
   testID,
   style,
 }: {
@@ -97,6 +98,8 @@ export function Button({
   disabled?: boolean;
   icon?: IconName;
   hint?: string;
+  /** `link` when it opens another page. */
+  role?: 'button' | 'link';
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -108,7 +111,7 @@ export function Button({
   return (
     <Pressable
       testID={testID}
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{ disabled: off, busy }}

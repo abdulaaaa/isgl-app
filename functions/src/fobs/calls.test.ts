@@ -1,5 +1,6 @@
 import { adminCall, memberCall, type CallDeps, type CallerToken } from './calls';
 import { memoryFobStore } from './memoryStore.testutil';
+import { visitorUid } from '../visitors/identity';
 
 function setup(over: Partial<CallDeps> = {}) {
   const { store, writes } = memoryFobStore();
@@ -108,4 +109,21 @@ it('turns away a manager of another area before importing anything', async () =>
   });
   expect(t.importPortal).not.toHaveBeenCalled();
   expect(t.writes()).toBe(0);
+});
+
+it('knows a visitor by the address in their own token, and never lets them manage', async () => {
+  const t = setup();
+  const uid = visitorUid('musa@example.com');
+  const musa = { uid, token: { visitorEmail: 'musa@example.com' } };
+  expect(await memberCall(t.deps, musa, { action: 'home' })).toMatchObject({
+    visitorEmail: 'musa@example.com',
+  });
+  expect(t.importPortal).not.toHaveBeenCalled();
+  await expect(adminCall(t.deps, musa, { action: 'overview' })).rejects.toMatchObject({
+    reason: 'not-manager',
+  });
+  const fake = { uid: 'u9', token: { visitorEmail: 'musa@example.com' } };
+  await expect(memberCall(t.deps, fake, { action: 'home' })).rejects.toMatchObject({
+    reason: 'unverified-email',
+  });
 });

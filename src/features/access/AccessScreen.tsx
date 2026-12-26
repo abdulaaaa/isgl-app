@@ -71,6 +71,8 @@ function ManageRows({ areas, isLead }: { areas: HomeReply['managerAreas']; isLea
 function Requests({ data, reload }: { data: HomeReply; reload: () => void }) {
   const { fobs, visits, earlier } = splitRequests(data.requests);
   const next = actionsFor(data.requests);
+  // Key fobs need a Google account, so visitors aren't offered one.
+  const fob = data.visitorEmail ? null : next.fob;
   return (
     <>
       {[...fobs, ...visits].map((r) => (
@@ -82,20 +84,20 @@ function Requests({ data, reload }: { data: HomeReply; reload: () => void }) {
         />
       ))}
       <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}>
-        {next.fob ? (
+        {fob ? (
           <Button
-            label={next.fob === 'new' ? 'Request a key fob' : 'Request a replacement'}
-            kind={next.fob === 'new' ? 'primary' : 'secondary'}
+            label={fob === 'new' ? 'Request a key fob' : 'Request a replacement'}
+            kind={fob === 'new' ? 'primary' : 'secondary'}
             onPress={() =>
               router.push(
-                (next.fob === 'new' ? '/access/request' : '/access/request?reason=lost') as Href,
+                (fob === 'new' ? '/access/request' : '/access/request?reason=lost') as Href,
               )
             }
           />
         ) : null}
         {next.visit ? (
           <Button
-            kind="secondary"
+            kind={data.visitorEmail ? 'primary' : 'secondary'}
             label={'I\u2019m visiting'}
             onPress={() => router.push('/access/visit' as Href)}
           />
@@ -136,7 +138,7 @@ function SignedIn({ email }: { email: string | null }) {
       <ServiceRows />
       <InfoRows />
       <MyServices quiet={problem !== null} />
-      <Account email={email} />
+      <Account email={email ?? home.data?.visitorEmail ?? null} />
     </>
   );
 }

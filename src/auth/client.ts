@@ -11,6 +11,7 @@ import {
   initializeAuth,
   onAuthStateChanged,
   signInWithCredential,
+  signInWithCustomToken,
   signInWithPopup,
   signOut,
   type Auth,
@@ -79,6 +80,9 @@ export function createClient(onUser: (user: AuthUser | null) => void) {
       await signInWithPopup(auth, provider);
     },
     signInWithIdToken,
+    async signInWithToken(token: string): Promise<void> {
+      await signInWithCustomToken(auth, token);
+    },
     signOut: () => signOut(auth),
   };
 }

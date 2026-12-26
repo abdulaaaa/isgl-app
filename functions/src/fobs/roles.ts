@@ -5,6 +5,7 @@ import {
   type ManagerArea,
   type ManagerRole,
 } from '../../../shared/fobs';
+import { isVisitor } from '../visitors/identity';
 import { FobError, personKey, type FobTx } from './store';
 
 export type FobManager = { uid: string; name: string; role: ManagerRole; areas: ManagerArea[] };
@@ -69,6 +70,8 @@ export async function findManager(
   portalAccess: PortalAccess,
   caller: ManagerCaller,
 ): Promise<(FobManager & { emails: string[] }) | null> {
+  // An emailed code is enough for a visit, never for looking after other people's records.
+  if (isVisitor(caller.uid)) return null;
   const email = normaliseEmail(caller.email);
   const own = email ? await tx.manager(personKey(email)) : null;
   // The list is by email, so an email nobody has proved they own opens nothing.

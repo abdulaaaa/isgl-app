@@ -10,6 +10,7 @@ import {
   initializeAuth,
   inMemoryPersistence,
   signInWithCredential,
+  signInWithCustomToken,
 } from 'firebase/auth';
 import {
   collection,
@@ -308,3 +309,93 @@ it("deletes a member's account and details", async () => {
     refusal('manager-account'),
   );
 });
+
+describe('a visitor with an emailed code', () => {
+  const guest = () => {
+    const app = initializeApp({ projectId: PROJECT, apiKey: 'fake' }, `guest${Math.random()}`);
+    apps.push(app);
+    const auth = initializeAuth(app, { persistence: inMemoryPersistence });
+    connectAuthEmulator(auth, `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST}`, {
+      disableWarnings: true,
+    });
+    const functions = getFunctions(app, 'us-central1');
+    connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+    const call = async (name: string, action: object) =>
+      (await httpsCallable(functions, name)(action)).data as Record<string, never>;
+    return { app, auth, call };
+  };
+  /** The code from the newest email to this address. */
+  const codeFor = async (email: string) => {
+    const mail = Object.values(
+      (await portal.ref('notificationEmailQueue').get()).val() as Record<
+        string,
+        { to: string; body: string }
+      >,
+    );
+    return /\b\d{6}\b/.exec(mail.filter((m) => m.to === email).at(-1)!.body)![0];
+  };
+
+  it('signs in, plans a visit and sees the PIN, but can manage nothing', async () => {
+    // The address of a real manager: a code for it must open nothing of theirs.
+    const email = boss.email;
+    const g = guest();
+    const { id } = await g.call('visitorCode', { action: 'send', email });
+    const code = await codeFor(email);
+    const wrong = code === '000000' ? '111111' : '000000';
+    await expect(
+      g.call('visitorCode', { action: 'check', id, email, code: wrong }),
+    ).rejects.toMatchObject(refusal('bad-code'));
+    // Two at once: the code works for one of them.
+    const both = await Promise.allSettled(
+      [1, 2].map(() => g.call('visitorCode', { action: 'check', id, email, code })),
+    );
+    const [won] = both.filter((r) => r.status === 'fulfilled');
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const { user } = await signInWithCustomToken(g.auth, won!.value.token!);
+    expect(user.uid).not.toBe(boss.uid);
+    // A refreshed token still says who they are.
+    await user.getIdToken(true);
+
+    const today = localDate(new Date());
+    const { request } = await g.call('fobMember', {
+      action: 'requestVisit',
+      name: 'Guest Example',
+      phone: '765-555-0110',
+      visitStart: today,
+      visitEnd: today,
+      partySize: 1,
+      purpose: 'Prayer',
+    });
+    const requestId = (request as unknown as { id: string }).id;
+    expect((await g.call('fobMember', { action: 'viewPin', requestId })).pin).toBe(PIN);
+    expect(await g.call('fobMember', { action: 'home' })).toMatchObject({
+      visitorEmail: email,
+      managerAreas: [],
+    });
+    for (const [name, action] of [
+      ['fobAdmin', { action: 'overview' }],
+      ['serviceAdmin', { action: 'overview' }],
+      ['registerAdmin', { action: 'list', register: 'vehicles' }],
+    ] as const) {
+      await expect(g.call(name, action)).rejects.toMatchObject(refusal('not-manager'));
+    }
+    await expect(getDocs(collection(getGuestDb(g.app), 'visitorCodes'))).rejects.toMatchObject({
+      code: 'permission-denied',
+    });
+    await g.call('fobMember', { action: 'deleteAccount', confirm: 'DELETE' });
+    expect((await boss.member({ action: 'home' })).isManager).toBe(true);
+  });
+
+  it('gets one code a minute', async () => {
+    const g = guest();
+    const send = () => g.call('visitorCode', { action: 'send', email: 'slow@example.com' });
+    await send();
+    await expect(send()).rejects.toMatchObject(refusal('too-many'));
+  });
+});
+
+function getGuestDb(app: ReturnType<typeof initializeApp>) {
+  const firestore = getFirestore(app);
+  connectFirestoreEmulator(firestore, '127.0.0.1', 8085);
+  return firestore;
+}
