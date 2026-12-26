@@ -10,6 +10,8 @@ Fixtures: `functions/test/fixtures/masjidal-2026-12.json` (month), `masjidal-202
 Headers: `Accept: application/vnd.masjidal.com.v1+json`, `x-api-key: msj_sk_…` (secret, server only).
 A 31-day range returned HTTP 200, 11 KB. No rate-limit headers were returned.
 
+The nightly sync got HTTP 400 on 2026-12-25 for 2026-12-25 → 2027-01-31 (38 days, two months). Ranges inside December worked. The docs state no maximum, and the reason wasn't logged at the time, so we never ask across months.
+
 ## Response
 
 ```jsonc

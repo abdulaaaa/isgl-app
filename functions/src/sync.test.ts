@@ -17,9 +17,13 @@ describe('computeRange', () => {
     expect(r('2026-12-23T15:00:00Z')).toEqual({ start: '2026-12-23', end: '2026-12-31' });
     expect(r('2027-01-01T15:00:00Z')).toEqual({ start: '2027-01-01', end: '2027-01-31' });
   });
-  it('extends to next month in the last 7 days', () => {
-    expect(r('2026-12-25T15:00:00Z')).toEqual({ start: '2026-12-25', end: '2027-01-31' });
-    expect(r('2027-02-22T15:00:00Z')).toEqual({ start: '2027-02-22', end: '2027-03-31' });
+  it('stays inside the month in the last 7 days', () => {
+    expect(r('2026-12-25T15:00:00Z')).toEqual({ start: '2026-12-25', end: '2026-12-31' });
+  });
+  it('asks for the whole next month, and only that, when told to', () => {
+    const next = (iso: string) => computeRange(new Date(iso), { nextMonth: true });
+    expect(next('2026-12-25T15:00:00Z')).toEqual({ start: '2027-01-01', end: '2027-01-31' });
+    expect(next('2027-01-30T15:00:00Z')).toEqual({ start: '2027-02-01', end: '2027-02-28' });
   });
   it('uses the masjid-local date', () => {
     expect(r('2026-12-24T03:00:00Z')).toEqual({ start: '2026-12-23', end: '2026-12-31' });
@@ -105,6 +109,59 @@ describe('syncSchedules', () => {
     );
     expect(store.months.size).toBe(0);
     expect(store.meta).toBeNull();
+  });
+});
+
+describe('syncSchedules near the end of the month', () => {
+  const night = (d: number) => new Date(`2026-12-${d}T07:00:00Z`);
+  /** January 2027, made from the December fixture. */
+  const january = (): RawTimingsResponse => {
+    const raw = loadFixture();
+    raw.data.timings.forEach((t, i) => (t.date = `Someday, Jan ${i + 1}, 2027`));
+    return raw;
+  };
+  /** Like Masjidal on 2026-12-25: refuses a range that runs into the next month. */
+  const masjidal = (januaryReady: () => boolean) =>
+    jest.fn(async (range: { start: string; end: string }) => {
+      if (range.start.slice(0, 7) !== range.end.slice(0, 7)) throw new MasjidalError('no', 400);
+      if (range.start.startsWith('2026-12')) return fixtureForRange(range);
+      if (!januaryReady()) throw new MasjidalError('no', 400);
+      return january();
+    });
+
+  it('stores the next month first, then goes back to the current one', async () => {
+    const { store, run } = setup();
+    await run(NOW);
+    const f = masjidal(() => true);
+    for (const d of [25, 26, 27, 28, 29, 30, 31]) await run(night(d), f as never);
+    expect(store.months.get('2027-01')!.days).toHaveLength(31);
+    expect(store.months.get('2026-12')!.days).toHaveLength(31);
+    expect(f.mock.calls.map(([range]) => range.start)).toEqual([
+      '2027-01-01',
+      ...[26, 27, 28, 29, 30, 31].map((d) => `2026-12-${d}`),
+    ]);
+  });
+
+  it('a refused next month never holds up the current one, and is tried again', async () => {
+    const { store, run } = setup();
+    await run(NOW);
+    let ready = false;
+    const f = masjidal(() => ready);
+    await expect(run(night(25), f as never)).rejects.toBeInstanceOf(MasjidalError);
+    await run(night(26), f as never);
+    expect(store.meta!.lastSyncedAt).toBe(night(26).toISOString());
+    expect(store.months.has('2027-01')).toBe(false);
+    ready = true;
+    await run(night(27), f as never);
+    expect(store.months.get('2027-01')!.days).toHaveLength(31);
+    expect(f).toHaveBeenCalledTimes(3); // One request a night.
+  });
+
+  it('fetches the current month first when nothing is stored', async () => {
+    const { run } = setup();
+    const f = masjidal(() => true);
+    await run(night(25), f as never);
+    expect(f).toHaveBeenCalledWith({ start: '2026-12-01', end: '2026-12-31' });
   });
 });
 
@@ -374,5 +431,20 @@ describe('fetchTimings', () => {
       expect(err).toBeInstanceOf(MasjidalError);
       expect(String(err.message)).not.toContain(key);
     }
+  });
+
+  it('gives the reason Masjidal refused, without the key', async () => {
+    const refuse = (body: string) =>
+      fetchTimings(
+        { start: '2026-12-25', end: '2027-01-31' },
+        {
+          apiKey: 'msj_sk_SECRET',
+          fetch: (async () => new Response(body, { status: 400 })) as typeof fetch,
+        },
+      );
+    await expect(
+      refuse(JSON.stringify({ message: 'Range too long\nfor msj_sk_SECRET' })),
+    ).rejects.toThrow('Masjidal responded with HTTP 400: Range too long for [key]');
+    await expect(refuse('<html>')).rejects.toThrow(/^Masjidal responded with HTTP 400$/);
   });
 });
