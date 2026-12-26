@@ -40,6 +40,16 @@ export class MasjidalError extends Error {
 
 export const MASJIDAL_URL = 'https://api.masjidal.com/timings';
 
+/** Masjidal's own explanation, for the log: one short line, without the key. */
+async function refusal(res: Response, apiKey: string): Promise<string> {
+  try {
+    const { message } = z.object({ message: Str.min(1) }).parse(await res.json());
+    return `: ${message.replaceAll(apiKey, '[key]').replace(/\s+/g, ' ').slice(0, 200)}`;
+  } catch {
+    return '';
+  }
+}
+
 export async function fetchTimings(
   range: { start: string; end: string },
   deps: { apiKey: string; fetch: typeof fetch },
@@ -54,8 +64,10 @@ export async function fetchTimings(
   } catch {
     throw new MasjidalError('Masjidal request failed (network error)');
   }
-  if (res.status !== 200)
-    throw new MasjidalError(`Masjidal responded with HTTP ${res.status}`, res.status);
+  if (res.status !== 200) {
+    const reason = await refusal(res, deps.apiKey);
+    throw new MasjidalError(`Masjidal responded with HTTP ${res.status}${reason}`, res.status);
+  }
   let body: unknown;
   try {
     body = await res.json();
