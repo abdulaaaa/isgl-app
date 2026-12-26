@@ -110,10 +110,10 @@ describe('before signing in', () => {
     await press('Continue with Google');
     expect(mockSignIn).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('link', { name: 'Visitors: use an email code' }));
+    expect(router.push).toHaveBeenCalledWith('/access/code');
     await fireEvent.press(screen.getByRole('link', { name: /^Call/ }));
     await fireEvent.press(screen.getByRole('link', { name: /^Email/ }));
     expect(open.mock.calls.map(([u]) => u)).toEqual([
-      'https://isgl-community-portal.web.app/traveller.html',
       'tel:+17652332878',
       'mailto:admin@masjidisgl.org',
     ]);
@@ -159,7 +159,19 @@ describe('before signing in', () => {
     expect(noButton('Continue with Google')).toBeNull();
     await fireEvent.press(screen.getByRole('link', { name: /isgl-prayer\.web\.app\/access/ }));
     expect(open).toHaveBeenCalledWith('https://isgl-prayer.web.app/access');
+    // An emailed code needs nothing from the device.
+    expect(screen.getByRole('link', { name: 'Visitors: use an email code' })).toBeEnabled();
   });
+});
+
+it('offers someone with an emailed code a visit, not a key fob', async () => {
+  const user = { ...USER, uid: 'visitor-1', email: null, emailVerified: false, name: null };
+  mockAuth = { status: 'signedIn', user };
+  serve(homeReply([], { visitorEmail: 'musa@example.com' }));
+  await show();
+  expect(await screen.findByRole('button', { name: /visiting/ })).toBeOnTheScreen();
+  expect(noButton('Request a key fob')).toBeNull();
+  expect(screen.getByText('musa@example.com')).toBeOnTheScreen();
 });
 
 describe('loading the requests', () => {

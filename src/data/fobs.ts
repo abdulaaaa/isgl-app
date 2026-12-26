@@ -44,6 +44,7 @@ const MESSAGES: Record<FobErrorCode, string> = {
   limit: 'You\u2019ve reached the limit for now. Please contact the office.',
   'manager-account':
     'This is a manager\u2019s account, so it can\u2019t be deleted or blocked here.',
+  'google-needed': 'Key fobs need a Google sign-in. Sign out, then continue with Google.',
   'not-lead': 'Only a lead can change who the managers are.',
   'own-access': 'You can\u2019t change your own access. Ask another lead.',
   'unverified-email': 'Your Google email address isn\u2019t verified.',

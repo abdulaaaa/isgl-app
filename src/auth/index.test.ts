@@ -16,6 +16,7 @@ const mockAuth = {
   connectAuthEmulator: jest.fn(),
   signInWithPopup: jest.fn((..._args: unknown[]) => Promise.resolve({})),
   signInWithCredential: jest.fn((..._args: unknown[]) => Promise.resolve({})),
+  signInWithCustomToken: jest.fn((..._args: unknown[]) => Promise.resolve({})),
   signOut: jest.fn((..._args: unknown[]) => Promise.resolve()),
   credential: jest.fn((idToken: string) => ({ idToken })),
   setCustomParameters: jest.fn(),
@@ -347,5 +348,20 @@ describe('emulators', () => {
       email_verified: true,
       name: 'T',
     });
+  });
+});
+
+describe('an emailed code', () => {
+  it.each(['ios', 'android', 'web'] as const)(
+    'signs in with the server token on %s',
+    async (os) => {
+      await load(os).signInWithToken('token');
+      expect(mockAuth.signInWithCustomToken).toHaveBeenCalledWith(expect.anything(), 'token');
+    },
+  );
+
+  it('explains a failure like any other sign-in', async () => {
+    mockAuth.signInWithCustomToken.mockRejectedValueOnce(failWith('auth/network-request-failed'));
+    await expect(load('web').signInWithToken('t')).rejects.toMatchObject({ code: 'network' });
   });
 });
