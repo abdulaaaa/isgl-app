@@ -137,6 +137,7 @@ export function resolveDay(doc: DayScheduleDoc, timeZone: string): ResolvedDay {
           label: j.label,
           at: wallTimeToInstant(doc.date, j.time, timeZone),
           khateeb: j.khateeb ?? null,
+          ...(j.topic ? { topic: j.topic } : {}),
         }))
       : [],
   };

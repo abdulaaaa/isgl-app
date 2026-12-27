@@ -15,14 +15,16 @@ const SLOT_MS = 60_000;
 
 export type RefreshResult = { ok: true; changedMonths: string[] } | { ok: false };
 
-/** Days with the sheet's names; an unchanged day is returned as it was stored. */
+/** Days with the sheet's names and topics; an unchanged day is returned as it was stored. */
 function withSheetNames(days: DayScheduleDoc[], map: KhateebMap, today: string): DayScheduleDoc[] {
   return attachKhateebs(days, map).map((next, i) => {
     const day = days[i]!;
     // Rows for past Fridays may be cleared from the sheet; their stored names stay.
     if (day.date < today && !map.has(day.date)) return day;
     const changed = next.jumuah.some(
-      (c, j) => (c.khateeb ?? null) !== (day.jumuah[j]!.khateeb ?? null),
+      (c, j) =>
+        (c.khateeb ?? null) !== (day.jumuah[j]!.khateeb ?? null) ||
+        (c.topic ?? null) !== (day.jumuah[j]!.topic ?? null),
     );
     return changed ? next : day;
   });

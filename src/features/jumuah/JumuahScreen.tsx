@@ -13,9 +13,11 @@ import { Icon } from '../../ui/Icon';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { useTabBarClearance } from '../../ui/tabs';
 import { timeText, useTheme } from '../../ui/theme';
+import { TalkLines } from '../today/components/TalkLines';
 import { useToday } from '../today/hooks';
 import {
   formatDateHeading,
+  spokenTalk,
   upcomingJumuah,
   upcomingJumuahDate,
   type JumuahInfo,
@@ -72,7 +74,7 @@ function Congregations({ info, large }: { info: JumuahInfo; large: boolean }) {
           <View
             key={c.label}
             accessible
-            accessibilityLabel={`${c.label} at ${c.time}, khateeb ${c.khateeb}`}
+            accessibilityLabel={`${c.label} at ${c.time}, ${spokenTalk(c)}`}
             style={{
               paddingVertical: tokens.spacing[4],
               paddingHorizontal: tokens.spacing[5],
@@ -90,9 +92,7 @@ function Congregations({ info, large }: { info: JumuahInfo; large: boolean }) {
                 {c.time}
               </Text>
             </View>
-            <Text
-              style={[type.callout, { color: palette.inkMuted }]}
-            >{`Khateeb: ${c.khateeb}`}</Text>
+            <TalkLines talk={c} style={type.callout} />
           </View>
         ))
       )}

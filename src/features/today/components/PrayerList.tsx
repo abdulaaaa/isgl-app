@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Glass } from '../../../ui/Glass';
 import { maxFontSizeMultiplier, timeText, useTheme } from '../../../ui/theme';
 import type { NightRow, TodayRow } from '../viewModel';
+import { TalkLines } from './TalkLines';
 
 const COL = 84;
 
@@ -200,9 +201,7 @@ function PrayerRow({
                 <Text style={[type.callout, { flex: 1, color: palette.inkMuted }]}>{c.label}</Text>
                 <Text style={[type.callout, timeText, { color: ink }]}>{c.time}</Text>
               </View>
-              <Text
-                style={[type.caption, { color: palette.inkMuted }]}
-              >{`Khateeb: ${c.khateeb}`}</Text>
+              <TalkLines talk={c} style={type.caption} />
             </View>
           ))
         : null}

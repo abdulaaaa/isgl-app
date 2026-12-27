@@ -4,7 +4,7 @@ import { Linking } from 'react-native';
 
 import { fakeSource } from '../../data/testUtils';
 import { appStorage } from '../../state/storage';
-import { FAKE_TIMER_OPTS, makeWrap } from '../day/screenTestUtil.testutil';
+import { decMonth, FAKE_TIMER_OPTS, makeWrap } from '../day/screenTestUtil.testutil';
 import JumuahScreen from './JumuahScreen';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -41,8 +41,18 @@ describe('JumuahScreen', () => {
     expect(screen.getByText('Khateeb: Br. Example')).toBeTruthy();
     expect(screen.getByText('Khateeb: Unknown')).toBeTruthy();
     expect(screen.getByText(/1022 1st Street/)).toBeTruthy();
-    expect(screen.queryByText(/khutbah/i)).toBeNull();
+    expect(screen.queryByText(/khutbah|topic/i)).toBeNull();
     expect(screen.queryByText(/Next congregation in/)).toBeNull();
+  });
+
+  it('shows the topic under both congregations when there is one', async () => {
+    const month = decMonth();
+    for (const d of month.days) for (const j of d.jumuah) j.topic = 'Example topic';
+    await render(<JumuahScreen />, { wrapper: makeWrap(fakeSource({ '2026-12': month })) });
+    expect(await screen.findAllByText('Topic: Example topic')).toHaveLength(2);
+    expect(
+      screen.getByLabelText("2nd Jumu'ah at 1:30 PM, khateeb Unknown, topic Example topic"),
+    ).toBeTruthy();
   });
 
   it('has a Directions link that opens maps for the masjid address', async () => {

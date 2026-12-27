@@ -73,7 +73,8 @@ function toDoc(r: RawDay, i: number): DayScheduleDoc {
           .map((t, k) => ({
             label: LABELS[k]!,
             time: to24(t),
-            khateeb: k === 0 ? 'Demo Khateeb' : null,
+            khateeb: k < 2 ? 'Demo Khateeb' : null,
+            ...(r.date.includes('25, 2026') ? { topic: 'Demo topic' } : {}),
           }))
           .filter(
             (j): j is { label: string; time: string; khateeb: string | null } => j.time !== null,

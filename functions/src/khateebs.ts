@@ -1,7 +1,9 @@
-export type Khateebs = { first: string | null; second: string | null };
+/** `topic` is there only when the sheet gives one. It belongs to every Jumu'ah that day. */
+export type Khateebs = { first: string | null; second: string | null; topic?: string };
 export type KhateebMap = Map<string, Khateebs>;
 
 const MAX_NAME = 80;
+const MAX_TOPIC = 120;
 
 /** Minimal RFC 4180 CSV parser: quoted fields, doubled quotes, CRLF. */
 function parseCsv(text: string): string[][] {
@@ -54,33 +56,48 @@ function parseDate(cell: string): string | null {
   return d.toISOString().slice(0, 10);
 }
 
-function cleanName(cell: string | undefined): string | null {
+function clean(cell: string | undefined, max: number): string | null {
   const s = (cell ?? '').replace(/\s+/g, ' ').trim();
-  return s ? s.slice(0, MAX_NAME) : null;
+  return s ? s.slice(0, max).trim() : null;
+}
+
+type Columns = { row: number; first: number; second: number; topic: number };
+
+/**
+ * Finds the columns by their headings. The sheet's own top heading row says "1st Jumu'ah" and
+ * "2nd Jumu'ah" and covers every row, though old rows further down still sit under a leftover
+ * "First Khutbah" / "Second Khutbah" row. That older pair counts only when the new one is absent.
+ */
+function findColumns(rows: string[][]): Columns | null {
+  const find = (first: RegExp, second: RegExp) => {
+    let found: Columns | null = null;
+    rows.forEach((cells, row) => {
+      const at = (heading: RegExp) => cells.findIndex((c) => heading.test(c));
+      const columns = { row, first: at(first), second: at(second), topic: at(/\btopic\b/i) };
+      if (columns.first >= 0 && columns.second >= 0) found = columns;
+    });
+    return found;
+  };
+  return (
+    find(/\b(1st|first) jum/i, /\b(2nd|second) jum/i) ?? find(/first khutbah/i, /second khutbah/i)
+  );
 }
 
 export function parseKhateebCsv(text: string): KhateebMap {
   const rows = parseCsv(text);
-  let headerAt = -1;
-  let firstCol = -1;
-  let secondCol = -1;
-  rows.forEach((row, i) => {
-    const lower = row.map((c) => c.toLowerCase());
-    const f = lower.findIndex((c) => c.includes('first khutbah'));
-    const s = lower.findIndex((c) => c.includes('second khutbah'));
-    if (f >= 0 && s >= 0) {
-      headerAt = i;
-      firstCol = f;
-      secondCol = s;
-    }
-  });
-  if (headerAt < 0) throw new Error('Khutbah sheet header (First/Second Khutbah) not found');
+  const columns = findColumns(rows);
+  if (!columns) throw new Error("Khutbah sheet header (1st/2nd Jumu'ah) not found");
 
   const out: KhateebMap = new Map();
-  for (const row of rows.slice(headerAt + 1)) {
+  for (const row of rows.slice(columns.row + 1)) {
     const date = parseDate(row[0] ?? '');
     if (!date) continue;
-    out.set(date, { first: cleanName(row[firstCol]), second: cleanName(row[secondCol]) });
+    const topic = clean(row[columns.topic], MAX_TOPIC);
+    out.set(date, {
+      first: clean(row[columns.first], MAX_NAME),
+      second: clean(row[columns.second], MAX_NAME),
+      ...(topic ? { topic } : {}),
+    });
   }
   return out;
 }
