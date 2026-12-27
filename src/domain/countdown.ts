@@ -140,23 +140,22 @@ export function getCountdownState(now: Date, timeline: PrayerEvent[]): Countdown
   };
 }
 
+/**
+ * Time left in whole minutes. A started minute counts, so the clock plus this is the prayer time.
+ */
 export function formatRemaining(ms: number): {
   h: number;
   m: number;
-  s: number;
   text: string;
   a11y: string;
 } {
-  const total = Math.floor(Math.max(0, ms) / 1000);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const p2 = (n: number) => String(n).padStart(2, '0');
-  const text = h > 0 ? `${h}h ${p2(m)}m ${p2(s)}s` : `${p2(m)}m ${p2(s)}s`;
+  const total = Math.ceil(Math.max(0, ms) / 60_000);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  const text = h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
   const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const parts: string[] = [];
   if (h > 0) parts.push(unit(h, 'hour'));
-  if (h > 0 || m > 0) parts.push(unit(m, 'minute'));
-  parts.push(unit(s, 'second'));
-  return { h, m, s, text, a11y: parts.join(', ') };
+  if (m > 0 || h === 0) parts.push(unit(m, 'minute'));
+  return { h, m, text, a11y: parts.join(', ') };
 }
