@@ -6,6 +6,7 @@ import {
   formatShortDate,
   formatTime,
   staleness,
+  spokenTalk,
   upcomingJumuah,
   upcomingJumuahDate,
 } from './viewModel';
@@ -222,6 +223,14 @@ describe('upcomingJumuah', () => {
       'Sohail',
       'Unknown',
     ]);
+  });
+  it('gives the topic with each talk, on screen and out loud, only when there is one', () => {
+    const day = { ...dec25, jumuah: dec25.jumuah.map((j) => ({ ...j, topic: 'Example topic' })) };
+    const j = upcomingJumuah({ status: 'ready', day }, '2026-12-25');
+    const talks = j.status === 'ready' ? j.congregations : [];
+    expect(talks.map((c) => c.topic)).toEqual(['Example topic', 'Example topic']);
+    expect(spokenTalk(talks[0]!)).toBe('khateeb Unknown, topic Example topic');
+    expect(spokenTalk({ ...talks[0]!, topic: undefined })).toBe('khateeb Unknown');
   });
   it('reports unpublished and loading honestly', () => {
     expect(upcomingJumuah({ status: 'unpublished', day: null }, '2027-01-01').status).toBe(

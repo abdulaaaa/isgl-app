@@ -9,12 +9,12 @@
    - Jumu'ah congregations only on Fridays
    - Hijri dates kept as the masjid gives them
 3. **`khateebs.ts`** fetches the Khutbah schedule sheet's CSV export (URL in the `KHUTBAH_SHEET_CSV_URL` secret), once per run:
-   - Columns are found by header text: the last row containing "First Khutbah" and "Second Khutbah".
+   - Columns are found by header text: the last row containing "1st Jumu'ah" and "2nd Jumu'ah" (or, if there is none, the older "First Khutbah" and "Second Khutbah"), plus a "Topic" column in that row.
    - Dates are `M/D/YYYY` or `M/D/YY`; only Fridays are kept, and a repeated date takes the later row.
-   - `sync.ts` sets `khateeb` on each Friday congregation by order (1st gets "First Khutbah", 2nd gets "Second Khutbah", later ones get null). A Friday with no row gets null, which the app shows as "Unknown".
+   - `sync.ts` sets `khateeb` on each Friday congregation by order (1st, 2nd, later ones get null). A Friday with no row gets null, which the app shows as "Unknown". The topic goes on every congregation that day, and the field is left out when the sheet has none.
    - If the fetch or parse fails, a warning is logged, stored names are kept, and prayer times sync as usual.
 4. **`sync.ts`** merges the result into `schedules/{YYYY-MM}` and `meta/sync` in a single transaction, with a content hash so unchanged months aren't rewritten. `retryCount` is 0, so a failure never turns into repeated API calls.
-5. **`khateebRefresh.ts` (`refreshKhateebs`, served at `/api/refresh.json`)** runs when someone opens the app. It re-reads only the Khutbah sheet, at most once per 60 s across all users (a slot claimed in `meta/khateebs`), and updates the current and next month if a name changed. It never calls Masjidal. If it overlaps the nightly sync, the newer sheet read wins.
+5. **`khateebRefresh.ts` (`refreshKhateebs`, served at `/api/refresh.json`)** runs when someone opens the app. It re-reads only the Khutbah sheet, at most once per 60 s across all users (a slot claimed in `meta/khateebs`), and updates the current and next month if a name or topic changed. It never calls Masjidal. If it overlaps the nightly sync, the newer sheet read wins.
 6. **`prayerCalendar.ts` (`prayerCalendar`, served at `/api/prayer-times.ics`)** turns the stored months (last, this and next) into an iCalendar feed that people subscribe to from their calendar app. The builder, `src/domain/calendarFeed.ts`, is shared with the app, which uses it to make the subscription links. Event UIDs are stable (`<date>-<prayer>@isgl-prayer.web.app`), so when ISGL changes a time the subscribed event moves instead of being duplicated. It reads Firestore only and is cached by the CDN for an hour; with nothing stored it answers 503 so calendars keep their last copy.
 7. **The app** reads those documents: the saved copy shows at once, then Firestore is re-read on mount, foreground, tab focus and reconnect (at most every 30 s). A failed re-read keeps what is on screen. `firestore.rules` makes them public-read; clients can't write.
 

@@ -224,6 +224,7 @@ export function buildPrayerCalendar(input: BuildFeedInput): string {
         if (at.getTime() < cutoff) return;
         const lines = [`${j.label} ${wallTo12h(j.time)}`];
         if (j.khateeb) lines.push(`Khateeb: ${j.khateeb}`);
+        if (j.topic) lines.push(`Topic: ${j.topic}`);
         if (changed) lines.push('⚠️ Jumu\u2019ah times changed from last week.');
         events.push({
           uid: `${d.date}-jumuah-${i + 1}@${UID_DOMAIN}`,
