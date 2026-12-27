@@ -152,7 +152,15 @@ function PrayerRow({
       {rail ? <Rail piece={rail} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <View style={{ flex: 1, gap: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: tokens.spacing[2] }}>
+          {/* On the narrowest phones the badge drops below the name instead of over the times. */}
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              columnGap: tokens.spacing[2],
+            }}
+          >
             <Text style={[current ? type.headline : type.body, { color: ink }]}>{row.label}</Text>
             {current ? <Badge text="Now" tone="ink" /> : null}
             {state === 'next' ? <Badge text="Next" tone="accent" /> : null}

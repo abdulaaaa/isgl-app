@@ -2,8 +2,10 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { DEFAULT_CONTENT, published } from '../../../shared/content';
 import type { MonthScheduleDoc } from '../../../shared/schema';
 import { createQueryClient } from '../../data/queryClient';
 import { fakeSource, SYNC_META, wrapper } from '../../data/testUtils';
@@ -194,10 +196,10 @@ describe('TodayScreen', () => {
   it('shows the current period, live countdown and row states', async () => {
     await renderToday();
     expect(await screen.findByRole('header', { name: 'Duha' })).toBeTruthy();
-    // 11:30 -> Dhuhr athan 12:47 = 1h 17m 00s
-    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, 0 seconds')).toBeTruthy();
+    // 11:30 -> Dhuhr athan 12:47 = 1h 17m
+    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes')).toBeTruthy();
     expect(rolledText(screen.getByTestId('countdown-time', { includeHiddenElements: true }))).toBe(
-      '1h 17m 00s',
+      '1h 17m',
     );
 
     expect(
@@ -217,15 +219,55 @@ describe('TodayScreen', () => {
     const label = await screen.findByTestId('countdown-label', { includeHiddenElements: true });
     const root = screen.getByTestId('countdown-time', { includeHiddenElements: true });
     expect(label.props.children).toBe('Dhuhr Athan in');
-    expect(rolledText(root)).toBe('1h 17m 00s');
-    // The first rolled character is a digit, drawn in the large numeral style.
+    expect(rolledText(root)).toBe('1h 17m');
+    // The first rolled character is a digit, drawn larger than the label.
     const time = within(root).getAllByTestId('rn-char', { includeHiddenElements: true })[0]!;
     const size = (n: { props: Record<string, any> }) =>
       (Object.assign({}, ...[n.props.style].flat(5).filter(Boolean)) as { fontSize: number })
         .fontSize;
     expect(size(time)).toBeGreaterThan(size(label));
     // Screen readers still hear one sentence, exactly as before the visual split.
-    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, 0 seconds')).toBeTruthy();
+    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes')).toBeTruthy();
+  });
+
+  it.each([
+    ['below the timetable', false],
+    ['above it when important', true],
+  ])('puts the timetable after the date, with an announcement %s', async (_, important) => {
+    const source = fakeSource({ '2026-12': decMonth() });
+    const announcement = {
+      id: 'a1',
+      title: 'Example notice',
+      body: 'Example words.',
+      from: '2026-12-20',
+      until: null,
+      important,
+      linkUrl: '',
+      linkLabel: '',
+    };
+    source.getContent = jest.fn(async () => ({
+      ...published(DEFAULT_CONTENT, '', 0),
+      announcements: [announcement],
+    }));
+    await renderToday(undefined, source);
+    await screen.findByText('Example notice');
+    await screen.findByLabelText(/^Fajr\. /);
+    expect(screen.getAllByText('Example notice')).toHaveLength(1);
+    const page = JSON.stringify(screen.toJSON());
+    const times = ['Wednesday 23 December', '"prayer-list"'];
+    const order = ['"countdown-time"', ...times, '"moon-chip"'];
+    order.splice(important ? 1 : 3, 0, 'Example notice');
+    const found = order.map((text) => page.indexOf(text));
+    expect(found).not.toContain(-1);
+    expect(found).toEqual([...found].sort((a, b) => a - b));
+  });
+
+  it('keeps the countdown smaller than a page title', async () => {
+    await renderToday();
+    const root = await screen.findByTestId('countdown-time', { includeHiddenElements: true });
+    const digit = within(root).getAllByTestId('rn-char', { includeHiddenElements: true })[0]!;
+    const style = StyleSheet.flatten(digit.props.style) as { fontSize: number };
+    expect(style.fontSize).toBeLessThan(40);
   });
 
   it('shows trailing chevrons on the tappable rows', async () => {

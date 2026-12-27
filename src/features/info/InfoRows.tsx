@@ -30,17 +30,20 @@ export function InfoRows() {
   );
 }
 
-/** The first announcement, and a way to the others. */
-export function TodayAnnouncements({ date }: { date: string }) {
+/**
+ * The first announcement, and a way to the others. An important one goes above the prayer times;
+ * any other waits below them. Today has both places, and only one of them shows something.
+ */
+export function TodayAnnouncements({ date, place }: { date: string; place: 'above' | 'below' }) {
   const { content } = usePublicContent();
   const [first, ...others] = currentAnnouncements(content.announcements, date);
-  if (!first) return null;
+  if (!first || first.important !== (place === 'above')) return null;
   // Prayer times come first on this page, so a long message is cut short here.
   const long = first.body.length > 140 || first.body.split('\n').length > 3;
   const more =
     others.length > 0 ? `See all ${others.length + 1} announcements` : long ? 'Read more' : null;
   return (
-    <View style={{ paddingBottom: 12 }}>
+    <View style={place === 'above' ? { paddingBottom: 12 } : { paddingTop: 12 }}>
       <AnnouncementCard announcement={first} lines={long ? 3 : undefined} />
       {more ? (
         <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
