@@ -95,11 +95,12 @@ it('forgets everything on sign-out', async () => {
 });
 
 it('keeps the door PIN out of every cache', async () => {
+  // Letters, because the saved times are long numbers that can contain any four digits.
   const { client } = await render(useMemberHome);
-  mockCall.mockResolvedValue({ pin: '1111', validUntil: 1 });
-  await expect(viewVisitorPin('r1')).resolves.toMatchObject({ pin: '1111' });
+  mockCall.mockResolvedValue({ pin: 'door-pin', validUntil: 1 });
+  await expect(viewVisitorPin('r1')).resolves.toMatchObject({ pin: 'door-pin' });
   const cached = [...client.getQueryCache().getAll(), ...client.getMutationCache().getAll()];
-  expect(JSON.stringify(cached.map((c) => c.state))).not.toMatch(/1111/);
+  expect(JSON.stringify(cached.map((c) => c.state))).not.toMatch(/door-pin/);
 });
 
 it('shows the reply of a manager change at once and re-reads only the lists', async () => {
