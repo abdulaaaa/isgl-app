@@ -167,7 +167,8 @@ describe('syncSchedules near the end of the month', () => {
 
 describe('syncSchedules khateebs', () => {
   const FRIDAY = '2026-12-25';
-  const kmap = () => new Map([[FRIDAY, { first: 'Sh. Test One', second: 'Sh. Test Two' }]]);
+  const kmap = () =>
+    new Map([[FRIDAY, { first: 'Sh. Test One', second: 'Sh. Test Two', topic: 'Example topic' }]]);
   const run = (
     store: MemoryStore,
     fetchKhateebs?: () => Promise<Map<string, { first: string | null; second: string | null }>>,
@@ -223,6 +224,7 @@ describe('syncSchedules khateebs', () => {
     );
     expect(log.warn).toHaveBeenCalled();
     expect(day(store, FRIDAY).jumuah[0]!.khateeb).toBe('Sh. Test One');
+    for (const c of day(store, FRIDAY).jumuah) expect(c.topic).toBe('Example topic');
   });
   it('on failure with nothing stored leaves the field absent but syncs', async () => {
     const store = new MemoryStore();

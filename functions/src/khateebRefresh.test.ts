@@ -9,7 +9,7 @@ const later = (ms: number) => new Date(NOW.getTime() + ms);
 const TZ = 'America/Indiana/Indianapolis';
 
 const sheet = (...rows: string[]) =>
-  new Response(['Date,First Khutbah,Second Khutbah', ...rows].join('\n'), {
+  new Response(['Date,First Khutbah,Second Khutbah,Topic', ...rows].join('\n'), {
     headers: { 'content-type': 'text/csv' },
   });
 const OLD = [
@@ -115,6 +115,28 @@ describe('khateeb refresh', () => {
       ...meta,
       months: { ...meta.months, '2026-12': { hash: next.hash } },
     });
+  });
+
+  it('puts a new topic on every congregation, and takes it off again', async () => {
+    const store = await seeded();
+    const topics = () =>
+      store.months
+        .get('2026-12')!
+        .days.find((d) => d.date === '2026-12-25')!
+        .jumuah.map((c) => c.topic);
+    const bare = store.months.get('2026-12')!.hash;
+    let topic = 'Example topic';
+    const { run, at } = setup(store, () => [
+      `12/25/2026,Sh. Old,Sh. Two,${topic}`,
+      '1/1/2027,Sh. Jan,,',
+    ]);
+    expect(await run()).toEqual({ ok: true, changedMonths: ['2026-12'] });
+    expect(topics()).toEqual(['Example topic', 'Example topic']);
+    topic = '';
+    at(later(120_000));
+    expect(await run()).toEqual({ ok: true, changedMonths: ['2026-12'] });
+    expect(topics()).toEqual([undefined, undefined]);
+    expect(store.months.get('2026-12')!.hash).toBe(bare);
   });
 
   it('applies to the current and next month only, by masjid date', async () => {

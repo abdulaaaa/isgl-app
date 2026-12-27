@@ -12,7 +12,21 @@ export interface Congregation {
   label: string;
   time: string;
   khateeb: string;
+  /** Only when the masjid gives one. */
+  topic?: string;
 }
+
+const congregationsOf = (day: ResolvedDay, timeZone?: string): Congregation[] =>
+  day.jumuah.map((j) => ({
+    label: j.label,
+    time: formatTime(j.at, timeZone),
+    khateeb: j.khateeb ?? UNKNOWN_KHATEEB,
+    ...(j.topic ? { topic: j.topic } : {}),
+  }));
+
+/** Who speaks and on what, for screen readers. */
+export const spokenTalk = (c: Congregation) =>
+  `khateeb ${c.khateeb}${c.topic ? `, topic ${c.topic}` : ''}`;
 
 export interface TodayRow {
   id: 'fajr' | 'sunrise' | 'duha' | 'dhuhr' | 'jumuah' | 'asr' | 'maghrib' | 'isha';
@@ -147,11 +161,7 @@ export function buildTodayRows(
   }
 
   if (day.isFriday && day.jumuah.length > 0) {
-    const congregations = day.jumuah.map((j) => ({
-      label: j.label,
-      time: fmt(j.at),
-      khateeb: j.khateeb ?? UNKNOWN_KHATEEB,
-    }));
+    const congregations = congregationsOf(day, timeZone);
     // In winter the first congregation can precede the Dhuhr athan.
     const starts = [day.athan.dhuhr, ...day.jumuah.map((j) => j.at)].filter(
       (d): d is Date => d !== null,
@@ -166,7 +176,7 @@ export function buildTodayRows(
       start,
       isPrayer: true,
       spoken: `Jumu'ah. Dhuhr Athan ${fmt(day.athan.dhuhr)}. Congregations: ${congregations
-        .map((c) => `${c.label} ${c.time}, khateeb ${c.khateeb}`)
+        .map((c) => `${c.label} ${c.time}, ${spokenTalk(c)}`)
         .join('; ')}.`,
     });
   } else {
@@ -260,11 +270,7 @@ export function upcomingJumuah(
     status: 'ready',
     date,
     dateLabel,
-    congregations: state.day.jumuah.map((j) => ({
-      label: j.label,
-      time: formatTime(j.at, timeZone),
-      khateeb: j.khateeb ?? UNKNOWN_KHATEEB,
-    })),
+    congregations: congregationsOf(state.day, timeZone),
   };
 }
 

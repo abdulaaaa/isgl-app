@@ -84,6 +84,20 @@ describe('buildPrayerCalendar', () => {
     });
   });
 
+  it("adds the khutbah topic to each Jumu'ah that has one", () => {
+    const days = decMonth.days.map((d) => ({
+      ...d,
+      jumuah: d.jumuah.map((j) => ({ ...j, topic: 'Example topic' })),
+    }));
+    const options = { ...defaultCalendarFeedOptions(), items: ['jumuah' as const] };
+    const make = (month: typeof decMonth) =>
+      events(buildPrayerCalendar({ months: [month], options, now: NOW }));
+    const ev = make({ ...decMonth, days });
+    expect(ev.length).toBeGreaterThan(1);
+    for (const e of ev) expect(e.DESCRIPTION).toContain('Topic: Example topic');
+    for (const e of make(decMonth)) expect(e.DESCRIPTION).not.toContain('Topic');
+  });
+
   it('keeps Friday Dhuhr when Jumu’ah is not chosen', () => {
     const friday = decMonth.days.find((d) => d.jumuah.length > 0)!;
     const ev = events(build({ items: ['dhuhr'] }));
