@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
-import { useContext, useMemo, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedScrollHandler } from 'react-native-reanimated';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { hijriFor } from '../../domain/hijri';
@@ -13,13 +12,13 @@ import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { Icon } from '../../ui/Icon';
 import { PrayerListSkeleton } from '../../ui/Skeleton';
-import { MoonGapContext } from '../../ui/sky/moonGap';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { TodayAnnouncements } from '../info/InfoRows';
 import { DateSwitcher } from './components/DateSwitcher';
 import { Hero } from './components/Hero';
 import { JumuahSection } from './components/JumuahSection';
+import { MoonRow } from './components/MoonRow';
 import { PrayerList } from './components/PrayerList';
 import { useLiveTimeline, useToday } from './hooks';
 import {
@@ -33,21 +32,15 @@ import {
 
 export default function TodayScreen() {
   const { palette, type, tokens } = useTheme();
-  const { height } = useWindowDimensions();
   const { today, now } = useToday();
   const [offset, setOffset] = useState(0);
   const shownDate = addLocalDays(today, offset);
   const isToday = offset === 0;
   const hijriOffset = useSettings((s) => s.hijriOffsetDays);
 
-  // The sky itself is drawn once by the tab layout; Today reads it for the hero.
+  // The sky itself is drawn once by the tab layout; Today reads it to name the moon.
   const sky = useSkyState();
   const weather = useWeather();
-  const moon = useContext(MoonGapContext);
-  const moonScroll = moon?.scroll;
-  const onScroll = useAnimatedScrollHandler((e) => {
-    if (moonScroll) moonScroll.set(e.contentOffset.y);
-  });
   const clearance = useTabBarClearance();
   const timeline = useLiveTimeline(today);
 
@@ -97,22 +90,14 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.ScrollView
-        onScroll={onScroll}
-        scrollEventThrottle={16}
+      <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingBottom: clearance + tokens.spacing[4] }}
         contentInsetAdjustmentBehavior="never"
       >
         <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
-          <Hero
-            sky={sky}
-            weather={weather}
-            timeline={timeline}
-            height={height}
-            onGap={moon?.setGap}
-          />
-          {isToday ? <TodayAnnouncements date={today} /> : null}
+          <Hero weather={weather} timeline={timeline} />
+          {isToday ? <TodayAnnouncements date={today} place="above" /> : null}
           <DateSwitcher
             date={shownDate}
             hijri={hijri}
@@ -145,6 +130,7 @@ export default function TodayScreen() {
             <PrayerList rows={rows} night={night} hideCongregations={fridayCard} />
           ) : null}
           {!fridayCard ? <JumuahSection info={jumuah} prominent={false} /> : null}
+          {isToday ? <TodayAnnouncements date={today} place="below" /> : null}
           <Pressable
             accessibilityRole="link"
             accessibilityLabel="Monthly timetable"
@@ -164,8 +150,9 @@ export default function TodayScreen() {
               <Icon name="chevron" size={16} color={palette.inkMuted} />
             </Glass>
           </Pressable>
+          <MoonRow sky={sky} />
         </View>
-      </Animated.ScrollView>
+      </ScrollView>
     </View>
   );
 }

@@ -247,24 +247,24 @@ describe('getCountdownState', () => {
 });
 
 describe('formatRemaining', () => {
-  it('formats hours, minutes and seconds', () => {
-    const r = formatRemaining(3600_000 + 5 * 60_000 + 9000);
-    expect(r).toEqual({
+  it('gives hours and minutes, without seconds', () => {
+    expect(formatRemaining(3600_000 + 5 * 60_000)).toEqual({
       h: 1,
       m: 5,
-      s: 9,
-      text: '1h 05m 09s',
-      a11y: '1 hour, 5 minutes, 9 seconds',
+      text: '1h 05m',
+      a11y: '1 hour, 5 minutes',
     });
   });
   it('omits hours when zero', () => {
-    const r = formatRemaining(5 * 60_000 + 9000);
-    expect(r.text).toBe('05m 09s');
-    expect(r.a11y).toBe('5 minutes, 9 seconds');
+    expect(formatRemaining(5 * 60_000)).toMatchObject({ text: '5m', a11y: '5 minutes' });
   });
-  it('handles under a minute, zero and negatives', () => {
-    expect(formatRemaining(1000).a11y).toBe('1 second');
-    expect(formatRemaining(0).text).toBe('00m 00s');
-    expect(formatRemaining(-5).text).toBe('00m 00s');
+  it('counts a started minute, so the clock time plus the countdown is the prayer time', () => {
+    expect(formatRemaining(5 * 60_000 + 1000).text).toBe('6m');
+    expect(formatRemaining(59 * 60_000 + 1000)).toMatchObject({ text: '1h 00m', a11y: '1 hour' });
+    expect(formatRemaining(1000)).toMatchObject({ text: '1m', a11y: '1 minute' });
+  });
+  it('handles zero and negatives', () => {
+    expect(formatRemaining(0)).toMatchObject({ text: '0m', a11y: '0 minutes' });
+    expect(formatRemaining(-5).text).toBe('0m');
   });
 });

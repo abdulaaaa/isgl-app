@@ -81,8 +81,8 @@ beforeEach(() => {
   reanimatedSpies.reducedMotion = false;
 });
 
-/** Room for the moon above the countdown. */
-const GAP = { top: 100, height: 80 };
+/** Wide enough for the moon to sit beside the text at full strength. */
+const WIDE = 1440;
 
 describe('<Sky>', () => {
   it.each(PHASES)('renders for %s with sky, light and dark palettes', async (phase) => {
@@ -177,25 +177,13 @@ describe('<Sky>', () => {
 
   it('cross-fades every layer from one progress value', async () => {
     const { rerender, toJSON } = await render(
-      <Sky
-        state={stateFor('night')}
-        palette={skyPalettes.night}
-        width={390}
-        height={260}
-        gap={GAP}
-      />,
+      <Sky state={stateFor('night')} palette={skyPalettes.night} width={WIDE} height={260} />,
     );
     // Hold the transition at 50%: the mocked withTiming returns the midpoint.
     reanimatedSpies.withTiming.mockImplementation(() => 0.5);
     reanimatedSpies.withTiming.mockClear();
     await rerender(
-      <Sky
-        state={stateFor('midday')}
-        palette={skyPalettes.midday}
-        width={390}
-        height={260}
-        gap={GAP}
-      />,
+      <Sky state={stateFor('midday')} palette={skyPalettes.midday} width={WIDE} height={260} />,
     );
     expect(reanimatedSpies.withTiming).toHaveBeenCalledTimes(1);
     expect(reanimatedSpies.withTiming).toHaveBeenCalledWith(1, { duration: 1200 });
@@ -246,28 +234,27 @@ describe('<Sky> weather', () => {
     isDay: true,
     observedAt: new Date(0),
   });
-  const draw = async (phase: SkyPhase, w: Weather | null, reducedMotion = false, quiet = false) => {
+  const draw = async (
+    phase: SkyPhase,
+    w: Weather | null,
+    reducedMotion = false,
+    width: number = WIDE,
+  ) => {
     const { toJSON } = await render(
       <Sky
         state={stateFor(phase)}
         palette={skyPalettes[phase]}
-        width={390}
+        width={width}
         height={260}
         weather={w}
         reducedMotion={reducedMotion}
-        quiet={quiet}
-        gap={GAP}
-        scroll={{ value: 30 } as never}
       />,
     );
     const json = toJSON();
     return {
-      moonAt: findAll(json, 'SkiaGroup').find(
-        (g) => g.props.transform?.value?.[0]?.translateX > 200,
-      )?.props.transform.value,
       rain: findAll(json, 'SkiaPath').filter((p) => p.props.strokeWidth === 1.1).length,
       snow: findAll(json, 'SkiaPath').filter((p) => p.props.strokeWidth >= 2).length,
-      fog: findAll(json, 'SkiaOval').filter((o) => o.props.width === 390 * 1.4).length,
+      fog: findAll(json, 'SkiaOval').filter((o) => o.props.width === width * 1.4).length,
       lightning: findAll(json, 'SkiaRect').filter((r) => r.props.color === '#f4f7ff').length,
       moon: findAll(json, 'SkiaCircle').filter((c) => c.props.r > 50).length,
       // Opacity of the moon's outer group (the first group holding the moon disc).
@@ -312,13 +299,9 @@ describe('<Sky> weather', () => {
     expect(overcast.moon).toBeGreaterThan(0);
     expect(overcast.moonOpacity).toBeCloseTo(MOON_THROUGH_CLOUD, 5);
   });
-  it('sits in the space Today leaves and scrolls away with it', async () => {
-    const page = await draw('night', null);
-    expect(page.moonAt).toEqual([{ translateX: 390 * 0.74 }, { translateY: 140 - 30 }]);
-  });
-  it('dims the moon behind pages of text, whatever the weather', async () => {
+  it('dims the moon behind the text on phones, whatever the weather', async () => {
     for (const w of [null, weather('overcast')]) {
-      const page = await draw('night', w, false, true);
+      const page = await draw('night', w, false, 390);
       expect(page.moon).toBeGreaterThan(0);
       expect(page.moonOpacity).toBeCloseTo(MOON_BEHIND_TEXT, 5);
     }
