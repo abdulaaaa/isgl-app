@@ -141,7 +141,8 @@ export function getCountdownState(now: Date, timeline: PrayerEvent[]): Countdown
 }
 
 /**
- * Time left in whole minutes. A started minute counts, so the clock plus this is the prayer time.
+ * Time left in whole minutes, and in seconds for the last one. A started minute counts, so the
+ * clock plus this is the prayer time.
  */
 export function formatRemaining(ms: number): {
   h: number;
@@ -149,11 +150,16 @@ export function formatRemaining(ms: number): {
   text: string;
   a11y: string;
 } {
-  const total = Math.ceil(Math.max(0, ms) / 60_000);
+  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (ms < 60_000) {
+    const s = Math.ceil(Math.max(0, ms) / 1000);
+    // 59.5 s left still reads as the last whole minute.
+    if (s < 60) return { h: 0, m: 0, text: `${s}s`, a11y: unit(s, 'second') };
+  }
+  const total = Math.ceil(ms / 60_000);
   const h = Math.floor(total / 60);
   const m = total % 60;
   const text = h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
-  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const parts: string[] = [];
   if (h > 0) parts.push(unit(h, 'hour'));
   if (m > 0 || h === 0) parts.push(unit(m, 'minute'));
