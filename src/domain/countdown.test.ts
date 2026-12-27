@@ -261,10 +261,16 @@ describe('formatRemaining', () => {
   it('counts a started minute, so the clock time plus the countdown is the prayer time', () => {
     expect(formatRemaining(5 * 60_000 + 1000).text).toBe('6m');
     expect(formatRemaining(59 * 60_000 + 1000)).toMatchObject({ text: '1h 00m', a11y: '1 hour' });
-    expect(formatRemaining(1000)).toMatchObject({ text: '1m', a11y: '1 minute' });
+  });
+  it('counts seconds only in the last minute', () => {
+    expect(formatRemaining(60_001).text).toBe('2m');
+    expect(formatRemaining(60_000)).toMatchObject({ text: '1m', a11y: '1 minute' });
+    expect(formatRemaining(59_000)).toMatchObject({ text: '59s', a11y: '59 seconds' });
+    expect(formatRemaining(9000).text).toBe('9s');
+    expect(formatRemaining(1000)).toMatchObject({ text: '1s', a11y: '1 second' });
   });
   it('handles zero and negatives', () => {
-    expect(formatRemaining(0)).toMatchObject({ text: '0m', a11y: '0 minutes' });
-    expect(formatRemaining(-5).text).toBe('0m');
+    expect(formatRemaining(0)).toMatchObject({ text: '0s', a11y: '0 seconds' });
+    expect(formatRemaining(-5).text).toBe('0s');
   });
 });
