@@ -56,12 +56,14 @@ export const DayScheduleDocSchema = z.object({
   /**
    * Current Jumu'ah congregations; applies on Fridays only. `khateeb` comes from ISGL's Khutbah
    * schedule sheet: a name, null when the sheet has none, or absent in docs written before it.
+   * `topic` comes from the same sheet and is absent when it gives none.
    */
   jumuah: z.array(
     z.object({
       label: z.string().min(1),
       time: TimeString,
       khateeb: z.string().min(1).max(80).nullable().optional(),
+      topic: z.string().min(1).max(120).optional(),
     }),
   ),
 });

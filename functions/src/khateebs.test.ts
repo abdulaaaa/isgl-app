@@ -25,7 +25,11 @@ describe('parseKhateebCsv', () => {
   const m = parseKhateebCsv(CSV);
   it('keeps Fridays only, using the last header block columns', () => {
     expect([...m.keys()]).toEqual(['2027-01-01', '2027-01-08', '2027-01-15', '2027-01-22']);
-    expect(m.get('2027-01-01')).toEqual({ first: 'Sam Example', second: 'Lee Sample' });
+    expect(m.get('2027-01-01')).toEqual({
+      first: 'Sam Example',
+      second: 'Lee Sample',
+      topic: 'Patience',
+    });
   });
   it('handles quoted commas, two-digit years, empty -> null', () => {
     expect(m.get('2027-01-08')).toEqual({ first: 'Doe, Jan', second: null });
@@ -48,6 +52,39 @@ describe('parseKhateebCsv', () => {
     expect(() => parseKhateebCsv('Date,Name\n1/1/2027,x')).toThrow();
     expect(() => parseKhateebCsv('Date,First Khutbah\n1/1/2027,x')).toThrow();
     expect(() => parseKhateebCsv('Date,Second Khutbah\n1/1/2027,x')).toThrow();
+  });
+});
+
+describe("the sheet's 1st / 2nd Jumu'ah layout", () => {
+  // A leftover older heading row further down puts "Second Khutbah" in another column.
+  const m = parseKhateebCsv(
+    [
+      "Date,Khutbah Topic ,1st Jumu'ah ,2nd Jumu'ah,,,,Second Khutbah (2:30 pm),Title ~~",
+      '1/15/2021,,Old One,,,,,Old Two,x',
+      'Date,,First Khutbah (1:45 pm),,,,,Second Khutbah (2:30 pm),Topic ',
+      '1/1/2027,  Example   topic ,Sam Example,Lee Sample ',
+      '1/8/2027,,Sam Example,Sam Example',
+      '1/15/2027,,Sam Example',
+      `1/22/2027,${'T'.repeat(200)},Sam Example,Sam Example`,
+    ].join('\n'),
+  );
+  it('reads the second khateeb and the topic from their own columns', () => {
+    expect(m.get('2027-01-01')).toEqual({
+      first: 'Sam Example',
+      second: 'Lee Sample',
+      topic: 'Example topic',
+    });
+  });
+  it('has no topic when the sheet gives none, and never guesses a second khateeb', () => {
+    expect(m.get('2027-01-08')).toStrictEqual({ first: 'Sam Example', second: 'Sam Example' });
+    expect(m.get('2027-01-15')).toStrictEqual({ first: 'Sam Example', second: null });
+  });
+  it('cuts a very long topic', () => {
+    expect(m.get('2027-01-22')!.topic).toHaveLength(120);
+  });
+  it('accepts a curly apostrophe', () => {
+    const r = parseKhateebCsv('Date,1st Jumu\u2019ah,2nd Jumu\u2019ah\n1/1/2027,A,B');
+    expect(r.get('2027-01-01')).toEqual({ first: 'A', second: 'B' });
   });
 });
 

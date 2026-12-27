@@ -12,7 +12,7 @@ Prayer times app for the **Islamic Society of Greater Lafayette** (1022 1st Stre
 
 Official times come from ISGL's Masjidal account. The app never substitutes a calculated time for an official Athan or Iqamah. Values the app calculates itself (Duha, Islamic midnight, last third, Hijri dates when the masjid gives none) are labelled "calculated".
 
-Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. 1st Jumu'ah uses the sheet's "First Khutbah" column, 2nd uses "Second Khutbah", and an empty cell shows "Unknown". Opening the app re-reads the sheet (at most once a minute for everyone together), so a sheet edit shows up within a minute or two. The nightly sync reads it too.
+Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. Each Jumu'ah uses the sheet's column of the same name ("1st Jumu'ah", "2nd Jumu'ah"), and an empty cell shows "Unknown". A "Khutbah Topic" shows under both; without one the app doesn't mention a topic. Opening the app re-reads the sheet (at most once a minute for everyone together), so a sheet edit shows up within a minute or two. The nightly sync reads it too.
 
 ## How it fits together
 

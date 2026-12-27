@@ -150,22 +150,27 @@ export async function readKhateebs(fetchKhateebs: () => Promise<KhateebMap>): Pr
   return map;
 }
 
-/** Sets khateeb on each congregation of a Friday by order: 1st, 2nd, null after. */
+/**
+ * Sets khateeb on each congregation of a Friday by order: 1st, 2nd, null after. All of them share
+ * the day's topic; without one there is no topic field.
+ */
 export function attachKhateebs(days: DayScheduleDoc[], map: KhateebMap): DayScheduleDoc[] {
   return days.map((day) => {
     if (!isFriday(day.date)) return day;
     const k = map.get(day.date);
     return {
       ...day,
-      jumuah: day.jumuah.map((c, i) => ({
-        ...c,
+      jumuah: day.jumuah.map(({ label, time }, i) => ({
+        label,
+        time,
         khateeb: (i === 0 ? k?.first : i === 1 ? k?.second : null) ?? null,
+        ...(k?.topic ? { topic: k.topic } : {}),
       })),
     };
   });
 }
 
-/** Keeps already-stored khateeb values when the sheet could not be read. */
+/** Keeps already-stored khateebs and topics when the sheet could not be read. */
 function carryOverKhateebs(days: DayScheduleDoc[], existing: MonthScheduleDoc | null) {
   const old = new Map((existing?.days ?? []).map((d) => [d.date, d]));
   return days.map((day) => {
@@ -174,8 +179,12 @@ function carryOverKhateebs(days: DayScheduleDoc[], existing: MonthScheduleDoc | 
     return {
       ...day,
       jumuah: day.jumuah.map((c, i) => {
-        const k = prev.jumuah[i]?.khateeb;
-        return k === undefined ? c : { ...c, khateeb: k };
+        const { khateeb, topic } = prev.jumuah[i] ?? {};
+        return {
+          ...c,
+          ...(khateeb === undefined ? {} : { khateeb }),
+          ...(topic === undefined ? {} : { topic }),
+        };
       }),
     };
   });
