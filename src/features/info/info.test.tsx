@@ -167,7 +167,7 @@ describe('ways in', () => {
       news('b', { important: true, linkUrl: 'https://example.org/x', linkLabel: 'Sign up' }),
       news('later', { from: '2026-12-30' }),
     ];
-    await show(<TodayAnnouncements date={TODAY} />, publish({ announcements }));
+    await show(<TodayAnnouncements date={TODAY} place="above" />, publish({ announcements }));
     await screen.findByText('News b');
     expect(screen.queryByText('News a')).toBeNull();
     await press('Sign up');
@@ -178,7 +178,7 @@ describe('ways in', () => {
 
   it('cuts a long message short on Today, with a way to read it all', async () => {
     const announcements = [news('a', { body: 'word '.repeat(60) })];
-    await show(<TodayAnnouncements date={TODAY} />, publish({ announcements }));
+    await show(<TodayAnnouncements date={TODAY} place="below" />, publish({ announcements }));
     expect((await screen.findByText(/^word word/)).props.numberOfLines).toBe(3);
     await press('Read more');
     expect(router.push).toHaveBeenCalledWith('/access/info?page=announcements');
