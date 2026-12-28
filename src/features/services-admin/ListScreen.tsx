@@ -355,6 +355,8 @@ export default function ListScreen() {
   }
   return (
     <Queue
+      // Following an old bookings link opens them even if this page is already showing.
+      key={bookings}
       kinds={kinds}
       kind={kind}
       refetchKinds={overview.refetch}

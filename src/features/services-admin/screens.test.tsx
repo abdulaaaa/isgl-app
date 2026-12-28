@@ -186,9 +186,8 @@ describe('list', () => {
     expect(await found('Nothing booked.')).toBeTruthy();
     await press('Hide all bookings');
     expect(screen.queryByText('Nothing booked.')).toBeNull();
-    await screen.unmount();
-    mockParams = { kind: 'space', bookings: 'open' };
-    await show(<ListScreen />);
+    // The link is followed while the page is showing.
+    await act(async () => router.setParams({ bookings: 'open' }));
     expect(await found('Nothing booked.')).toBeTruthy();
   });
 
