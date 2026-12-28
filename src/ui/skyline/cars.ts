@@ -4,10 +4,9 @@ import type { Crowd } from '../../domain/crowd';
  * The cars at ISGL: the community's own and a few passers-by, more or fewer with the prayers.
  * Where they parked is different every time the app is opened. In the lot they face the masjid, so
  * we see them from behind; along 1st Street they face west, the way traffic runs on the masjid's
- * side. No plates or names: only model, shape and colour.
+ * side. This ships to every browser, so it holds shapes and colours only: no plates, models or names.
  */
 export type Car = {
-  model: string;
   color: string;
   /** Tenths of a metre, measured from the front bumper and up from the ground. */
   length: number;
@@ -23,7 +22,6 @@ export type Car = {
 };
 
 const RAV4: Car = {
-  model: '2013 Toyota RAV4',
   color: '#62604A',
   length: 45.7,
   height: 16.6,
@@ -34,7 +32,6 @@ const RAV4: Car = {
   tall: true,
 };
 const ILX: Car = {
-  model: '2013 Acura ILX',
   color: '#858A91',
   length: 45.5,
   height: 14.1,
@@ -44,7 +41,6 @@ const ILX: Car = {
   wheels: [8.9, 35.6],
 };
 const BMW_330I: Car = {
-  model: '2020 BMW 330i',
   color: '#666B73',
   length: 47.1,
   height: 14.4,
@@ -54,7 +50,6 @@ const BMW_330I: Car = {
   wheels: [8, 36.5],
 };
 const OUTBACK: Car = {
-  model: '2016 Subaru Outback',
   color: '#667B8E',
   length: 48.2,
   height: 16.8,
@@ -66,7 +61,6 @@ const OUTBACK: Car = {
   outdoor: true,
 };
 const CAMRY: Car = {
-  model: '2004 Toyota Camry',
   color: '#2B4070',
   length: 48,
   height: 14.9,
@@ -76,7 +70,6 @@ const CAMRY: Car = {
   wheels: [9.3, 36.5],
 };
 const X5: Car = {
-  model: '2010 BMW X5',
   color: '#9C2430',
   length: 48.5,
   height: 17.7,
@@ -87,7 +80,6 @@ const X5: Car = {
   tall: true,
 };
 const SENTRA: Car = {
-  model: '2012 Nissan Sentra',
   color: '#A3A7AC',
   length: 45.7,
   height: 15.1,
@@ -113,7 +105,6 @@ const PASSERS_BY = 3;
 /** Anybody's cars, in the colours most cars have. */
 const SHAPES: Omit<Car, 'color'>[] = [
   {
-    model: 'sedan',
     length: 46.5,
     height: 14.6,
     cowl: [12.5, 9.5],
@@ -122,7 +113,6 @@ const SHAPES: Omit<Car, 'color'>[] = [
     wheels: [9, 36],
   },
   {
-    model: 'hatchback',
     length: 40.5,
     height: 14.9,
     cowl: [10, 9.6],
@@ -131,7 +121,6 @@ const SHAPES: Omit<Car, 'color'>[] = [
     wheels: [8, 33],
   },
   {
-    model: 'SUV',
     length: 46,
     height: 17,
     cowl: [11.5, 11],
@@ -141,7 +130,6 @@ const SHAPES: Omit<Car, 'color'>[] = [
     tall: true,
   },
   {
-    model: 'minivan',
     length: 50.5,
     height: 17.4,
     cowl: [9, 10.6],
