@@ -22,16 +22,16 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 
 ## App layers (`src/`)
 
-| Layer            | What it holds                                                                                                                               |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Services, Settings; plus `day/[date]`, `jumuah` and `access/`).                      |
-| `features/`      | Screens and their pure view-models (`today`, `month`, `calendar`, `day`, `jumuah`, `access`, `access-admin`, `services-admin`, `settings`). |
-| `domain/`        | Pure logic with no React: time-zone resolution (`time.ts`), countdown/timeline, calculated extra times, Hijri and occasions, sky state.     |
-| `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`.                                      |
-| `auth/`          | Google sign-in and calls to the callable functions. Firebase Auth loads only when the Services tab needs it.                                |
-| `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.                   |
-| `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                             |
-| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), and the Skia sky and day arc.                                     |
+| Layer            | What it holds                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Services, Settings; plus `day/[date]` and `access/`; `jumuah` only sends old links to Today). |
+| `features/`      | Screens and their pure view-models (`today`, `month`, `calendar`, `day`, `access`, `access-admin`, `services-admin`, `settings`).                    |
+| `domain/`        | Pure logic with no React: time-zone resolution (`time.ts`), countdown/timeline, calculated extra times, Hijri and occasions, sky state.              |
+| `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`.                                               |
+| `auth/`          | Google sign-in and calls to the callable functions. Firebase Auth loads only when the Services tab needs it.                                         |
+| `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.                            |
+| `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                                      |
+| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), and the Skia sky and day arc.                                              |
 
 ## Key fobs and visitor access
 
