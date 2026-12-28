@@ -1,4 +1,4 @@
-import { PURDUE_CALENDAR, purdueEventsBetween, purdueEventsOn } from './purdueCalendar';
+import { PURDUE_CALENDAR, purdueEventsBetween } from './purdueCalendar';
 
 describe('Purdue academic calendar', () => {
   it('cites the Registrar page as its source', () => {
@@ -14,12 +14,11 @@ describe('Purdue academic calendar', () => {
   });
 
   it('finds every day of a range', () => {
-    expect(purdueEventsOn('2026-11-27').map((e) => e.name)).toEqual(['Thanksgiving break']);
-    expect(purdueEventsOn('2026-12-29').map((e) => e.name)).toEqual([
-      'Winter recess (university closed)',
-    ]);
-    expect(purdueEventsOn('2026-12-26')).toEqual([]);
-    expect(purdueEventsOn('2026-12-21').map((e) => e.name)).toEqual(['Winter term classes begin']);
+    const on = (date: string) => purdueEventsBetween(date, date).map((e) => e.name);
+    expect(on('2026-11-27')).toEqual(['Thanksgiving break']);
+    expect(on('2026-12-29')).toEqual(['Winter recess (university closed)']);
+    expect(on('2026-12-26')).toEqual([]);
+    expect(on('2026-12-21')).toEqual(['Winter term classes begin']);
   });
 
   it('lists events overlapping a month, in date order', () => {

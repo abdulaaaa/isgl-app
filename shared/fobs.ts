@@ -82,7 +82,6 @@ export const FobStatusSchema = z.enum(['ready', 'active', 'returned', 'lost', 'r
 export type FobStatus = z.infer<typeof FobStatusSchema>;
 
 export const RequestSourceSchema = z.enum(['app', 'portal', 'admin']);
-export type RequestSource = z.infer<typeof RequestSourceSchema>;
 
 export const GenderSchema = z.enum(['male', 'female']);
 export type Gender = z.infer<typeof GenderSchema>;
@@ -212,7 +211,6 @@ export const DoorUpdateSchema = z.object({
   by: z.string().nullable(),
   at: Millis.nullable(),
 });
-export type DoorUpdate = z.infer<typeof DoorUpdateSchema>;
 
 export const FobSchema = z.object({
   /** Display string. */

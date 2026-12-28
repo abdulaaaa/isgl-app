@@ -1,6 +1,7 @@
 import type { DayScheduleDoc, MonthScheduleDoc } from '../../shared/schema';
 import { createKhateebRefresh, refreshReply } from './khateebRefresh';
-import { hashMonth, MemoryStore, syncSchedules } from './sync';
+import { MemoryStore } from './scheduleStore.testutil';
+import { hashMonth, syncSchedules } from './sync';
 import { fixtureForRange } from '../test/fixtures';
 
 const SHEET_URL = 'https://sheet.test/secret.csv';

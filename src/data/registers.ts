@@ -16,7 +16,7 @@ import { callFunction, onSignedOut, useAuth } from '../auth';
 const ROOT = 'registers';
 
 /** Why a call was refused, or null when it simply failed. */
-export function registerRefusal(error: unknown): RegisterErrorCode | null {
+function registerRefusal(error: unknown): RegisterErrorCode | null {
   const reason = (error as { details?: { reason?: unknown } } | null)?.details?.reason;
   return REGISTER_ERRORS.find((r) => r === reason) ?? null;
 }

@@ -3,7 +3,7 @@ import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase
 
 import { EMULATOR_HOST, isEmulatorMode } from '../auth/emulator';
 
-export class FirebaseNotConfiguredError extends Error {
+class FirebaseNotConfiguredError extends Error {
   constructor(missing: string[]) {
     super(`Firebase is not configured. Missing: ${missing.join(', ')}`);
     this.name = 'FirebaseNotConfiguredError';

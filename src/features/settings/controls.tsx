@@ -100,7 +100,7 @@ export function SwitchRow({
 }
 
 /** Adjustable +/- control with 44pt buttons. */
-export function Stepper({
+function Stepper({
   label,
   valueText,
   onIncrement,

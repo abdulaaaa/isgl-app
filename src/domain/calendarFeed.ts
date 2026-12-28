@@ -9,7 +9,7 @@ import { MASJID } from '../config/masjid';
 import { wallTimeToInstant } from './time';
 import { isNotableShift } from './timeShift';
 
-export const FEED_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
+const FEED_PRAYERS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'] as const;
 export type FeedPrayer = (typeof FEED_PRAYERS)[number];
 export type FeedItem = FeedPrayer | 'jumuah';
 export const FEED_ITEMS: readonly FeedItem[] = [...FEED_PRAYERS, 'jumuah'];
@@ -35,8 +35,8 @@ export const defaultCalendarFeedOptions = (): CalendarFeedOptions => ({
   durationMinutes: 30,
 });
 
-export const FEED_PATH = '/api/prayer-times.ics';
-export const FEED_ORIGIN = 'https://isgl-prayer.web.app';
+const FEED_PATH = '/api/prayer-times.ics';
+const FEED_ORIGIN = 'https://isgl-prayer.web.app';
 const UID_DOMAIN = 'isgl-prayer.web.app';
 
 /** Query string for the options, in a fixed order so the CDN caches one copy per choice. */
@@ -45,7 +45,7 @@ export function feedQuery(o: CalendarFeedOptions): string {
   return `p=${items.join(',')}&at=${o.anchor}&before=${o.minutesBefore}&len=${o.durationMinutes}`;
 }
 
-export function feedUrl(o: CalendarFeedOptions, origin: string = FEED_ORIGIN): string {
+function feedUrl(o: CalendarFeedOptions, origin: string = FEED_ORIGIN): string {
   return `${origin}${FEED_PATH}?${feedQuery(o)}`;
 }
 
@@ -103,7 +103,7 @@ const LABEL: Record<FeedPrayer, string> = {
 const MINUTE_MS = 60_000;
 
 /** "6:40 AM" from "06:40". */
-export function wallTo12h(t: string): string {
+function wallTo12h(t: string): string {
   const [h, m] = t.split(':').map(Number) as [number, number];
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }

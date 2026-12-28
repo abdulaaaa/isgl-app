@@ -12,12 +12,12 @@ export const STALE_TIME_MS = 30 * 1000;
  * which would garbage-collect (and then un-persist) unobserved months immediately. Months are
  * tiny, so keep them in memory for the session and let the persister's 60-day maxAge bound them.
  */
-export const IN_MEMORY_GC_TIME = Infinity;
+const IN_MEMORY_GC_TIME = Infinity;
 
 /** Retry transient failures twice; a malformed schedule won't fix itself, so never retry it. */
-export const retrySchedule = (failureCount: number, error: unknown) =>
+const retrySchedule = (failureCount: number, error: unknown) =>
   !(error instanceof ScheduleValidationError) && failureCount < 2;
-export const scheduleRetryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
+const scheduleRetryDelay = (attempt: number) => Math.min(1000 * 2 ** attempt, 30_000);
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({

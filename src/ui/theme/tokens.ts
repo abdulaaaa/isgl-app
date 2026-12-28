@@ -32,20 +32,12 @@ const shadow = (opacity: number, radius: number, offsetY: number, elevation: num
   }) as ViewStyle;
 
 export const elevation = {
-  none: {} as ViewStyle,
   soft: shadow(0.06, 12, 4, 2),
-  raised: shadow(0.12, 24, 10, 6),
   glow: shadow(0.22, 32, 12, 8),
 };
 
 export const motion = {
   duration: { fast: 150, base: 250, slow: 450, sky: 1200 },
-  easing: {
-    standard: 'ease-in-out',
-    enter: 'ease-out',
-    exit: 'ease-in',
-    linear: 'linear',
-  },
 } as const;
 
 export const tokens = { spacing, radii, hairline, minTouchTarget, elevation, motion };

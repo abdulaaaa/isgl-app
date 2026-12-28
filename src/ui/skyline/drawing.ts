@@ -1,13 +1,22 @@
 import type { Crowd } from '../../domain/crowd';
-import { drawCars, DRIVEWAY, park } from './cars';
 import type { SkyPhase } from '../theme';
+import { makeBrush, n, n2 } from './brush';
+import { drawFarCampus, drawHonors, drawNeighbours, VANISH } from './campus';
+import { drawCars, DRIVEWAY, park } from './cars';
+import { GLOW, LOOKS } from './colors';
+import { drawMasjid } from './masjid';
 
 /**
- * ISGL's own building and the campus around it as a few still SVGs, seen from across 1st Street and laid out from a street
- * photo (April 2026): the brick masjid facing you, its green-domed gazebo on the corner, and the
- * Purdue hall running away along Russell Street. Pure text, so the phone apps (Skia) and the web
- * (an image) draw exactly the same picture. Only the colours change. It comes in layers so that
- * the far campus can move against the masjid and the trees can sway; nothing is redrawn for that.
+ * ISGL's own building and the campus around it as a few still SVGs, seen from across 1st Street
+ * and laid out from a street photo (April 2026): the brick masjid facing you, its green-domed
+ * gazebo on the corner, and Honors College running away along Russell Street. Pure text, so the
+ * phone apps (Skia) and the web (an image) draw exactly the same picture. Only the colours change.
+ * It comes in layers so that the far campus can move against the masjid and the trees can sway;
+ * nothing is redrawn for that.
+ *
+ * This file puts the layers together and draws the ground, the gazebo and the street. The masjid
+ * is in masjid.ts, everything around it in campus.ts, the cars in cars.ts, the colours of each
+ * light in colors.ts, and the shapes they are all made of in brush.ts.
  *
  * Directions are from OpenStreetMap, looking north from 1st Street: Honors College South along
  * Russell Street with Windsor Halls behind it, Mackey Arena almost straight behind the masjid, and
@@ -26,225 +35,6 @@ const GROW_TO = 560;
 const STREET_Y = 203;
 const STREET_SHOWN = 28;
 
-type Look = 'day' | 'golden' | 'night';
-
-type Colors = {
-  brick: string;
-  brickShade: string;
-  cream: string;
-  trim: string;
-  roof: string;
-  dome: string;
-  domeLight: string;
-  crescent: string;
-  wood: string;
-  window: string;
-  door: string;
-  lawn: string;
-  lawnFar: string;
-  far: string;
-  tree: string;
-  pine: string;
-  sidewalk: string;
-  road: string;
-  lane: string;
-  line: string;
-  lamp: string;
-  snow: string;
-  sign: string;
-  /** The shaded back of the porch. */
-  porch: string;
-  iron: string;
-  notice: string;
-  yellow: string;
-  pink: string;
-  /** Neighbours are paler and have no outlines, so the masjid stands out. */
-  hall: string;
-  hallRoof: string;
-  stone: string;
-  pane: string;
-  house: string;
-  houseRoof: string;
-  leaves: string;
-  blossom: string;
-  /** Shadows, and how strong they are; sunlit edges. */
-  shade: string;
-  depth: number;
-  light: string;
-  /** 0 = lights off. */
-  lights: number;
-};
-
-const COLORS: Record<Look, Colors> = {
-  day: {
-    brick: '#B9593E',
-    brickShade: '#A64C34',
-    cream: '#E9CF9F',
-    trim: '#F1E3C4',
-    roof: '#5B6878',
-    dome: '#2F6F5A',
-    domeLight: '#4B8F77',
-    crescent: '#2F6F5A',
-    wood: '#A98256',
-    window: '#40566F',
-    door: '#8A5A33',
-    lawn: '#8DB57C',
-    lawnFar: '#A9C997',
-    far: '#A9C3D6',
-    tree: '#6E9C62',
-    pine: '#3F6E55',
-    sidewalk: '#E3E6E8',
-    road: '#B3BCC6',
-    lane: '#F0C04A',
-    line: '#0B1B3A',
-    lamp: '#FFFFFF',
-    snow: '#FFFFFF',
-    sign: '#F4F4F0',
-    porch: '#C9A874',
-    iron: '#1F2937',
-    notice: '#BFDCEB',
-    yellow: '#E8B93A',
-    pink: '#C45FA5',
-    hall: '#C29A8C',
-    hallRoof: '#95A1AF',
-    stone: '#E4DCCD',
-    pane: '#8090A3',
-    house: '#EDF0F2',
-    houseRoof: '#A3ADB9',
-    leaves: '#9CBD90',
-    blossom: '#E7A9C4',
-    shade: '#14183A',
-    depth: 0.3,
-    light: '#FFFFFF',
-    lights: 0,
-  },
-  golden: {
-    brick: '#9E4636',
-    brickShade: '#8A3B2F',
-    cream: '#E3B787',
-    trim: '#F0CFA4',
-    roof: '#4B4660',
-    dome: '#2B5A50',
-    domeLight: '#4C7C68',
-    crescent: '#2B5A50',
-    wood: '#8B6146',
-    window: '#FFD27A',
-    door: '#6E4330',
-    lawn: '#8A8A62',
-    lawnFar: '#A9A074',
-    far: '#D49A92',
-    tree: '#A8623F',
-    pine: '#3C5148',
-    sidewalk: '#EBCDB9',
-    road: '#B8979A',
-    lane: '#F0C04A',
-    line: '#2A1B3A',
-    lamp: '#FFE2A0',
-    snow: '#FFF3EA',
-    sign: '#F6E3CF',
-    porch: '#B98457',
-    iron: '#2B2136',
-    notice: '#D9C6BE',
-    yellow: '#D99A35',
-    pink: '#A84F7E',
-    hall: '#B97C6B',
-    hallRoof: '#85758A',
-    stone: '#E6C4A6',
-    pane: '#F0C389',
-    house: '#EED2C0',
-    houseRoof: '#9B828D',
-    leaves: '#B08A62',
-    blossom: '#D88C98',
-    shade: '#2A0F33',
-    depth: 0.34,
-    light: '#FFE3B0',
-    lights: 0.55,
-  },
-  night: {
-    brick: '#553247',
-    brickShade: '#472A40',
-    cream: '#7C6A70',
-    trim: '#93808A',
-    roof: '#1E2847',
-    dome: '#1F5150',
-    domeLight: '#357070',
-    crescent: '#FFE3A3',
-    wood: '#4C3F52',
-    window: '#FFCF73',
-    door: '#5A3B3C',
-    lawn: '#16283F',
-    lawnFar: '#1C3249',
-    far: '#24315C',
-    tree: '#20394A',
-    pine: '#142A38',
-    sidewalk: '#3A4368',
-    road: '#1B2346',
-    lane: '#B9A46E',
-    line: '#8FA3D6',
-    lamp: '#FFE3A3',
-    snow: '#A9B8DC',
-    sign: '#C9C3CF',
-    porch: '#5C4A50',
-    iron: '#0A1022',
-    notice: '#50648C',
-    yellow: '#7D6A48',
-    pink: '#5F4468',
-    hall: '#2D2B4E',
-    hallRoof: '#1B2347',
-    stone: '#4B4C70',
-    pane: '#1A2145',
-    house: '#37426B',
-    houseRoof: '#232D56',
-    leaves: '#1D3049',
-    blossom: '#5C4670',
-    shade: '#060A1E',
-    depth: 0.42,
-    light: '#9FB2EC',
-    lights: 1,
-  },
-};
-
-const LOOKS: Record<SkyPhase, Look> = {
-  preDawn: 'night',
-  fajrTwilight: 'night',
-  sunrise: 'golden',
-  morning: 'day',
-  midday: 'day',
-  afternoon: 'day',
-  goldenHour: 'golden',
-  sunset: 'golden',
-  eveningTwilight: 'night',
-  night: 'night',
-  lastThird: 'night',
-};
-
-const GLOW = '#FFCB6B';
-
-const n = (v: number) => String(Math.round(v * 10) / 10);
-const n2 = (v: number) => String(Math.round(v * 100) / 100);
-type Row = [from: number, to: number, y: number];
-const rowsPath = (rows: Row[]) =>
-  rows.map(([from, to, y]) => `M${n(from)} ${n(y)}H${n(to)}`).join('');
-const every = (from: number, to: number, step: number) =>
-  Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
-
-// The masjid's front: 136 to 377 across, standing on y = 178, eaves at 102, gable's peak at 254.
-/** Ordinary windows: left edge and top. Below each, a strip of cream tile runs to the ground. */
-const WINDOWS = [
-  [193, 109],
-  [305, 109],
-  [341, 109],
-  [193, 144],
-  [305, 144],
-  [341, 144],
-] as const;
-/** Windows in the gable, each pair under a pointed outline in the brick. */
-const GABLE_WINDOWS = [
-  [232, 109],
-  [266, 109],
-  [232, 144],
-  [266, 144],
-] as const;
 /** The pines along the wall: where, and how big. */
 const PINES = [
   [277, 0.8],
@@ -254,53 +44,6 @@ const PINES = [
   [349, 0.8],
   [366, 0.6],
 ] as const;
-const PANE = { w: 9, h: 11 };
-
-/** Brick courses, one row every 4 units; above the eaves only the gable has any. */
-const COURSES: Row[] = every(78, 172, 4).map((y) => {
-  const half = y < 102 ? (36 * (y - 70)) / 32 : 0;
-  return half ? [254 - half, 254 + half, y] : [136, 377, y];
-});
-const BRICK_ROWS = rowsPath(COURSES);
-/** Joints between bricks are the dashes of a thick line, so a wall is one short path. */
-const JOINTS = [0, 1].map((odd) =>
-  rowsPath(COURSES.filter((_, i) => i % 2 === odd).map(([a, b, y]) => [a + odd * 4, b, y + 2])),
-);
-/** The cream front starts at the corner and steps down towards the brick. */
-const STEPPED = 'M136 178V115L143 121H156V128H171V135H186V178z';
-const TILE_ROWS = rowsPath(
-  every(121, 173, 4).map((y) => [136, y < 128 ? 156 : y < 135 ? 171 : 186, y]),
-);
-
-// Everything that runs north, like Russell Street, heads for one point on the horizon.
-const VANISH = { x: 231, y: 146 };
-/** The height at x of a line to that point; `slope` is how steeply it gets there. */
-const away = (x: number, slope: number) => VANISH.y - slope * (VANISH.x - x);
-const HALL = { from: -150, to: 140, eaves: 0.25, ridge: 0.325, foot: -0.084 };
-/** The hall's nearer end faces 1st Street. */
-const HALL_END = -212;
-
-/** Upright windows on a wall that runs away: they narrow and close up with distance. */
-function hallWindows(left: number) {
-  const plain: string[] = [];
-  const lit: string[] = [];
-  const near = 1 / (VANISH.x - HALL.from);
-  const far = 1 / (VANISH.x - HALL.to);
-  const at = (t: number) => VANISH.x - 1 / (near + (far - near) * t);
-  const columns = 26;
-  for (let col = 0; col < columns; col++) {
-    const x1 = at((col + 0.3) / columns);
-    const x2 = at((col + 0.68) / columns);
-    if (x2 < left) continue;
-    for (let floor = 0; floor < 5; floor++) {
-      const top = HALL.eaves - 0.022 - floor * 0.062;
-      const low = top - 0.036;
-      const d = `M${n(x1)} ${n(away(x1, top))}L${n(x2)} ${n(away(x2, top))}V${n(away(x2, low))}L${n(x1)} ${n(away(x1, low))}z`;
-      ((col * 5 + floor * 3) % 7 < 2 ? lit : plain).push(d);
-    }
-  }
-  return { plain: plain.join(''), lit: lit.join('') };
-}
 
 export type SkylineOptions = {
   phase: SkyPhase;
@@ -347,7 +90,23 @@ export function skylineLayers({
   crowd,
 }: SkylineOptions): SkylineLayer[] {
   const look = LOOKS[phase];
-  const c = COLORS[look];
+  const brush = makeBrush(look, snow);
+  const {
+    c,
+    ink,
+    fill,
+    shape,
+    stroke,
+    shade,
+    light,
+    glow,
+    lamp,
+    pine,
+    pineShade,
+    rect,
+    dots,
+    farTree,
+  } = brush;
   const lawn = snow ? c.snow : c.lawn;
   const lawnFar = snow ? c.snow : c.lawnFar;
   const scale = scaleFor(width);
@@ -357,455 +116,25 @@ export function skylineLayers({
   // Wide windows show more lawn and street on both sides; the building stays in the middle.
   const left = Math.min(ART_WIDTH / 2 - w / 2, 0);
   const right = left + w;
-
-  const ink = `stroke="${c.line}" stroke-width="0.9"`;
-  const fill = (d: string, color: string, extra = '') =>
-    `<path d="${d}" fill="${color}" ${extra}/>`;
-  const shape = (d: string, color: string) => fill(d, color, ink);
-  const stroke = (d: string, color: string, size: number, extra = '') =>
-    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${size}" ${extra}/>`;
-  const shade = (d: string, level = 1) => fill(d, c.shade, `opacity="${n2(c.depth * level)}"`);
-  const light = (d: string, level: number) =>
-    fill(d, c.light, `opacity="${n2(look === 'night' ? level / 2 : level)}"`);
-  const glow = (x: number, y: number, r: number, level = 1) =>
-    c.lights
-      ? `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#glow)" opacity="${c.lights * level}"/>`
-      : '';
-  const lamp = (x: number, y: number, r: number) =>
-    `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.lamp}" ${ink}/>`;
-  const pine = (x: number, y: number, s: number) =>
-    shape(
-      `M${x - 6 * s} ${y}Q${x - 4 * s} ${y - 16 * s} ${x} ${y - 24 * s}Q${x + 4 * s} ${y - 16 * s} ${x + 6 * s} ${y}z`,
-      c.pine,
-    );
-  /** The side of a pine that faces away from the light. */
-  const pineShade = (x: number, y: number, s: number) =>
-    `M${x} ${n(y - 24 * s)}Q${n(x + 4 * s)} ${n(y - 16 * s)} ${n(x + 6 * s)} ${y}H${n(x - s)}Q${n(x + 2 * s)} ${n(y - 12 * s)} ${x} ${n(y - 24 * s)}z`;
-  const rect = (x: number, y: number, rw: number, rh: number) =>
-    `M${n(x)} ${n(y)}h${n(rw)}v${n(rh)}h${n(-rw)}z`;
-  const dots = (at: number[][], color: string, size: number) =>
-    stroke(at.map(([x, y]) => `M${x} ${y}h.1`).join(''), color, size);
-  const allWindows = [...WINDOWS, ...GABLE_WINDOWS];
-  const eaves = 'M134 103H218M290 103H379';
-  const gable = 'M214 105.5L254 69L294 105.5';
-  const masjid = [
-    // The low slate roof either side of the gable.
-    shape('M143 94H365L378 103H134z', snow ? c.snow : c.roof),
-    shape('M136 178V103H377V178z', c.brick),
-    // The wall turns away from the light towards its far end.
-    fill('M136 178V103H377V178z', 'url(#wall)'),
-    // The gable stands forward, so its foot is nearer.
-    shape('M218 180.5V102L254 70L290 102V180.5z', c.brick),
-    stroke(BRICK_ROWS, c.line, 0.35, 'opacity="0.28"'),
-    ...JOINTS.map(
-      (d) =>
-        `<path d="${d}" fill="none" stroke="${c.line}" stroke-width="4" stroke-linecap="butt" stroke-dasharray="0.35 7.65" opacity="0.28"/>`,
-    ),
-    // Cream tile: strips under the windows, the gable's corners, the end wall and the foot.
-    fill(
-      WINDOWS.map(([x, y]) => rect(x, y + PANE.h, PANE.w, y > 130 ? 17 : 24)).join('') +
-        rect(218.5, 104, 6, 76) +
-        rect(283.5, 104, 6, 76) +
-        rect(371, 105, 5.6, 73) +
-        rect(186, 172, 190, 5.6) +
-        rect(218.5, 172, 71, 8),
-      c.cream,
-    ),
-    stroke('M186 172H377', c.line, 0.5, 'opacity="0.5"'),
-    // Pointed outlines in the brick over the gable's windows.
-    stroke(
-      [232, 266].map((x) => `M${x - 2} 172V104L${x + 4.5} 95L${x + 11} 104V172`).join(''),
-      c.line,
-      0.6,
-      'opacity="0.55"',
-    ),
-    // The stepped cream front, tile by tile, and its shadow on the brick.
-    shade('M143 118H161V132H176V139H191V178H143z'),
-    shape(STEPPED, c.cream),
-    stroke(TILE_ROWS, c.line, 0.35, 'opacity="0.35"'),
-    `<path d="${TILE_ROWS}" transform="translate(0 2)" fill="none" stroke="${c.line}" stroke-width="4" stroke-linecap="butt" stroke-dasharray="0.35 3.65" opacity="0.35"/>`,
-    // Windows: frame, sill, light and a curtain's edge.
-    shape(allWindows.map(([x, y]) => rect(x, y, PANE.w, PANE.h)).join(''), c.window),
-    stroke(allWindows.map(([x, y]) => `M${x + 4.5} ${y}v11`).join(''), c.line, 0.7),
-    stroke(
-      allWindows.map(([x, y]) => `M${x + 7.4} ${y + 2.4}v7`).join(''),
-      c.trim,
-      0.7,
-      'opacity="0.6"',
-    ),
-    stroke(allWindows.map(([x, y]) => `M${x - 0.8} ${y + 12}h10.6`).join(''), c.trim, 1.5),
-    // The glass sits back in the wall, and the sills stand out from it.
-    shade(
-      allWindows
-        .map(([x, y]) => `M${x} ${y}h9v2.4h-6.6v8.6h-2.4z${rect(x, y + 12.8, 10.4, 1.7)}`)
-        .join(''),
-      look === 'day' ? 1.3 : 0.6,
-    ),
-    // The glass block window over the door.
-    shape(rect(161, 109, 11, 6), c.window),
-    stroke('M161 111h11M161 113h11M163.8 109v6M166.5 109v6M169.2 109v6', c.trim, 0.4),
-    shape(rect(249.5, 86, 9, 4.5), c.trim),
-    // The porch on the corner: beam, pillar, sign, bench and the two wooden doors.
-    // Set back into the building, so its left side and its floor show.
-    shape(rect(140, 147, 40, 31), c.porch),
-    fill('M140 178L149 174.5H180V178z', snow ? c.snow : c.sidewalk),
-    shade('M140 147H149V174.5L140 178z', 1.2),
-    shade('M140 147H180V152.500H149V174.500H140z', 0.8),
-    stroke('M149 152V174.500H180', c.line, 0.5, 'opacity="0.5"'),
-    shape(rect(150.5, 154, 10.5, 5), c.sign),
-    stroke('M152 155.700h7.5M152.800 157.400h6', c.iron, 0.5),
-    stroke('M151 169h9M151 166.500h9M152 165v10M159 165v10', c.iron, 0.8),
-    shape(rect(163.5, 152.5, 13, 22), c.door),
-    stroke('M170 152.500V174.500M168.8 163v3.500M171.2 163v3.5', c.line, 0.6),
-    stroke('M167 156v5M173 156v5', c.iron, 1),
-    // The beam and its pillar stand out in front.
-    shape(rect(135, 143, 47, 4), c.trim),
-    shape(rect(136, 147, 4, 31), c.trim),
-    // Shadows of the eaves, the gable and the downpipes.
-    shade(
-      `${rect(136, 105, 82, 5)}M218 106L254 74L290 106V112L254 80L218 112z` +
-        `M290 104L302 113V178H290z${rect(302, 105, 75, 5)}${rect(218, 112, 2.6, 64)}`,
-    ),
-    // Gutters, eaves and downpipes.
-    stroke(eaves + gable, c.line, 5),
-    stroke(eaves + gable, snow ? c.snow : c.trim, 3.5),
-    stroke('M220 105.500L254 74.500L288 105.5', c.cream, 1.8),
-    stroke('M217 106V176M291.5 106V176', c.line, 2.2),
-    stroke('M217 106V176M291.5 106V176', c.trim, 1.3),
-    // Where the walls meet the ground.
-    shade('M186 176H218V178.500H290V176H377V178H291V180.500H217V178H186z', 0.8),
-    // Lamps on the wall.
-    stroke('M226 133h4M296 133h4M328 134h4', c.iron, 1.6),
-    glow(166, 164, 32, 0.9),
-    glow(237, 114, 19, 0.6),
-    glow(271, 114, 19, 0.6),
-    glow(327, 122, 26, 0.35),
-    glow(198, 118, 18, 0.6),
-  ];
-
-  /** A row of windows is one thick dashed line. */
-  const windowRow = (from: number, to: number, y: number, tall: number, gap: number) =>
-    `<path d="M${from} ${y}H${to}" stroke="${c.pane}" stroke-width="${tall}" stroke-linecap="butt" stroke-dasharray="3.6 ${gap}"/>` +
-    // After dark somebody is home behind every third one.
-    (look === 'night'
-      ? `<path d="M${from + ((y * 7) % 3) * (3.6 + gap)} ${y}H${to}" stroke="${GLOW}" stroke-width="${tall}" stroke-linecap="butt" stroke-dasharray="3.6 ${n(gap * 3 + 7.2)}" opacity="0.6"/>`
-      : '');
-  const farTree = (x: number, y: number, size: number, color = c.leaves) =>
-    stroke(`M${x} ${y}v${-size}`, c.pane, 1.6) +
-    (snow
-      ? stroke(
-          `M${x} ${y - size}l${n(-size * 0.3)} ${n(-size * 0.5)}M${x} ${y - size}l${n(size * 0.35)} ${n(-size * 0.5)}M${x} ${n(y - size * 0.8)}l${n(size * 0.5)} ${n(-size * 0.3)}M${x} ${n(y - size * 0.7)}l${n(-size * 0.5)} ${n(-size * 0.3)}`,
-          c.pane,
-          1.1,
-        )
-      : dots(
-          [
-            [x, y - size * 1.25],
-            [x - size * 0.32, y - size * 0.95],
-            [x + size * 0.34, y - size * 0.98],
-          ],
-          color,
-          Number(n(size * 0.8)),
-        ));
-  const roofOf = (color: string) => (snow ? c.snow : color);
-
-  const wall = (from: number, to: number, top: number, low: number) =>
-    `M${from} ${n(away(from, top))}L${to} ${n(away(to, top))}V${n(away(to, low))}L${from} ${n(away(from, low))}z`;
-  const windows = hallWindows(left);
-  const recess = `stroke="${c.shade}" stroke-width="0.7" stroke-opacity="${n2(c.depth)}"`;
-  // Honors College South across Russell Street: five floors of brick under slate, with stone gables.
-  const hall = [
-    // The ridge starts at the peak of the end wall.
-    fill(
-      `M-181 12L${HALL.to} ${n(away(HALL.to, HALL.ridge))}V${n(away(HALL.to, HALL.eaves))}L${HALL.from} ${n(away(HALL.from, HALL.eaves))}z`,
-      roofOf(c.hallRoof),
-    ),
-    fill(wall(HALL.from, HALL.to, HALL.eaves, HALL.foot), c.hall),
-    // Its further half stands a little taller.
-    fill(wall(28, HALL.to, HALL.ridge + 0.05, HALL.eaves), roofOf(c.hallRoof)),
-    `<path d="M22 ${n(away(22, HALL.eaves))}L28 ${n(away(28, HALL.ridge + 0.05))}L34 ${n(away(34, HALL.eaves))}" fill="${c.hall}" stroke="${c.stone}" stroke-width="1.6"/>`,
-    stroke(
-      `M${HALL.from} ${n(away(HALL.from, HALL.eaves))}L${HALL.to} ${n(away(HALL.to, HALL.eaves))}`,
-      c.stone,
-      1,
-    ),
-    // This side faces away from the light, darkest right under the roof.
-    shade(wall(HALL.from, HALL.to, HALL.eaves, HALL.foot), 0.3),
-    shade(wall(HALL.from, HALL.to, HALL.eaves, HALL.eaves - 0.016), 0.8),
-    shade(
-      `M28 ${n(away(28, HALL.ridge + 0.05))}L34 ${n(away(34, HALL.eaves))}H42L31 ${n(away(31, HALL.ridge + 0.05))}z`,
-      0.6,
-    ),
-    // The dark edge sets the glass back into the wall.
-    fill(windows.plain, c.pane, recess),
-    fill(
-      windows.lit,
-      look === 'night' ? GLOW : c.pane,
-      look === 'night' ? 'opacity="0.6"' : recess,
-    ),
-    left < HALL.from
-      ? // The end that faces 1st Street.
-        fill(
-          `M${HALL_END} 180V${n(away(HALL.from, HALL.eaves))}L${(HALL_END + HALL.from) / 2} 12L${HALL.from} ${n(away(HALL.from, HALL.eaves))}V180z`,
-          c.hall,
-        ) +
-        fill(rect(HALL.from - 0.5, away(HALL.from, HALL.eaves), 3, 128), c.line, 'opacity="0.12"') +
-        stroke(
-          `M${HALL_END} ${n(away(HALL.from, HALL.eaves))}L${(HALL_END + HALL.from) / 2} 12L${HALL.from} ${n(away(HALL.from, HALL.eaves))}`,
-          c.stone,
-          2.4,
-        ) +
-        [66, 90, 114, 138, 162].map((y) => windowRow(-201, -156, y, 13, 9.4)).join('')
-      : '',
-  ];
   // West of the hall and east of the masjid, only on windows wide enough to show them.
   const wideTrees = left > -215 ? [] : [farTree(-238, 186, 34), farTree(-322, 184, 26)];
-  const east =
-    right < 396
-      ? []
-      : [
-          fill('M500 170V128H612V170z', c.house),
-          fill('M490 128L516 110H596L622 128z', roofOf(c.houseRoof)),
-          // From here their west sides show too, and those catch the light.
-          shade(`M512 128H612V170H512z${rect(500, 128, 112, 3)}`, 0.45),
-          shade('M516 110H596L622 128H512z', 0.4),
-          windowRow(522, 606, 144, 9, 14),
-          fill('M398 174V150H470V174z', c.house),
-          fill('M394 150L404 140H464L474 150z', roofOf(c.houseRoof)),
-          shade(`M406 150H470V174H406z${rect(398, 150, 72, 2.5)}`, 0.45),
-          shade('M404 140H464L474 150H406z', 0.4),
-          stroke('M412 160H462M412 166H462', c.pane, 0.8),
-        ];
 
   if (right >= 396) wideTrees.push(farTree(476, 186, 44), farTree(650, 184, 30));
 
   const balusters = Array.from({ length: 15 }, (_, i) => `M${73.5 + i * 4} 169V180`).join('');
 
-  /** A stretch of Windsor Halls: Tudor brick, stone-edged gables and tall chimneys. */
-  const windsor = (
-    [from, to]: [number, number],
-    [ridge, eaves, foot]: [number, number, number],
-    gables: [x: number, half: number, peak: number][],
-    chimneys: number[],
-    rows: number[],
-  ) => [
-    fill(
-      chimneys.map((x) => rect(x, ridge - 9, 4, 14)).join('') +
-        rect(from, eaves, to - from, foot - eaves),
-      c.hall,
-    ),
-    stroke(chimneys.map((x) => `M${x - 0.5} ${ridge - 9}h5`).join(''), c.stone, 1.4),
-    fill(
-      `M${from - 1.5} ${eaves}L${from + 4} ${ridge}H${to - 4}L${to + 1.5} ${eaves}z`,
-      roofOf(c.hallRoof),
-    ),
-    // The roof's edge and the chimneys shade what is behind them.
-    shade(
-      rect(from, eaves, to - from, 2.4) +
-        chimneys.map((x) => rect(x + 2.4, ridge - 8, 1.6, 9)).join(''),
-    ),
-    ...rows.map((y) => windowRow(from + 3, to - 2, y, 4.4, 4.2)),
-    // Every gable stands forward, so it throws a shadow on the roof and wall beside it.
-    shade(
-      gables
-        .map(([x, g, top]) => `M${x} ${top}L${n(x + g * 1.45)} ${eaves}V${foot}H${x}z`)
-        .join(''),
-    ),
-    fill(
-      gables
-        .map(([x, g, top]) => `M${x - g} ${foot}V${eaves}L${x} ${top}L${x + g} ${eaves}V${foot}z`)
-        .join(''),
-      c.hall,
-    ),
-    // The side of each wing that is turned from the light.
-    shade(
-      gables.map(([x, g]) => rect(x + g * 0.72, eaves - 1, g * 0.28, foot - eaves + 1)).join(''),
-      0.8,
-    ),
-    stroke(
-      gables
-        .map(([x, g, top]) => `M${x - g} ${eaves}L${x} ${top}L${x + g} ${eaves}M${x} ${top}v-2.5`)
-        .join(''),
-      snow ? c.snow : c.stone,
-      1.3,
-    ),
-    // A pair of stone-framed windows in every gable, floor by floor.
-    fill(
-      gables
-        .flatMap(([x]) => [eaves - 3, ...rows].map((y) => rect(x - 2.7, y - 2.7, 5.4, 5.4)))
-        .join(''),
-      c.stone,
-    ),
-    fill(
-      gables
-        .flatMap(([x]) =>
-          [eaves - 3, ...rows].map(
-            (y) => rect(x - 2, y - 2, 1.7, 4) + rect(x + 0.3, y - 2, 1.7, 4),
-          ),
-        )
-        .join(''),
-      look === 'night' ? GLOW : c.pane,
-    ),
-  ];
-
-  /** Mackey Arena: a round hall under a low aluminium dome. */
-  const mackey = [
-    fill('M289 98V83Q331 88 373 83V98z', c.stone),
-    look === 'day'
-      ? ''
-      : fill('M289 90V86Q331 91 373 86V90Q331 95 289 90z', GLOW, 'opacity="0.55"'),
-    // The piers close up towards the sides, because the wall is round.
-    stroke(
-      [292, 297, 304, 312.5, 321.5, 331, 340.5, 349.5, 358, 365, 370]
-        .map((x) => `M${x} 84V98`)
-        .join(''),
-      c.hall,
-      2,
-    ),
-    // Deep gaps beside the piers, a shadow under the rim, and a wall that curves out of the light.
-    stroke(
-      [294, 299.2, 306.4, 315, 324, 333.5, 343, 351.8, 360, 366.8]
-        .map((x) => `M${x} 86V98`)
-        .join(''),
-      c.shade,
-      2.4,
-      `stroke-linecap="butt" opacity="${n2(c.depth * 1.2)}"`,
-    ),
-    shade('M289 83Q331 89 373 83V87Q331 93.500 289 87z', 1.3),
-    fill('M289 98V83Q331 88 373 83V98z', 'url(#wall)'),
-    fill('M288 81Q331 55 374 81Q331 87 288 81z', snow ? c.snow : c.houseRoof),
-    snow ? '' : fill('M288 81Q331 55 374 81Q331 87 288 81z', 'url(#dome)'),
-    stroke(
-      'M331 68V84M331 68Q312 70 303 82.500M331 68Q350 70 359 82.500M331 68Q301 71 291 81M331 68Q361 71 371 81',
-      c.shade,
-      0.6,
-      'opacity="0.3"',
-    ),
-    light('M297 77Q312 66 329 68.5Q308 71 302 79z', 0.35),
-    shade('M331 68Q360 71 374 81Q352 85 338 84.500Q356 78 331 68z', 0.5),
-    stroke('M286 81.500Q331 88 376 81.5', c.house, 3),
-    shade('M352 88Q364 87 373 84V98H352z', 0.7),
-  ];
-
-  /** The Bell Tower: brick, then white with a clock, an open belfry and a pointed roof. */
-  const bellTower = [
-    fill(rect(643, 104, 10, 74), c.hall),
-    fill(
-      `${rect(642, 102.5, 12, 2)}${rect(643.5, 90, 9, 13)}${rect(643.5, 77, 9, 3)}${rect(643.5, 79, 1.8, 12)}${rect(647.2, 79, 1.6, 12)}${rect(650.7, 79, 1.8, 12)}${rect(642, 75, 12, 2)}`,
-      c.house,
-    ),
-    fill('M642 75L648 62L654 75z', snow ? c.snow : c.hallRoof),
-    stroke('M648 62V56', c.house, 1),
-    dots([[648, 96.5]], c.pane, 5.4),
-    dots([[648, 96.5]], look === 'night' ? GLOW : c.snow, 4.2),
-    stroke('M648 96.500V94.800M648 96.500H649.3', c.iron, 0.5),
-    // The belfry is open: dark inside, with the bell hanging in it.
-    fill(`${rect(645.3, 80, 1.9, 10)}${rect(648.8, 80, 1.9, 10)}`, c.iron, 'opacity="0.75"'),
-    dots([[648, 85]], c.iron, 2.4),
-    light(`${rect(643, 104.5, 2, 73.5)}M648 62L642 75H645z`, 0.3),
-    // Shadows under the ledges, and the side away from the light.
-    shade(`${rect(643, 104.5, 10, 2.4)}${rect(643.5, 77, 9, 1.4)}`),
-    shade(`${rect(649, 104, 4, 74)}M648 62L654 75H649z${rect(649.5, 90, 3, 12.5)}`, 1.1),
-  ];
-
-  const wideEast = right >= 396;
-  const far = [
-    fill(
-      `M${left} 182V148H-40Q-10 138 20 146T80 140T140 148T220 142T300 146T360 138T430 146Q520 136 610 145T${n(Math.max(right, 640))} 146V182z`,
-      c.far,
-      'opacity="0.75"',
-    ),
-    // A little haze, so distance reads as distance.
-    '<g opacity="0.88">',
-    ...windsor(
-      [98, 206],
-      [73, 85, 150],
-      [
-        [110, 6, 73],
-        [141, 9, 66],
-        [172, 6, 73],
-        [192, 6, 73],
-      ],
-      [123, 156],
-      [90.5],
-    ),
-    ...mackey,
-    ...(left < HALL_END - 20
-      ? windsor(
-          [-500, -236],
-          [78, 96, 180],
-          [
-            [-254, 11, 74],
-            [-300, 16, 62],
-            [-346, 11, 74],
-            [-392, 11, 74],
-            [-440, 16, 62],
-          ],
-          [-278, -326, -414],
-          [108, 125, 142, 159],
-        )
-      : []),
-    ...(wideEast
-      ? [
-          // The University Street garage: open concrete decks.
-          fill(`${rect(404, 119, 100, 60)}M404 119L390 121.2V178H404z`, c.stone),
-          light('M404 119L390 121.2V178H404z', 0.25),
-          shade(rect(404, 119, 100, 60), 0.35),
-          stroke('M407 126H501M407 135H501M407 144H501', c.pane, 4, 'opacity="0.7"'),
-          // Each deck shades the cars under it, and its floor line runs back along the side.
-          shade('M407 124H501V126H407zM407 133H501V135H407zM407 142H501V144H407z', 1.4),
-          stroke(
-            'M392 128.300L402 127M392 136.700L402 136M392 144.800L402 144.6',
-            c.pane,
-            3,
-            'opacity="0.6"',
-          ),
-          fill(rect(476, 112, 12, 40), c.hall),
-          shade(`${rect(484, 112, 4, 40)}${rect(488, 119, 5, 33)}`, 0.8),
-        ]
-      : []),
-    ...(right > 640 ? bellTower : []),
-    ...(right > 680
-      ? [
-          // The Math building: ten floors of concrete.
-          fill(`${rect(684, 66, 124, 114)}M684 66L660 70.200V178L684 180z`, c.stone),
-          light('M684 66L660 70.200V178L684 180z', 0.25),
-          shade(rect(684, 66, 124, 114), 0.4),
-          // The windows on its west side, closing up as they run back.
-          stroke(
-            every(76, 148, 12)
-              .flatMap((y) =>
-                [665, 671, 678].map((x) => `M${x} ${n(146 + ((y - 146) * (x - 231)) / 453)}h2.6`),
-              )
-              .join(''),
-            c.pane,
-            5,
-            'stroke-linecap="butt"',
-          ),
-          shade(
-            every(76, 148, 12)
-              .map((y) => rect(690, y - 3.8, 114, 1.5))
-              .join(''),
-            0.9,
-          ),
-          ...every(76, 148, 12).map((y) => windowRow(690, 804, y, 6, 3.4)),
-        ]
-      : []),
-    '</g>',
-  ];
-
   const parts = [
     moon ? fill(moon.path, moon.color, `transform="translate(${MOON_X} ${MOON_Y})"`) : '',
 
     fill(`M${left} 170H${right}V203H${left}z`, lawnFar),
-    ...hall,
-    ...east,
+    ...drawHonors(brush, left),
+    ...drawNeighbours(brush, right),
     // Russell Street, running north between the hall and the corner lawn.
     fill(`M${left} 180L-150 178L140 154V203H${left}z`, lawnFar),
     fill('M-210 203L95 166H118L-90 203z', c.road),
     fill(`M-90 203L70 174.500Q100 168 140 170H${right}V203z`, lawn),
 
-    ...masjid,
+    ...drawMasjid(brush),
 
     // Concrete from the doors to the street, with the parking bays in front of the gable.
     fill(
@@ -1076,7 +405,7 @@ export function skylineLayers({
     };
   };
   return [
-    layer('far', far, 46, 182),
+    layer('far', drawFarCampus(brush, left, right), 46, 182),
     layer('masjid', parts, 0, h),
     layer('treesBehind', treesBehind, 108, 188, 183),
     layer('front', front, 84, h),

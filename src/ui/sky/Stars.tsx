@@ -9,7 +9,7 @@ const STAR_COUNT = 40;
 const STAR_SEED = 1437;
 
 /** Stars twinkle in a few groups so only this many opacity values update per tick. */
-export const STAR_TWINKLE_GROUPS = 4;
+const STAR_TWINKLE_GROUPS = 4;
 const GROUP_CYCLES = [17, 23, 29, 31];
 const GROUP_OFFSETS = [0, 0.27, 0.51, 0.78];
 

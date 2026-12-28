@@ -38,9 +38,9 @@ export interface SnapshotStore {
   write(s: TimesSnapshot): void;
 }
 
-export const SNAPSHOT_KEY = 'notifications.timesSeen';
+const SNAPSHOT_KEY = 'notifications.timesSeen';
 
-export const defaultSnapshotStore: SnapshotStore = {
+const defaultSnapshotStore: SnapshotStore = {
   read() {
     try {
       const raw = appStorage.getString(SNAPSHOT_KEY);
