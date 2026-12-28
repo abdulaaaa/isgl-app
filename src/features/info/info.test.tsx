@@ -19,8 +19,8 @@ import { appStorage } from '../../state/storage';
 import { decMonth, FAKE_TIMER_OPTS, makeWrap } from '../day/screenTestUtil.testutil';
 import { check, dayInput, LISTS, parseDay, toValues } from '../info-admin/fields';
 import ManageInfoScreen from '../info-admin/ManageInfoScreen';
-import { InfoRows, TodayAnnouncements } from './InfoRows';
-import { InfoScreen } from './InfoScreen';
+import { AskedInfo, InfoRows, TodayAnnouncements } from './InfoRows';
+import { InfoContent } from './InfoContent';
 import { linkIcon } from './words';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -105,9 +105,9 @@ const press = (name: string | RegExp) => fireEvent.press(button(name));
 const type = (label: string, text: string) =>
   fireEvent.changeText(screen.getByLabelText(label), text);
 
-describe('pages', () => {
+describe('what opens', () => {
   it('opens each donation link outside the app, naming the site', async () => {
-    await show(<InfoScreen page="give" />);
+    await show(<InfoContent page="give" />);
     await screen.findByText('Zakat');
     const buttons = screen.getAllByRole('button', { name: 'Give on zeffy.com' });
     expect(buttons).toHaveLength(2);
@@ -116,7 +116,7 @@ describe('pages', () => {
   });
 
   it('never shows an old donation link when the current ones can\u2019t be loaded', async () => {
-    await show(<InfoScreen page="give" />, new Error('offline'));
+    await show(<InfoContent page="give" />, new Error('offline'));
     await screen.findByText('This couldn\u2019t be loaded');
     expect(screen.queryByText('Zakat')).toBeNull();
   });
@@ -124,7 +124,7 @@ describe('pages', () => {
   it('shows only the school dates there are', async () => {
     const fall = { ...DEFAULT_CONTENT.school.fall, starts: '2026-09-13', ends: '2026-12-15' };
     await show(
-      <InfoScreen page="school" />,
+      <InfoContent page="school" />,
       publish({ school: { ...DEFAULT_CONTENT.school, fall } }),
     );
     await screen.findByText('Sep 13, 2026 to Dec 15, 2026');
@@ -132,7 +132,7 @@ describe('pages', () => {
   });
 
   it('sends people to ISGL\u2019s own page for the school\u2019s dates and fees', async () => {
-    await show(<InfoScreen page="school" />);
+    await show(<InfoContent page="school" />);
     await screen.findByText('Every Sunday at the masjid');
     expect(screen.queryByText(/20\d\d/)).toBeNull();
     expect(screen.getByText('Email ieb@masjidisgl.org')).toBeTruthy();
@@ -146,25 +146,25 @@ describe('pages', () => {
       { ...doc, id: 'd1', title: 'Constitution', category: 'Policies' },
       { ...doc, id: 'd2', title: 'Form', category: '' },
     ];
-    await show(<InfoScreen page="documents" />, publish({ documents }));
+    await show(<InfoContent page="documents" />, publish({ documents }));
     await screen.findByText('Constitution');
     expect(screen.getByText('Policies')).toBeTruthy();
     expect(screen.getByText('General')).toBeTruthy();
     await screen.unmount();
     appStorage.remove(PERSIST_KEY);
     const team = { hidden: false, people: [person('p1', 'Amina Example')] };
-    await show(<InfoScreen page="team" />, publish({ team }));
+    await show(<InfoContent page="team" />, publish({ team }));
     await screen.findByText('Amina Example');
     await screen.unmount();
     appStorage.remove(PERSIST_KEY);
-    await show(<InfoScreen page="team" />);
+    await show(<InfoContent page="team" />);
     await screen.findByText('Nothing here right now');
   });
 });
 
 describe('Purdue MSA', () => {
   it('lists its links, even when the masjid\u2019s own content can\u2019t be loaded', async () => {
-    await show(<InfoScreen page="msa" />, new Error('offline'));
+    await show(<InfoContent page="msa" />, new Error('offline'));
     for (const l of MSA_LINKS) {
       expect(l.url.startsWith('mailto:') || siteOf(l.url)).toBeTruthy();
       await fireEvent.press(await screen.findByLabelText(`Purdue MSA: ${l.label}`));
@@ -174,7 +174,7 @@ describe('Purdue MSA', () => {
 });
 
 describe('ways in', () => {
-  it('lists only the pages that have something', async () => {
+  it('lists only what have something', async () => {
     const { source } = await show(<InfoRows />, publish({ announcements: [news('a')] }));
     await screen.findByText('Announcements');
     expect(source.getContent).toHaveBeenCalled();
@@ -198,7 +198,10 @@ describe('ways in', () => {
     await press('Sign up');
     expect(open).toHaveBeenCalledWith('https://example.org/x');
     await press('See all 2 announcements');
-    expect(router.push).toHaveBeenCalledWith('/access/info?page=announcements');
+    expect(screen.getByText('News a')).toBeTruthy();
+    expect(router.push).not.toHaveBeenCalled();
+    await press('Show less');
+    expect(screen.queryByText('News a')).toBeNull();
   });
 
   it('cuts a long message short on Today, with a way to read it all', async () => {
@@ -206,7 +209,32 @@ describe('ways in', () => {
     await show(<TodayAnnouncements date={TODAY} place="below" />, publish({ announcements }));
     expect((await screen.findByText(/^word word/)).props.numberOfLines).toBe(3);
     await press('Read more');
-    expect(router.push).toHaveBeenCalledWith('/access/info?page=announcements');
+    expect(screen.getByText(/^word word/).props.numberOfLines).toBeUndefined();
+  });
+
+  it('opens and closes a row in place', async () => {
+    await show(<InfoRows />);
+    const row = await screen.findByRole('button', { name: 'Sunday School' });
+    expect(row).toBeCollapsed();
+    expect(screen.queryByText('Every Sunday at the masjid')).toBeNull();
+    await fireEvent.press(row);
+    expect(row).toBeExpanded();
+    await screen.findByText('Every Sunday at the masjid');
+    await fireEvent.press(row);
+    expect(screen.queryByText('Every Sunday at the masjid')).toBeNull();
+  });
+
+  it('opens what a link asked for, once', async () => {
+    await show(
+      <>
+        <AskedInfo page="msa" />
+        <InfoRows except="msa" />
+      </>,
+    );
+    await screen.findByText('Give');
+    expect(screen.getByRole('button', { name: 'Purdue MSA' })).toBeExpanded();
+    expect(screen.getByLabelText(`Purdue MSA: ${MSA_LINKS[0]!.label}`)).toBeTruthy();
+    expect(screen.queryByText('Students')).toBeTruthy();
   });
 
   it('knows a site only by its real name', () => {

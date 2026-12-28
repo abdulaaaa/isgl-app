@@ -9,8 +9,6 @@ import { monthKey, SYNC_META_KEY } from '../../data/useMonthSchedule';
 import { ThemeProvider } from '../../ui/theme';
 import { MonthScreen } from './MonthScreen';
 
-const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -52,7 +50,6 @@ async function setup(months: Record<string, unknown>, now = NOON('2026-12-23')) 
 
 beforeEach(() => {
   appStorage.clearAll();
-  mockPush.mockClear();
 });
 
 // The first test pays for loading the screen and rendering a 31-row table; on a busy CI
@@ -136,19 +133,9 @@ describe('MonthScreen', () => {
     expect(screen.getByRole('tab', { name: 'Both' })).toBeSelected();
   });
 
-  it('marks Fridays and expands congregations', async () => {
+  it('shows the Jumu\u2019ah times under Fridays', async () => {
     await setup({ '2026-12': DEC() });
-    await screen.findByTestId('row-2026-12-25');
-    expect(screen.queryByTestId('jumuah-2026-12-25')).toBeNull();
-    const marker = within(screen.getByTestId('row-2026-12-25')).getByRole('button', {
-      name: 'Jumu\u2019ah congregations',
-    });
-    await fireEvent.press(marker);
-    const list = screen.getByTestId('jumuah-2026-12-25');
-    expect(within(list).getByText('First Jumu\u2019ah')).toBeTruthy();
-    expect(within(list).getByText('1:30')).toBeTruthy();
-    expect(mockPush).not.toHaveBeenCalled();
-    // Non-Fridays have no marker.
+    expect(await screen.findByText('Jumu\u2019ah \u00b7 12:45 \u00b7 1:30')).toBeTruthy();
     expect(within(screen.getByTestId('row-2026-12-24')).queryByText(/Jumu/)).toBeNull();
   });
 
@@ -193,13 +180,16 @@ describe('MonthScreen', () => {
     expect(label).toContain('Jumu\u2019ah 12:45 PM and 1:30 PM');
   });
 
-  it('opens Day detail when a row is pressed', async () => {
+  it('opens a day in place, with everything about it, and closes it again', async () => {
     await setup({ '2026-12': DEC() });
-    await fireEvent.press(await screen.findByLabelText(/^Friday, December 25\./));
-    expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/day/[date]',
-      params: { date: '2026-12-25' },
-    });
+    const row = await screen.findByLabelText(/^Friday, December 25\./);
+    expect(row).toBeCollapsed();
+    await fireEvent.press(row);
+    const day = within(screen.getByTestId('day-2026-12-25'));
+    expect(await day.findByText('First Jumu\u2019ah')).toBeTruthy();
+    expect(day.getByLabelText(/^Fajr\. Athan/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(/^Friday, December 25\./));
+    expect(screen.queryByTestId('day-2026-12-25')).toBeNull();
   });
 
   it('shows skeleton rows with no times while loading', async () => {

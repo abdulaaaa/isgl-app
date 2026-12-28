@@ -16,6 +16,7 @@ import { useAuth } from '../../auth';
 import { useMemberHome } from '../../data/fobs';
 import { serviceErrorMessage, serviceErrorReason, useSubmitService } from '../../data/services';
 import { BackBar } from '../../ui/BackBar';
+import { ChoiceField } from '../../ui/ChoiceField';
 import { Button, Notice } from '../../ui/form';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
@@ -164,7 +165,13 @@ function done() {
   else router.replace('/access' as Href);
 }
 
-function Body({ kind }: { kind: ServiceKind }) {
+const ABOUT = [
+  { key: 'general', label: 'Anything' },
+  { key: 'friday', label: 'Jumu\u2019ah' },
+] as const;
+
+function Body({ kind: asked }: { kind: ServiceKind }) {
+  const [kind, setKind] = useState(asked);
   const auth = useAuth();
   const home = useMemberHome();
   const [sent, setSent] = useState(false);
@@ -178,6 +185,13 @@ function Body({ kind }: { kind: ServiceKind }) {
     );
   }
   if (auth.status === 'loading') return <Loading />;
+  // One form for both kinds of feedback. What was typed stays when this changes.
+  const about =
+    kind === 'friday' || kind === 'general' ? (
+      <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+        <ChoiceField label="What is it about?" options={ABOUT} value={kind} onChange={setKind} />
+      </View>
+    ) : null;
   if (auth.status === 'signedOut') {
     return needsSignIn(kind) ? (
       <SignInCard
@@ -188,23 +202,29 @@ function Body({ kind }: { kind: ServiceKind }) {
         }
       />
     ) : (
-      <Form
-        kind={kind}
-        sender={{ name: '', phone: '', email: null }}
-        onSent={() => setSent(true)}
-      />
+      <>
+        {about}
+        <Form
+          kind={kind}
+          sender={{ name: '', phone: '', email: null }}
+          onSent={() => setSent(true)}
+        />
+      </>
     );
   }
   // Their details only save typing, so failing to load them stops nothing.
   if (home.isPending) return <Loading />;
   const { name, phone } = home.data?.profile ?? { name: auth.user.name ?? '', phone: '' };
   return (
-    <Form
-      key={auth.user.uid}
-      kind={kind}
-      sender={{ name, phone, email: auth.user.email ?? '' }}
-      onSent={() => setSent(true)}
-    />
+    <>
+      {about}
+      <Form
+        key={auth.user.uid}
+        kind={kind}
+        sender={{ name, phone, email: auth.user.email ?? '' }}
+        onSent={() => setSent(true)}
+      />
+    </>
   );
 }
 
@@ -218,7 +238,10 @@ export function ServiceScreen({ kind }: { kind: ServiceKind }) {
           contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         >
           <BackBar />
-          <ScreenHeader title={SERVICES[kind].label} inset={false} />
+          <ScreenHeader
+            title={SERVICES[kind === 'friday' ? 'general' : kind].label}
+            inset={false}
+          />
           <Body kind={kind} />
         </ScrollView>
       </KeyboardAvoidingView>

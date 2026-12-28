@@ -7,19 +7,17 @@ import { Pressable, Text, View } from 'react-native';
 import { localDate } from '../../../shared/fobs';
 import type { MonthBooking } from '../../../shared/serviceReplies';
 import { MAX_DAYS_AHEAD } from '../../../shared/services';
-import { useAuth } from '../../auth';
 import { serviceErrorMessage, useServiceBookings } from '../../data/services';
 import { addLocalDays } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
-import { Button, Notice, StatusPill } from '../../ui/form';
+import { Notice, StatusPill } from '../../ui/form';
 import { Icon } from '../../ui/Icon';
 import { useTheme } from '../../ui/theme';
 import { timeLabel } from '../../ui/time';
-import { Loading, Page } from '../access-admin/parts';
+import { Loading } from '../access-admin/parts';
 import { dateWords } from '../access/items';
 import { DayCalendar } from '../access/RangeCalendar';
 import { Row, Section } from '../settings/controls';
-import { gate } from './parts';
 
 const count = (n: number) => `${n} ${n === 1 ? 'booking' : 'bookings'}`;
 
@@ -53,16 +51,12 @@ function BookingRow({ booking: b }: { booking: MonthBooking }) {
   );
 }
 
-export default function BookingsScreen() {
+export function Bookings() {
   const { palette, type } = useTheme();
-  const auth = useAuth();
   const today = localDate(useNow(60_000));
   const [date, setDate] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const list = useServiceBookings(month);
-
-  const instead = gate(auth, list.error);
-  if (instead) return instead;
 
   const on = (day: string) => (list.data?.bookings ?? []).filter((b) => b.date === day);
   const last = addLocalDays(today, MAX_DAYS_AHEAD);
@@ -70,8 +64,8 @@ export default function BookingsScreen() {
   const bookings = on(date);
 
   return (
-    <Page title="Bookings">
-      <View style={{ paddingTop: 16 }}>
+    <View>
+      <View style={{ paddingTop: 4 }}>
         <DayCalendar
           single
           today={today}
@@ -124,17 +118,15 @@ export default function BookingsScreen() {
           )}
         </>
       )}
-      <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}>
-        <Button
-          icon="add"
-          label="Add an event"
-          onPress={() => router.push('/access/manage-services/new' as Href)}
-        />
-        <Text style={[type.caption, { color: palette.inkMuted }]}>
-          For the screen in the building, open isgl-prayer.web.app/display on it. It shows the
-          events everyone can see.
-        </Text>
-      </View>
-    </Page>
+      <Text
+        style={[
+          type.caption,
+          { color: palette.inkMuted, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
+        ]}
+      >
+        For the screen in the building, open isgl-prayer.web.app/display on it. It shows the events
+        everyone can see.
+      </Text>
+    </View>
   );
 }

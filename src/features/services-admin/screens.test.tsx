@@ -174,6 +174,24 @@ describe.each(SCREENS)('access to the %s screen', (_, ui) => {
 });
 
 describe('list', () => {
+  it('opens all bookings above the space requests, from the button or an old link', async () => {
+    const answer = mockCall.getMockImplementation()!;
+    mockCall.mockImplementation(async (name: string, sent: Sent & { month?: string }) =>
+      sent.month ? { bookings: [], portalChecked: true } : answer(name, sent),
+    );
+    mockParams = { kind: 'space' };
+    await show(<ListScreen />);
+    await waitFor(() => expect(button('See all bookings')).toBeCollapsed());
+    await press('See all bookings');
+    expect(await found('Nothing booked.')).toBeTruthy();
+    await press('Hide all bookings');
+    expect(screen.queryByText('Nothing booked.')).toBeNull();
+    await screen.unmount();
+    mockParams = { kind: 'space', bookings: 'open' };
+    await show(<ListScreen />);
+    expect(await found('Nothing booked.')).toBeTruthy();
+  });
+
   it('opens on what is waiting, and puts the empty kinds away when there are many', async () => {
     const quiet = ['maintenance', 'space', 'volunteer', 'friday', 'general'] as const;
     server({

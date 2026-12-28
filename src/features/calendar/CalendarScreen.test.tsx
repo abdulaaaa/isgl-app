@@ -8,8 +8,6 @@ import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
 import { ThemeProvider } from '../../ui/theme';
 import { CalendarScreen } from './CalendarScreen';
 
-const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -53,6 +51,7 @@ async function setup(
   months: Record<string, unknown> = {},
   nowDate = '2026-12-23',
   getEvents?: () => Promise<PublicEvent[]>,
+  asked?: string,
 ) {
   const { W } = wrapper({ ...fakeSource(months), getEvents });
   const Wrap = ({ children }: { children: ReactNode }) => (
@@ -60,7 +59,7 @@ async function setup(
       <W>{children}</W>
     </ThemeProvider>
   );
-  await render(<CalendarScreen now={NOON(nowDate)} />, { wrapper: Wrap });
+  await render(<CalendarScreen now={NOON(nowDate)} asked={asked} />, { wrapper: Wrap });
   // Let the background schedule queries settle so no state update lands after the test.
   await act(async () => {
     await new Promise((r) => setTimeout(r, 50));
@@ -69,7 +68,6 @@ async function setup(
 
 beforeEach(() => {
   appStorage.clearAll();
-  mockPush.mockClear();
 });
 
 describe('CalendarScreen', () => {
@@ -220,20 +218,31 @@ describe('CalendarScreen', () => {
     );
   });
 
-  it('selects a date, then Open day pushes the day route', async () => {
-    await setup();
-    await fireEvent.press(screen.getByTestId('cell-2026-12-23'));
-    expect(mockPush).not.toHaveBeenCalled();
-    expect(screen.getByTestId('day-panel')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Open day'));
-    expect(mockPush).toHaveBeenCalledWith('/day/2026-12-23');
+  it('opens a day below the grid with its prayer times, and closes it again', async () => {
+    await setup({ '2026-12': makeMonth('2026-12', days(31)) });
+    expect(screen.queryByTestId('day-panel')).toBeNull();
+    await fireEvent.press(screen.getByTestId('cell-2026-12-24'));
+    const panel = within(screen.getByTestId('day-panel'));
+    expect(panel.getByRole('header', { name: 'Thursday 24 December' })).toBeTruthy();
+    expect(await panel.findByLabelText(/^Fajr\. Athan/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('cell-2026-12-24'));
+    expect(screen.queryByTestId('day-panel')).toBeNull();
   });
 
-  it('a second tap on the selected date also opens the day', async () => {
-    await setup();
-    await fireEvent.press(screen.getByTestId('cell-2026-12-24'));
-    await fireEvent.press(screen.getByTestId('cell-2026-12-24'));
-    expect(mockPush).toHaveBeenCalledWith('/day/2026-12-24');
+  it('goes from day to day, into the next month too', async () => {
+    await setup({ '2026-12': makeMonth('2026-12', days(31)) });
+    await fireEvent.press(screen.getByTestId('cell-2026-12-31'));
+    await fireEvent.press(screen.getByLabelText('Next day'));
+    expect(screen.getByRole('header', { name: 'Friday 1 January' })).toBeTruthy();
+    expect(screen.getByText('January 2027')).toBeTruthy();
+    expect(await screen.findByText(/hasn\u2019t published times for this date yet/)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Previous day'));
+    expect(screen.getByRole('header', { name: 'Thursday 31 December' })).toBeTruthy();
+  });
+
+  it('opens the day a link asked for', async () => {
+    await setup({}, '2026-12-23', undefined, '2027-03-05');
+    expect(screen.getByRole('header', { name: 'Friday 5 March' })).toBeTruthy();
   });
 
   describe('MSA events', () => {
