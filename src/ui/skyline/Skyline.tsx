@@ -1,0 +1,62 @@
+import { useMemo } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+
+import type { SkyState } from '../../domain/sky';
+import type { Weather } from '../../domain/weather';
+import { moonTerminator, placeMoon, skyMoonRadius } from '../sky/geometry';
+import { lookForWeather } from '../sky/weatherLook';
+import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../tabs';
+import { useTheme } from '../theme';
+import { MOON_RADIUS, skylineHeight, skylineSvg } from './drawing';
+import { SkylineImage } from './SkylineImage';
+
+/** Clouds thicker than this hide the moon over the masjid. */
+const CLOUDED = 0.85;
+
+/** ISGL's building at the end of a page, with the river running under the tab bar. */
+export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | null }) {
+  const { palette } = useTheme();
+  const { width, height: windowHeight } = useWindowDimensions();
+  const below = useTabBarClearance();
+  const { phase, moon, sun } = sky;
+  // On phones the sky leaves its moon out, because text would scroll over it, so it is drawn here.
+  // A wide window already shows it beside the page.
+  const beside =
+    placeMoon(
+      moon.altitudeDeg,
+      skyMoonRadius(width, windowHeight),
+      width,
+      windowHeight,
+      MAX_CONTENT_WIDTH,
+    ).where === 'beside';
+  const clouded = lookForWeather(weather, phase).cloudCover > CLOUDED;
+  const lit =
+    moon.aboveHorizon && !sun.aboveHorizon && !beside && !clouded
+      ? moonTerminator(moon.illumination, moon.waxing, MOON_RADIUS).path
+      : '';
+  const snow = weather?.condition === 'snow';
+  const svg = useMemo(
+    () =>
+      skylineSvg({
+        phase,
+        snow,
+        moon: lit ? { path: lit, color: palette.moon } : null,
+        width,
+        below,
+      }),
+    [phase, snow, lit, palette.moon, width, below],
+  );
+  const height = skylineHeight(width, below);
+  return (
+    <View
+      testID="skyline"
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      style={{ width, height, marginTop: 'auto' }}
+    >
+      <SkylineImage svg={svg} width={width} height={height} />
+    </View>
+  );
+}

@@ -253,7 +253,7 @@ describe('TodayScreen', () => {
     expect(screen.getAllByText('Example notice')).toHaveLength(1);
     const page = JSON.stringify(screen.toJSON());
     const times = ['Wednesday 23 December', '"prayer-list"'];
-    const order = ['"countdown-time"', ...times, '"moon-chip"'];
+    const order = ['"countdown-time"', ...times, '"moon-chip"', '"skyline"'];
     order.splice(important ? 1 : 3, 0, 'Example notice');
     const found = order.map((text) => page.indexOf(text));
     expect(found).not.toContain(-1);

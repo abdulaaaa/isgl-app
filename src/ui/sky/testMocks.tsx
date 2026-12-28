@@ -24,6 +24,8 @@ export function skiaMock() {
     LinearGradient: host('SkiaLinearGradient'),
     RadialGradient: host('SkiaRadialGradient'),
     Blur: host('SkiaBlur'),
+    ImageSVG: host('SkiaImageSVG'),
+    Skia: { SVG: { MakeFromString: (svg: string) => ({ svg }) } },
     vec: (x = 0, y = x) => ({ x, y }),
     interpolateColors: (v: number, _in: number[], out: string[]) => (v >= 0.5 ? out[1] : out[0]),
   };
