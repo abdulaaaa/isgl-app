@@ -2,8 +2,8 @@ import { Group, Path } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { useDerivedValue } from 'react-native-reanimated';
 
+import { rainDrops } from '../shapes';
 import {
-  makeParticles,
   particleCount,
   particlePosition,
   RAIN_SLANT,
@@ -21,7 +21,7 @@ export function Rain({
   color,
 }: LayerProps & { color: string }) {
   const count = particleCount('rain', intensity);
-  const drops = useMemo(() => makeParticles('rain', count, 11), [count]);
+  const drops = useMemo(() => rainDrops(count), [count]);
   const path = useDerivedValue(() => {
     const c = still ? STILL_CLOCK : clock.value;
     let d = '';

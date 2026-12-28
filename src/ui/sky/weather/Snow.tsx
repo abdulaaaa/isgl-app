@@ -2,16 +2,14 @@ import { Group, Path } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { useDerivedValue } from 'react-native-reanimated';
 
+import { snowBuckets } from '../shapes';
 import {
-  makeParticles,
   particleCount,
   particlePosition,
   STILL_CLOCK,
   type LayerProps,
   type Particle,
 } from './particles';
-
-const BUCKETS = 3;
 
 function Bucket({
   flakes,
@@ -52,13 +50,7 @@ export function Snow({
   color = '#ffffff',
 }: LayerProps & { color?: string }) {
   const count = particleCount('snow', intensity);
-  const buckets = useMemo(() => {
-    const all = makeParticles('snow', count, 5);
-    return Array.from({ length: BUCKETS }, (_, b) => {
-      const flakes = all.filter((_p, i) => i % BUCKETS === b);
-      return { flakes, stroke: 2 + b * 1.8 };
-    });
-  }, [count]);
+  const buckets = useMemo(() => snowBuckets(count), [count]);
   if (count === 0) return null;
   return (
     <Group opacity={opacity}>
