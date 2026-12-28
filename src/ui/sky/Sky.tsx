@@ -20,7 +20,7 @@ import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
 import { MAX_CONTENT_WIDTH } from '../tabs';
 import { motion, type Palette, type SkyPhase } from '../theme';
-import { MOON_BEHIND_TEXT, placeMoon, stepClock, sunPosition } from './geometry';
+import { placeMoon, skyMoonRadius, stepClock, sunPosition } from './geometry';
 import { Horizon } from './Horizon';
 import { Moon } from './Moon';
 import { Stars } from './Stars';
@@ -104,9 +104,9 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
   // Under heavy cloud the moon glows faintly through instead of vanishing, so its phase still shows.
   const clouded = wl.cloudCover > 0.85 ? MOON_THROUGH_CLOUD : 1;
   const radius = Math.min(width, height) * 0.24;
-  const moonRadius = radius * 0.32;
+  const moonRadius = skyMoonRadius(width, height);
   const moonPos = placeMoon(moon.altitudeDeg, moonRadius, width, height, MAX_CONTENT_WIDTH);
-  const moonLevel = !moonUp ? 0 : moonPos.where === 'behind' ? MOON_BEHIND_TEXT : clouded;
+  const moonLevel = moonUp && moonPos.where === 'beside' ? clouded : 0;
 
   // One transition progress (0 = previous look, 1 = current) drives every layer.
   const fade = useSharedValue(1);
