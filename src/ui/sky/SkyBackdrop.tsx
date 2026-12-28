@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
 import type { Palette } from '../theme';
-import { LazySky } from './LazySky';
+import { Sky } from './Sky';
 import { applyWeatherToPalette } from './weatherLook';
 
 type Props = {
@@ -25,7 +25,7 @@ export function SkyBackdrop({ sky, weather, palette, width, height }: Props) {
       importantForAccessibility="no-hide-descendants"
       style={[StyleSheet.absoluteFill, { width, height }]}
     >
-      <LazySky state={sky} palette={themed} width={width} height={height} weather={weather} />
+      <Sky state={sky} palette={themed} width={width} height={height} weather={weather} />
     </View>
   );
 }

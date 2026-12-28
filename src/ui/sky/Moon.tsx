@@ -2,7 +2,8 @@ import { Circle, Group, Path } from '@shopify/react-native-skia';
 import type { SharedValue } from 'react-native-reanimated';
 
 import { useBlendedColor, useBlendedNumber, type ColorPair } from './blend';
-import { moonCraters, moonTerminator } from './geometry';
+import { moonTerminator } from './geometry';
+import { CRATER_INK, CRATERS, EARTHSHINE } from './shapes';
 
 type Props = {
   x: number;
@@ -14,10 +15,6 @@ type Props = {
   visible: { from: number; to: number };
   color: ColorPair;
 };
-
-const CRATERS = moonCraters();
-const CRATER_INK = '#2a3042';
-const EARTHSHINE = '#9fb4d8';
 
 /** Astronomical moon: halo, earthshine disc, and the lit region with maria texture. */
 export function Moon({ x, y, radius, illumination, waxing, fade, visible, color }: Props) {

@@ -1,7 +1,8 @@
 import { render } from '@testing-library/react-native';
 import type { SharedValue } from 'react-native-reanimated';
 
-import { CloudDeck, makeClouds } from './CloudDeck';
+import { makeClouds } from '../shapes';
+import { CloudDeck } from './CloudDeck';
 import { Fog } from './Fog';
 import { Lightning } from './Lightning';
 import { MAX_PARTICLES } from './particles';

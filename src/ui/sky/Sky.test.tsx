@@ -4,7 +4,8 @@ import { AppState } from 'react-native';
 import type { SkyState } from '../../domain/sky';
 import { dark, light, skyPalettes, type SkyPhase } from '../theme';
 import type { Weather, WeatherCondition } from '../../domain/weather';
-import { MOON_THROUGH_CLOUD, Sky } from './Sky';
+import { MOON_THROUGH_CLOUD } from './look';
+import { Sky } from './Sky';
 import { reanimatedSpies } from './testMocks';
 
 /* eslint-disable @typescript-eslint/no-require-imports */

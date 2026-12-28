@@ -6,12 +6,12 @@ For a first look, `npm install` and `npm run web:demo` are enough (see the [READ
 
 Use Node 22 or newer. With [nvm](https://github.com/nvm-sh/nvm), `nvm use` picks the right version from `.nvmrc`.
 
-| To run                  | Command                | Needs                                  |
-| ----------------------- | ---------------------- | -------------------------------------- |
-| In a browser, demo data | `npm run web:demo`     | nothing                                |
-| In a browser, live data | `npm run web`          | `.env.local`; `npm run web:setup` once |
-| On an iPhone simulator  | `npx expo run:ios`     | `.env.local`, a Mac with Xcode         |
-| On Android              | `npx expo run:android` | `.env.local`, Android Studio           |
+| To run                  | Command                | Needs                          |
+| ----------------------- | ---------------------- | ------------------------------ |
+| In a browser, demo data | `npm run web:demo`     | nothing                        |
+| In a browser, live data | `npm run web`          | `.env.local`                   |
+| On an iPhone simulator  | `npx expo run:ios`     | `.env.local`, a Mac with Xcode |
+| On Android              | `npx expo run:android` | `.env.local`, Android Studio   |
 
 The app uses native modules (MMKV and Skia), so it needs a **development build**. Expo Go can't run it. The `ios/` and `android/` folders are generated: change `app.json` instead.
 
@@ -69,11 +69,10 @@ Run `npm install` in `functions/` once before the last three. The emulators hold
 
 ## When something goes wrong
 
-| What you see                                           | Why, and what to do                                                                                                     |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Seven "copy link" tests fail in `SettingsScreen.test`  | Node is older than 22. Run `nvm use`.                                                                                   |
-| "Firebase CLI is incompatible with Node.js"            | The same: Node is older than 22.                                                                                        |
-| WebAssembly "expected magic word" error in the browser | `public/canvaskit.wasm` is missing. Run `npm run web:setup`.                                                            |
-| "Web bundle check failed"                              | Skia or Reanimated got into the first download, or it grew too big. See [the web version](architecture.md#web-version). |
-| "Prayer times could not be loaded"                     | `.env.local` is missing or incomplete. Restart after changing it.                                                       |
-| Old code still shows up                                | Restart with an empty cache: `npx expo start --clear`.                                                                  |
+| What you see                                          | Why, and what to do                                                                                                                                                      |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Seven "copy link" tests fail in `SettingsScreen.test` | Node is older than 22. Run `nvm use`.                                                                                                                                    |
+| "Firebase CLI is incompatible with Node.js"           | The same: Node is older than 22.                                                                                                                                         |
+| "Web bundle check failed"                             | Skia or Reanimated got into the web build, `public/canvaskit.wasm` is left over, or the first download grew too big. See [the web version](architecture.md#web-version). |
+| "Prayer times could not be loaded"                    | `.env.local` is missing or incomplete. Restart after changing it.                                                                                                        |
+| Old code still shows up                               | Restart with an empty cache: `npx expo start --clear`.                                                                                                                   |

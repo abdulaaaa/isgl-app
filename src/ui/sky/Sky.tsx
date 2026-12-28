@@ -18,73 +18,27 @@ import {
 
 import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
-import { MAX_CONTENT_WIDTH } from '../tabs';
-import { motion, type Palette, type SkyPhase } from '../theme';
-import { placeMoon, skyMoonRadius, stepClock, sunPosition } from './geometry';
+import { motion, type Palette } from '../theme';
+import { stepClock } from './geometry';
 import { Horizon } from './Horizon';
 import { Moon } from './Moon';
 import { Stars } from './Stars';
 import { Sun } from './Sun';
 import { useBlendedNumber } from './blend';
+import {
+  CLOUD_TONES,
+  RAIN_COLOR,
+  sameLook,
+  sceneFor,
+  SKY_CLOCK_MS,
+  SKY_TICK_MS,
+  SNOW_COLOR,
+} from './look';
 import { CloudDeck } from './weather/CloudDeck';
 import { Fog } from './weather/Fog';
 import { Lightning } from './weather/Lightning';
 import { Rain } from './weather/Rain';
 import { Snow } from './weather/Snow';
-import { lookForWeather } from './weatherLook';
-
-/** Length of the shared clock loop. Twinkle cycles are whole numbers per loop. */
-const SKY_CLOCK_MS = 120_000;
-/** The clock is written at most every 50 ms (about 20 fps). */
-const SKY_TICK_MS = 50;
-
-const STAR_LEVEL: Record<SkyPhase, number> = {
-  preDawn: 0.9,
-  fajrTwilight: 0.4,
-  sunrise: 0,
-  morning: 0,
-  midday: 0,
-  afternoon: 0,
-  goldenHour: 0,
-  sunset: 0,
-  eveningTwilight: 0.3,
-  night: 1,
-  lastThird: 1,
-};
-
-export const MOON_THROUGH_CLOUD = 0.3;
-
-type Look = {
-  palette: Palette;
-  stars: number;
-  sun: number;
-  moon: number;
-  cover: number;
-  tone: 'light' | 'grey' | 'dark';
-  rain: number;
-  snow: number;
-  fog: number;
-  lightning: number;
-};
-
-const sameLook = (a: Look, b: Look) =>
-  a.palette === b.palette &&
-  a.stars === b.stars &&
-  a.sun === b.sun &&
-  a.moon === b.moon &&
-  a.cover === b.cover &&
-  a.tone === b.tone &&
-  a.rain === b.rain &&
-  a.snow === b.snow &&
-  a.fog === b.fog &&
-  a.lightning === b.lightning;
-
-const CLOUD_TONES = {
-  day: { light: '#FFFFFF', grey: '#9AA3B2', dark: '#4A5163' },
-  night: { light: '#8E9AB8', grey: '#4B5470', dark: '#262C40' },
-} as const;
-const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6' } as const;
-const SNOW_COLOR = { day: '#FFFFFF', night: '#E8EEFA' } as const;
 
 type Props = {
   state: SkyState;
@@ -98,30 +52,17 @@ type Props = {
 export function Sky({ state, palette, width, height, reducedMotion, weather = null }: Props) {
   const systemReduced = useReducedMotion();
   const still = reducedMotion ?? systemReduced;
-  const { sun, moon, phase } = state;
-  const wl = lookForWeather(weather, phase);
-  const moonUp = moon.aboveHorizon && !sun.aboveHorizon;
-  // Under heavy cloud the moon glows faintly through instead of vanishing, so its phase still shows.
-  const clouded = wl.cloudCover > 0.85 ? MOON_THROUGH_CLOUD : 1;
-  const radius = Math.min(width, height) * 0.24;
-  const moonRadius = skyMoonRadius(width, height);
-  const moonPos = placeMoon(moon.altitudeDeg, moonRadius, width, height, MAX_CONTENT_WIDTH);
-  const moonLevel = moonUp && moonPos.where === 'beside' ? clouded : 0;
+  const { moon } = state;
+  const {
+    look,
+    sun: sunPos,
+    moon: moonPos,
+    radius,
+    moonRadius,
+  } = sceneFor(state, palette, weather, width, height);
 
   // One transition progress (0 = previous look, 1 = current) drives every layer.
   const fade = useSharedValue(1);
-  const look: Look = {
-    palette,
-    stars: STAR_LEVEL[phase] * wl.dimStars,
-    sun: sun.aboveHorizon && !wl.hideSun ? 1 : 0,
-    moon: moonLevel,
-    cover: wl.cloudCover,
-    tone: wl.cloudTone,
-    rain: wl.rain,
-    snow: wl.snow,
-    fog: wl.fog,
-    lightning: wl.lightning,
-  };
   const [pair, setPair] = useState({ from: look, to: look });
   if (!sameLook(pair.to, look)) setPair({ from: pair.to, to: look });
   const { from, to } = pair;
@@ -187,7 +128,6 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
   const time = palette.scheme === 'dark' ? 'night' : 'day';
   const toneLook = to.cover > 0 ? to : from;
 
-  const sunPos = sunPosition(sun.dayProgress, sun.altitudeDeg, width, height);
   const pairOf = (pick: (p: Palette) => string) => ({
     from: pick(from.palette),
     to: pick(to.palette),

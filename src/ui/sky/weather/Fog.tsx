@@ -1,13 +1,8 @@
 import { Blur, Group, Oval } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
 
+import { FOG_BANDS, FOG_COLOR, fogX } from '../shapes';
 import { STILL_CLOCK, type LayerProps } from './particles';
-
-const BANDS = [
-  { y: 0.52, h: 0.14, cycles: 1, phase: 0, o: 0.5 },
-  { y: 0.66, h: 0.16, cycles: 2, phase: 0.33, o: 0.42 },
-  { y: 0.8, h: 0.18, cycles: 1, phase: 0.66, o: 0.55 },
-] as const;
 
 function Band({
   b,
@@ -17,7 +12,7 @@ function Band({
   still,
   color,
 }: {
-  b: (typeof BANDS)[number];
+  b: (typeof FOG_BANDS)[number];
   width: number;
   height: number;
   clock: LayerProps['clock'];
@@ -25,8 +20,7 @@ function Band({
   color: string;
 }) {
   const transform = useDerivedValue(() => {
-    const c = still ? STILL_CLOCK : clock.value;
-    return [{ translateX: Math.sin(2 * Math.PI * (c * b.cycles + b.phase)) * width * 0.08 }];
+    return [{ translateX: fogX(b, still ? STILL_CLOCK : clock.value, width) }];
   });
   return (
     <Group transform={transform} opacity={b.o}>
@@ -50,13 +44,13 @@ export function Fog({
   opacity,
   intensity,
   still = false,
-  color = '#e6ebf0',
+  color = FOG_COLOR,
 }: LayerProps & { color?: string }) {
   if (intensity <= 0) return null;
   return (
     <Group opacity={opacity}>
       <Group opacity={Math.min(1, intensity)}>
-        {BANDS.map((b, i) => (
+        {FOG_BANDS.map((b, i) => (
           <Band
             key={i}
             b={b}

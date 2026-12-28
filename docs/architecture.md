@@ -33,7 +33,7 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 | `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.                                                           |
 | `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                                                                     |
 | `config/`        | Facts about the masjid (address, coordinates, time zone) and Purdue's academic dates.                                                                                               |
-| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), form fields, the Skia sky, and `skyline/`: ISGL's building at the end of Today.                           |
+| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), form fields, the sky, and `skyline/`: ISGL's building at the end of Today.                                |
 
 A file ending in `.web.ts` or `.web.tsx` replaces the one beside it on the web.
 
@@ -164,11 +164,11 @@ The drawing in `src/ui/skyline/` is SVG text, so phones and the web show the sam
 The first download is kept small so the page opens quickly on a slow phone.
 
 1. `public/index.html` shows a logo until the app is ready. `scripts/preload-web.js` lists the fonts and the first page's scripts there, so they download alongside the main scripts. It also adds a small script that asks Firestore for this month's and next month's times at once; `src/data/earlySchedule.web.ts` hands the answers to the app's first read, which checks them as usual and asks again if anything is wrong.
-2. The sky starts as a CSS gradient. `src/ui/sky/LazySky.web.tsx` then loads CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) and fades the Skia sky in.
-3. Skia and Reanimated share that one late chunk (`src/ui/sky/skia.ts`), so anything shown before the sky animates with CSS on the web: see `src/ui/motion` and `DigitColumn.web.tsx`.
+2. The sky is drawn on a plain browser canvas (`src/ui/sky/Sky.web.tsx`, `skyCanvas.ts` and `paintSky.ts`), over a CSS gradient in the same colours. Phones draw it with Skia (`Sky.tsx`). Both take what to show from `look.ts` and the shapes from `shapes.ts`, so change those rather than one renderer.
+3. Skia and Reanimated are not used on the web at all; they would add about 2.7 MB. Small movements there use CSS: see `src/ui/motion` and `DigitColumn.web.tsx`.
 
 `metro.config.js` leaves out code the web never runs, such as phone notifications.
 
-`scripts/check-web-bundle.js` fails the web build if Skia or Reanimated returns to the first download, or if it grows too big. The web uses smaller copies of the fonts, made by `scripts/make-web-fonts.js`, and a small icon font with only the icons it needs (`src/ui/Icon.web.tsx`).
+`scripts/check-web-bundle.js` fails the web build if Skia or Reanimated returns, or if the first download grows too big. The web uses smaller copies of the fonts, made by `scripts/make-web-fonts.js`, and a small icon font with only the icons it needs (`src/ui/Icon.web.tsx`).
 
 `src/data/demoSource.ts` is a source for development only, fed by recorded times. `demoClock.ts` beside it keeps the demo inside the recorded month.

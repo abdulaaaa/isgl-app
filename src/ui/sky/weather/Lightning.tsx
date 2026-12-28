@@ -1,6 +1,7 @@
 import { Rect } from '@shopify/react-native-skia';
 import { useDerivedValue } from 'react-native-reanimated';
 
+import { LIGHTNING_COLOR, LIGHTNING_SEED } from '../shapes';
 import { lightningAlpha, type LayerProps } from './particles';
 
 export function Lightning({
@@ -10,8 +11,8 @@ export function Lightning({
   opacity,
   intensity,
   still = false,
-  seed = 3,
-  color = '#f4f7ff',
+  seed = LIGHTNING_SEED,
+  color = LIGHTNING_COLOR,
 }: LayerProps & { seed?: number; color?: string }) {
   // A faint storm flickers; a heavy one lights the whole sky.
   const strength = Math.min(1, Math.max(0, intensity));
