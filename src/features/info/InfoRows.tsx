@@ -15,18 +15,24 @@ import { hasPage, INFO_PAGES, linkIcon, PAGES } from './words';
 
 const useTodayDate = () => localDateOf(useNow(60_000), MASJID.timeZone);
 
-/** Only pages with something on them. */
+/** Only pages with something on them, then the student association. */
 export function InfoRows() {
   const { content } = usePublicContent();
   const today = useTodayDate();
-  const pages = INFO_PAGES.filter((p) => hasPage(content, p, today));
-  if (pages.length === 0) return null;
+  const pages = INFO_PAGES.filter((p) => p !== 'msa' && hasPage(content, p, today));
   return (
-    <RowGroup title="From the masjid">
-      {pages.map((p) => (
-        <NavRow key={p} {...PAGES[p]} href={`/access/info?page=${p}`} />
-      ))}
-    </RowGroup>
+    <>
+      {pages.length > 0 ? (
+        <RowGroup title="From the masjid">
+          {pages.map((p) => (
+            <NavRow key={p} {...PAGES[p]} href={`/access/info?page=${p}`} />
+          ))}
+        </RowGroup>
+      ) : null}
+      <RowGroup title="Students">
+        <NavRow {...PAGES.msa} href="/access/info?page=msa" />
+      </RowGroup>
+    </>
   );
 }
 
