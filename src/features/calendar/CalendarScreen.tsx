@@ -33,7 +33,7 @@ import { SegmentedControl } from '../../ui/SegmentedControl';
 import { useTabBarClearance } from '../../ui/tabs';
 import { DayTimes } from '../day/DayTimes';
 import { formatDateHeading, formatTime } from '../today/viewModel';
-import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
+import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import {
   buildGregorianMonth,
   buildHijriMonth,
@@ -272,30 +272,51 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   const selectedMsa = selected ? msaOn(selected) : [];
   const selectedIsgl = selected ? isglOn(selected) : [];
 
+  // Reading surfaces are solid: on glass, clouds and stars show through the numbers.
+  const sheet = {
+    marginHorizontal: 16,
+    marginTop: 16,
+    borderRadius: tokens.radii.lg,
+    backgroundColor: palette.surface,
+  } as const;
+
   const dot = (testID: string, color: string) => (
     <View
       testID={testID}
       style={{
-        width: 6,
-        height: 6,
-        borderRadius: 3,
-        marginHorizontal: 1,
+        width: 5,
+        height: 5,
+        borderRadius: 2.5,
+        marginHorizontal: 1.5,
         backgroundColor: color,
       }}
     />
   );
 
   const sectionHeader = (label: string, color: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
       {dot(`legend-${label}`, color)}
       <Text
         accessibilityRole="header"
-        style={[type.overline, { color: palette.inkMuted, marginLeft: 8 }]}
+        style={[
+          type.callout,
+          { fontFamily: fontFamily.semibold, color: palette.ink, marginLeft: 8 },
+        ]}
       >
         {label}
       </Text>
     </View>
   );
+
+  const note = (text: string) => (
+    <Text style={[type.caption, { color: palette.inkMuted }]}>{text}</Text>
+  );
+
+  const divided = {
+    paddingVertical: 16,
+    borderTopWidth: tokens.hairline,
+    borderTopColor: palette.hairline,
+  } as const;
 
   const dateColumn = (label: string, muted: boolean) => (
     // Wide enough for "28–30 Dec" on one line; numberOfLines keeps larger text sizes from wrapping.
@@ -303,7 +324,13 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       numberOfLines={1}
       style={[
         type.callout,
-        { width: 96, color: muted ? palette.inkMuted : palette.accent, paddingRight: 8 },
+        // The event name's line height, so both sit on one line.
+        {
+          width: 96,
+          lineHeight: type.body.lineHeight,
+          color: muted ? palette.inkMuted : palette.ink,
+          paddingRight: 8,
+        },
       ]}
     >
       {label}
@@ -316,7 +343,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       <View
         key={`${e.name}-${e.start}`}
         testID={showDate ? `purdue-row-${e.start}${past ? '-past' : ''}` : undefined}
-        style={{ flexDirection: 'row', paddingVertical: 4, opacity: past ? 0.6 : 1 }}
+        style={{ flexDirection: 'row', paddingVertical: 4 }}
       >
         {showDate ? dateColumn(shortRangeLabel(e.start, e.end), past) : null}
         <View style={{ flex: 1 }}>
@@ -344,7 +371,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
         accessibilityRole="link"
         accessibilityLabel={`${e.name}, ${showDate ? shortRangeLabel(e.startDate, e.endDate) + ', ' : ''}${details}. Opens on BoilerLink.`}
         onPress={() => Linking.openURL(e.url).catch(() => undefined)}
-        style={{ flexDirection: 'row', paddingVertical: 4, minHeight: 44, opacity: past ? 0.6 : 1 }}
+        style={{ flexDirection: 'row', paddingVertical: 4, minHeight: 44 }}
       >
         {showDate ? dateColumn(shortRangeLabel(e.startDate, e.endDate), past) : null}
         <View style={{ flex: 1 }}>
@@ -371,7 +398,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       <View
         key={e.id}
         testID={showDate ? `isgl-row-${e.id}${past ? '-past' : ''}` : `isgl-day-row-${e.id}`}
-        style={{ flexDirection: 'row', paddingVertical: 4, opacity: past ? 0.6 : 1 }}
+        style={{ flexDirection: 'row', paddingVertical: 4 }}
       >
         {showDate ? dateColumn(shortRangeLabel(e.date, e.date), past) : null}
         <View style={{ flex: 1 }}>
@@ -390,7 +417,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       <View
         key={`${o.id}-${o.date}`}
         testID={showDate ? `occasion-row-${o.date}${past ? '-past' : ''}` : undefined}
-        style={{ flexDirection: 'row', paddingVertical: 4, opacity: past ? 0.6 : 1 }}
+        style={{ flexDirection: 'row', paddingVertical: 4 }}
       >
         {showDate ? dateColumn(shortRangeLabel(o.date, o.date), past) : null}
         <View style={{ flex: 1 }}>
@@ -493,7 +520,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
           </Glass>
         ) : null}
 
-        <Glass style={{ marginHorizontal: 16, marginTop: 16, padding: 12 }}>
+        <View testID="calendar-sheet" style={[sheet, { padding: 12 }]}>
           <View style={{ flexDirection: 'row' }}>
             {WEEKDAY_LETTERS.map((l, i) => (
               <View
@@ -513,7 +540,11 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
           </View>
           <View
             testID="calendar-grid"
-            style={{ borderTopWidth: tokens.hairline, borderTopColor: palette.glassBorder }}
+            style={{
+              borderTopWidth: tokens.hairline,
+              borderTopColor: palette.hairline,
+              paddingTop: 4,
+            }}
           >
             {weeks.map((week, wi) => (
               <View key={wi} style={{ flexDirection: 'row' }}>
@@ -532,6 +563,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                   const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
                   const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
                   const isSel = selected === cell.date;
+                  const gone = cell.date < todayDate;
                   return (
                     <Pressable
                       key={cell.date}
@@ -548,7 +580,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                         alignItems: 'center',
                         justifyContent: 'center',
                         borderRadius: tokens.radii.sm,
-                        backgroundColor: isSel ? palette.glassStrong : 'transparent',
+                        backgroundColor: isSel ? palette.surfaceMuted : 'transparent',
                       }}
                     >
                       <View
@@ -566,7 +598,13 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                           maxFontSizeMultiplier={maxFontSizeMultiplier}
                           style={[
                             type.body,
-                            { color: cell.isToday ? palette.accentInk : palette.ink },
+                            {
+                              color: cell.isToday
+                                ? palette.accentInk
+                                : gone
+                                  ? palette.inkMuted
+                                  : palette.ink,
+                            },
                           ]}
                         >
                           {big}
@@ -574,7 +612,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                       </View>
                       <Text
                         maxFontSizeMultiplier={maxFontSizeMultiplier}
-                        style={[type.caption, { color: palette.accent, fontSize: 11 }]}
+                        style={[type.caption, { color: palette.inkMuted, fontSize: 11 }]}
                       >
                         {small}
                       </Text>
@@ -587,6 +625,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                             right: 0,
                             flexDirection: 'row',
                             justifyContent: 'center',
+                            opacity: gone ? 0.5 : 1,
                           }}
                         >
                           {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
@@ -601,7 +640,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
               </View>
             ))}
           </View>
-        </Glass>
+        </View>
 
         {selectedCell ? (
           <View
@@ -655,99 +694,71 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
           </View>
         ) : null}
 
-        <Glass
-          testID="occasion-list"
-          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
-        >
-          {sectionHeader('Islamic occasions', palette.accent)}
-          {occasions.length === 0 ? (
-            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-              No occasions this month
-            </Text>
-          ) : (
-            occasions.map((o) => occasionRow(o, true))
-          )}
-        </Glass>
+        <View testID="month-agenda" style={[sheet, { paddingHorizontal: 16 }]}>
+          <View testID="occasion-list" style={{ paddingVertical: 16 }}>
+            {sectionHeader('Islamic occasions', palette.accent)}
+            {occasions.length === 0
+              ? note('No occasions this month')
+              : occasions.map((o) => occasionRow(o, true))}
+          </View>
 
-        <Glass
-          testID="isgl-list"
-          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
-        >
-          {sectionHeader('ISGL events', iColor)}
-          {isglEvents.length > 0 ? (
-            isglEvents.map((e) => isglRow(e, true))
-          ) : (
-            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-              {isgl.status === 'ready'
-                ? 'No ISGL events this month'
-                : isgl.status === 'loading'
-                  ? 'Loading ISGL events\u2026'
-                  : 'ISGL events could not be loaded.'}
-            </Text>
-          )}
-        </Glass>
+          <View testID="isgl-list" style={divided}>
+            {sectionHeader('ISGL events', iColor)}
+            {isglEvents.length > 0
+              ? isglEvents.map((e) => isglRow(e, true))
+              : note(
+                  isgl.status === 'ready'
+                    ? 'No ISGL events this month'
+                    : isgl.status === 'loading'
+                      ? 'Loading ISGL events\u2026'
+                      : 'ISGL events could not be loaded.',
+                )}
+          </View>
 
-        <Glass
-          testID="msa-list"
-          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
-        >
-          {sectionHeader('MSA events', mColor)}
-          {msaStatus === 'loading' ? (
-            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-              Loading MSA events…
+          <View testID="msa-list" style={divided}>
+            {sectionHeader('MSA events', mColor)}
+            {msaStatus === 'loading'
+              ? note('Loading MSA events…')
+              : msaStatus === 'unavailable'
+                ? note('MSA events could not be loaded here.')
+                : msaEvents.length === 0
+                  ? note('No MSA events this month')
+                  : msaEvents.map((e) => msaRow(e, true))}
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
+              From the Purdue Muslim Student Association on BoilerLink.
             </Text>
-          ) : msaStatus === 'unavailable' ? (
-            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-              MSA events could not be loaded here.
-            </Text>
-          ) : msaEvents.length === 0 ? (
-            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-              No MSA events this month
-            </Text>
-          ) : (
-            msaEvents.map((e) => msaRow(e, true))
-          )}
-          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
-            From the Purdue Muslim Student Association on BoilerLink.
-          </Text>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="All MSA events on BoilerLink"
-            onPress={() => Linking.openURL(MSA.pageUrl).catch(() => undefined)}
-            style={{ minHeight: 44, justifyContent: 'center' }}
-          >
-            <Text style={[type.callout, { color: palette.accent }]}>
-              See all MSA events on BoilerLink
-            </Text>
-          </Pressable>
-        </Glass>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="All MSA events on BoilerLink"
+              onPress={() => Linking.openURL(MSA.pageUrl).catch(() => undefined)}
+              style={{ minHeight: 44, justifyContent: 'center' }}
+            >
+              <Text style={[type.callout, { color: palette.accent }]}>
+                See all MSA events on BoilerLink
+              </Text>
+            </Pressable>
+          </View>
 
-        <Glass
-          testID="purdue-list"
-          style={{ marginHorizontal: 16, marginTop: 16, padding: 16, gap: 2 }}
-        >
-          {sectionHeader('Purdue calendar', pColor)}
-          {purdueEvents.length === 0 ? (
-            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 4 }]}>
-              No Purdue dates this month
+          <View testID="purdue-list" style={divided}>
+            {sectionHeader('Purdue calendar', pColor)}
+            {purdueEvents.length === 0
+              ? note('No Purdue dates this month')
+              : purdueEvents.map((e) => purdueRow(e, true))}
+            <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
+              {PURDUE_CALENDAR.note}
             </Text>
-          ) : (
-            purdueEvents.map((e) => purdueRow(e, true))
-          )}
-          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
-            {PURDUE_CALENDAR.note}
-          </Text>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Purdue Registrar academic calendar"
-            onPress={() => Linking.openURL(PURDUE_CALENDAR.sourceUrl).catch(() => undefined)}
-            style={{ minHeight: 44, justifyContent: 'center' }}
-          >
-            <Text style={[type.callout, { color: palette.accent }]}>
-              Check the Purdue Registrar calendar
-            </Text>
-          </Pressable>
-        </Glass>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Purdue Registrar academic calendar"
+              onPress={() => Linking.openURL(PURDUE_CALENDAR.sourceUrl).catch(() => undefined)}
+              style={{ minHeight: 44, justifyContent: 'center' }}
+            >
+              <Text style={[type.callout, { color: palette.accent }]}>
+                Check the Purdue Registrar calendar
+              </Text>
+            </Pressable>
+          </View>
+        </View>
       </ScrollView>
     </ScreenBackground>
   );
