@@ -50,8 +50,44 @@ describe('hijriToGregorian', () => {
 
 describe('hijriFor', () => {
   const masjid = { day: 14, month: 7, monthName: 'Rajab', year: 1448 };
-  it('masjid wins unchanged regardless of offset', () => {
-    expect(hijriFor('2026-12-23', masjid, 2)).toEqual({ ...masjid, source: 'masjid' });
+  it('shows the masjid date unchanged when there is no adjustment', () => {
+    expect(hijriFor('2026-12-23', masjid, 0)).toEqual({ ...masjid, source: 'masjid' });
+  });
+  it.each([
+    [2, 16],
+    [1, 15],
+    [-1, 13],
+    [-2, 12],
+  ])('shifts the masjid date by an adjustment of %i', (offset, day) => {
+    expect(hijriFor('2026-12-23', masjid, offset)).toEqual({
+      ...masjid,
+      day,
+      source: 'calculated',
+    });
+  });
+  it('shifts from the masjid date, not from our own calculation', () => {
+    // We calculate 14 Rajab for this date; a masjid that says 13 is adjusted from 13.
+    expect(hijriFor('2026-12-23', { ...masjid, day: 13 }, 1).day).toBe(14);
+  });
+  it('carries the shift across month and year ends', () => {
+    const at = (day: number, month: number, year: number, offset: number) => {
+      const h = hijriFor(
+        '2026-12-09',
+        { day, month, monthName: HIJRI_MONTHS[month - 1]!, year },
+        offset,
+      );
+      return [h.day, h.monthName, h.year];
+    };
+    expect(at(29, 6, 1448, 1)).toEqual([1, 'Rajab', 1448]);
+    expect(at(1, 7, 1448, -1)).toEqual([29, 'Jumada al-Thani', 1448]);
+    expect(at(1, 1, 1448, -1).slice(1)).toEqual(['Dhul-Hijjah', 1447]);
+    // The masjid may sight a 30th day in a month our table gives 29.
+    expect(at(30, 6, 1448, 1)).toEqual([1, 'Rajab', 1448]);
+    expect(at(30, 6, 1448, 2)).toEqual([2, 'Rajab', 1448]);
+    expect(at(30, 6, 1448, -1)).toEqual([29, 'Jumada al-Thani', 1448]);
+  });
+  it('clamps the shift to +-2', () => {
+    expect(hijriFor('2026-12-23', masjid, 9).day).toBe(16);
   });
   it('null falls back to calculated', () => {
     expect(hijriFor('1987-03-01', null, 0)).toMatchObject({

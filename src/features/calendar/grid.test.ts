@@ -42,6 +42,13 @@ describe('buildGregorianMonth', () => {
     expect(inMonthCells(w).find((c) => c.gDay === 23)!.hijri.day).toBe(15);
   });
 
+  it('shifts published masjid days with the offset too', () => {
+    const w = buildGregorianMonth('2026-12', 1, {
+      '2026-12-23': { day: 14, month: 7, monthName: 'Rajab', year: 1448 },
+    });
+    expect(inMonthCells(w).find((c) => c.gDay === 23)!.hijri.day).toBe(15);
+  });
+
   it('produces a hijri span', () => {
     expect(hijriSpanOf(weeks)).toBe('Jumada al-Thani \u2013 Rajab 1448');
   });
