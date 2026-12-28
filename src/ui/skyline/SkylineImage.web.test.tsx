@@ -11,6 +11,7 @@ const layers = skylineLayers({
   width: 390,
   below: 92,
   cars: 1,
+  crowd: 'full',
 });
 const css = (key: string) =>
   StyleSheet.flatten(screen.getByTestId(`skyline-${key}`).props.style) as Record<string, unknown>;

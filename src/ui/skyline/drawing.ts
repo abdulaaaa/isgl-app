@@ -1,4 +1,5 @@
-import { drawCars, park } from './cars';
+import type { Crowd } from '../../domain/crowd';
+import { drawCars, DRIVEWAY, park } from './cars';
 import type { SkyPhase } from '../theme';
 
 /**
@@ -310,8 +311,10 @@ export type SkylineOptions = {
   width: number;
   /** Room under the street for the tab bar that floats over it. */
   below: number;
-  /** Any number: decides which cars are parked and where. */
+  /** Any number: decides where cars are parked. */
   cars: number;
+  /** Decides how many of them are there. */
+  crowd: Crowd;
 };
 
 export type SkylineLayer = {
@@ -341,6 +344,7 @@ export function skylineLayers({
   width,
   below,
   cars,
+  crowd,
 }: SkylineOptions): SkylineLayer[] {
   const look = LOOKS[phase];
   const c = COLORS[look];
@@ -991,10 +995,25 @@ export function skylineLayers({
       : '',
     // The curb's face.
     shade(`M${left} 210.400H-210V213H${left}zM-90 210.400H${right}V213H-90z`, 0.9),
+    // The driveway: the curb drops, and the lot runs down over the sidewalk to the street.
+    fill(
+      `M${DRIVEWAY.from + 5} 201.5H${DRIVEWAY.to - 5}L${DRIVEWAY.to} 213.2H${DRIVEWAY.from}z`,
+      snow ? c.road : c.sidewalk,
+    ),
+    shade(
+      `M${DRIVEWAY.from + 1} 210.4H${DRIVEWAY.to - 1}L${DRIVEWAY.to} 213.2H${DRIVEWAY.from}z`,
+      0.3,
+    ),
+    stroke(
+      `M${DRIVEWAY.from + 5} 202L${DRIVEWAY.from} 213M${DRIVEWAY.to - 5} 202L${DRIVEWAY.to} 213`,
+      c.line,
+      0.8,
+      'opacity="0.7"',
+    ),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
-    snow ? stroke(`M-88 212H${right}`, c.snow, 3) : '',
+    snow ? stroke(`M-88 212H${DRIVEWAY.from - 2}M${DRIVEWAY.to + 2} 212H${right}`, c.snow, 3) : '',
     ...drawCars(
-      park(cars, left, right),
+      park(cars, crowd, left, right),
       {
         tint: c.shade,
         amount: { day: 0, golden: 0.22, night: 0.55 }[look],

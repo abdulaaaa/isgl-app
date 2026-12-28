@@ -1,4 +1,15 @@
-import { type CarLook, COMMUNITY, drawCars, park, type Parked, STREET_SIZE } from './cars';
+import {
+  ALWAYS,
+  type CarLook,
+  CHANCE,
+  COMMUNITY,
+  drawCars,
+  DRIVEWAY,
+  park,
+  type Parked,
+  STREET_SIZE,
+} from './cars';
+import type { Crowd } from '../../domain/crowd';
 
 const LOOK: CarLook = {
   tint: '#000000',
@@ -19,31 +30,51 @@ const everyone: Parked = {
   street: COMMUNITY.slice(3).map((car, i) => ({ car, x: 2 + i * 60 })),
 };
 const draw = (o: Partial<CarLook> = {}) => drawCars(everyone, { ...LOOK, ...o }, VANISH);
-const visits = Array.from({ length: 3000 }, (_, seed) => park(seed, 0, 390));
+const visits = Array.from({ length: 3000 }, (_, seed) => park(seed, 'full', 0, 390));
 const all = ({ lot, street }: Parked) => [...lot, ...street].map((p) => p.car);
 const known = new Set(COMMUNITY);
 
 describe('who is parked', () => {
-  it("has each of the community's cars there nine times out of ten, never twice", () => {
+  it.each(Object.keys(CHANCE) as Crowd[])('has the right share of cars there: %s', (crowd) => {
+    const seen = Array.from({ length: 3000 }, (_, seed) => all(park(seed, crowd, 0, 390)));
     for (const car of COMMUNITY) {
-      const times = visits.map((v) => all(v).filter((c) => c === car).length);
+      const times = seen.map((cars) => cars.filter((c) => c === car).length);
       expect(Math.max(...times)).toBe(1);
-      const share = times.filter(Boolean).length / visits.length;
-      expect(share).toBeGreaterThan(0.88);
-      expect(share).toBeLessThan(0.92);
+      const share = times.filter(Boolean).length / seen.length;
+      if (ALWAYS.includes(car)) expect(share).toBe(1);
+      else expect(Math.abs(share - CHANCE[crowd].community)).toBeLessThan(0.03);
     }
   });
 
-  it('adds passers-by on some visits, and puts everyone somewhere else each time', () => {
-    const extras = visits.map((v) => all(v).filter((c) => !known.has(c)).length);
-    expect(Math.min(...extras)).toBe(0);
-    expect(Math.max(...extras)).toBe(3);
+  it('always has the green RAV4 and the grey Sentra, and is busiest at Maghrib and Isha', () => {
+    expect(ALWAYS.map((car) => car.model)).toEqual(['2013 Toyota RAV4', '2012 Nissan Sentra']);
+    const average = (crowd: Crowd) =>
+      visits.reduce((sum, _, seed) => sum + all(park(seed, crowd, 0, 390)).length, 0) / 3000;
+    const [full, some, day, few, night] = (['full', 'some', 'day', 'few', 'night'] as const).map(
+      average,
+    ) as [number, number, number, number, number];
+    expect(full).toBeGreaterThan(some + 2);
+    expect(some).toBeGreaterThan(day + 1);
+    expect(day).toBeGreaterThan(few);
+    expect(few).toBeGreaterThan(night);
+    expect(night).toBeLessThan(2.6);
+  });
+
+  it('keeps cars in their places while others come and go', () => {
+    for (let seed = 0; seed < 200; seed++) {
+      const busy = park(seed, 'full', 0, 390);
+      const late = park(seed, 'night', 0, 390);
+      for (const p of late.lot) expect(busy.lot).toContainEqual(p);
+      for (const p of late.street) expect(busy.street).toContainEqual(p);
+    }
+  });
+
+  it('parks everyone somewhere else each time', () => {
     for (const car of COMMUNITY) {
       const lots = visits.filter((v) => v.lot.some((p) => p.car === car)).length;
       expect(lots).toBeGreaterThan(300);
       expect(lots).toBeLessThan(2400);
     }
-    expect(park(7, 0, 390)).toEqual(park(7, 0, 390));
   });
 
   it.each([
@@ -51,13 +82,16 @@ describe('who is parked', () => {
     ['a wide window', -655, 1045],
   ])('never overlaps two cars or runs off the curb on %s', (_, left, right) => {
     for (let seed = 0; seed < 1000; seed++) {
-      const { lot, street } = park(seed, left, right);
+      const { lot, street } = park(seed, 'full', left, right);
       expect(new Set(lot.map((p) => p.x)).size).toBe(lot.length);
       const row = [...street].sort((a, b) => a.x - b.x);
       let free = Math.max(left, -84);
       for (const { car, x } of row) {
         expect(x).toBeGreaterThanOrEqual(free);
-        free = x + car.length * STREET_SIZE + 4.5;
+        const end = x + car.length * STREET_SIZE;
+        free = end + 4.5;
+        // The way into the lot stays open.
+        expect(end < DRIVEWAY.from || x > DRIVEWAY.to).toBe(true);
         // The community's cars stay where a phone can see them.
         if (known.has(car)) {
           expect(x).toBeGreaterThanOrEqual(0);

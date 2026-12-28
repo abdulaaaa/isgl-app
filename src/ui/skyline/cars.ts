@@ -1,8 +1,10 @@
+import type { Crowd } from '../../domain/crowd';
+
 /**
- * The cars at ISGL: the community's own, each there nine times out of ten, and a few passers-by.
- * Who came and where they parked is different every time the app is opened. In the lot they face
- * the masjid, so we see them from behind; along 1st Street they face west, the way traffic runs on
- * the masjid's side. No plates or names: only model, shape and colour.
+ * The cars at ISGL: the community's own and a few passers-by, more or fewer with the prayers.
+ * Where they parked is different every time the app is opened. In the lot they face the masjid, so
+ * we see them from behind; along 1st Street they face west, the way traffic runs on the masjid's
+ * side. No plates or names: only model, shape and colour.
  */
 export type Car = {
   model: string;
@@ -96,8 +98,17 @@ const SENTRA: Car = {
 };
 
 export const COMMUNITY: Car[] = [RAV4, ILX, BMW_330I, OUTBACK, CAMRY, X5, SENTRA];
-/** How often each of them is there. */
-export const THERE = 0.9;
+/** These two never leave. */
+export const ALWAYS: readonly Car[] = [RAV4, SENTRA];
+/** How likely each other car is to be there: the community's, and a passer-by's. */
+export const CHANCE: Record<Crowd, { community: number; other: number }> = {
+  full: { community: 0.9, other: 0.7 },
+  some: { community: 0.5, other: 0.3 },
+  day: { community: 0.2, other: 0.12 },
+  few: { community: 0.15, other: 0.08 },
+  night: { community: 0.03, other: 0.08 },
+};
+const PASSERS_BY = 3;
 
 /** Anybody's cars, in the colours most cars have. */
 const SHAPES: Omit<Car, 'color'>[] = [
@@ -151,8 +162,10 @@ export type Parked = {
 
 /** The middles of the stalls that can be seen whole. */
 const STALLS = [228, 257, 285, 314];
-/** The curb a phone shows; the community's cars always park within it. */
-const CURB = { from: 2, to: 386 };
+/** The way into the lot, past its last stall. Nobody parks across it. */
+export const DRIVEWAY = { from: 333, to: 385 };
+/** The curb a phone shows west of it; the community's cars always park within it. */
+const CURB = { from: 2, to: DRIVEWAY.from - 4 };
 /** Russell Street joins just west of here. */
 const CORNER = -84;
 const MIN_GAP = 5;
@@ -168,8 +181,11 @@ function dice(seed: number): () => number {
   };
 }
 
-/** Who is here and where they parked. The same `seed` always gives the same answer. */
-export function park(seed: number, left: number, right: number): Parked {
+/**
+ * Who is here and where they parked. The same `seed` always gives everyone the same place, so when
+ * the crowd changes cars only come or go.
+ */
+export function park(seed: number, crowd: Crowd, left: number, right: number): Parked {
   const roll = dice(seed);
   const pick = <T>(list: readonly T[]) => list[Math.floor(roll() * list.length)]!;
   const shuffle = <T>(list: readonly T[]) =>
@@ -179,31 +195,33 @@ export function park(seed: number, left: number, right: number): Parked {
       .map(({ item }) => item);
   const stranger = (): Car => ({ ...pick(SHAPES), color: pick(PAINTS) });
 
-  const here = COMMUNITY.filter(() => roll() < THERE);
-  // Up to three more, and never so many that the curb fills up.
-  const extra = Math.min(Math.floor(roll() * 4), 9 - here.length);
-  const cars = shuffle([...here, ...Array.from({ length: extra }, stranger)]);
+  const chance = CHANCE[crowd];
+  const cars = shuffle([
+    ...COMMUNITY.map((car) => ({
+      car,
+      here: roll() < chance.community || ALWAYS.includes(car),
+    })),
+    ...Array.from({ length: PASSERS_BY }, () => ({ car: stranger(), here: roll() < chance.other })),
+  ]);
 
-  const inLot = Math.min(Math.max(cars.length - 6, 1 + Math.floor(roll() * STALLS.length)), 4);
-  const lot = shuffle(STALLS)
-    .slice(0, inLot)
-    .sort((a, b) => a - b)
-    .flatMap((x, i) => {
-      const car = cars[i];
-      return car ? [{ car, x, y: Math.round((194.5 + roll() * 2) * 10) / 10 }] : [];
-    });
+  const lot = shuffle(STALLS).flatMap((x, i) => {
+    const y = Math.round((194.5 + roll() * 2) * 10) / 10;
+    const { car, here } = cars[i]!;
+    return here ? [{ car, x, y }] : [];
+  });
+  lot.sort((a, b) => a.x - b.x);
 
-  const row = cars.slice(inLot);
-  const taken = row.reduce((sum, car) => sum + car.length * STREET_SIZE + MIN_GAP, 0);
+  const row = cars.slice(STALLS.length);
+  const taken = row.reduce((sum, { car }) => sum + car.length * STREET_SIZE + MIN_GAP, 0);
   // Share the free curb out unevenly, including before the first car and after the last.
   const shares = [...row, null].map(() => roll() ** 2 + 0.05);
   const unit = (CURB.to - CURB.from - taken) / shares.reduce((a, b) => a + b, 0);
   const street: Parked['street'] = [];
   const stand = (car: Car, x: number) => street.push({ car, x: Math.round(x * 10) / 10 });
   let x = CURB.from;
-  row.forEach((car, i) => {
+  row.forEach(({ car, here }, i) => {
     x += shares[i]! * unit;
-    stand(car, x);
+    if (here) stand(car, x);
     x += car.length * STREET_SIZE + MIN_GAP;
   });
   // A wide window shows more curb on both sides, for passers-by only.
@@ -213,12 +231,12 @@ export function park(seed: number, left: number, right: number): Parked {
       const car = stranger();
       const end = at + car.length * STREET_SIZE;
       if (end > to) return;
-      stand(car, at);
+      if (roll() < chance.other) stand(car, at);
       at = end + MIN_GAP + roll() * 130;
     }
   };
   fillCurb(Math.max(left, CORNER), CURB.from - MIN_GAP);
-  fillCurb(CURB.to + MIN_GAP, right);
+  fillCurb(DRIVEWAY.to + 4, right);
   return { lot, street };
 }
 
