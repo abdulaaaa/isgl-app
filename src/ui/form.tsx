@@ -86,6 +86,7 @@ export function Button({
   disabled = false,
   icon,
   hint,
+  expanded,
   role = 'button',
   testID,
   style,
@@ -98,6 +99,8 @@ export function Button({
   disabled?: boolean;
   icon?: IconName;
   hint?: string;
+  /** Given when it opens and closes something below it. */
+  expanded?: boolean;
   /** `link` when it opens another page. */
   role?: 'button' | 'link';
   testID?: string;
@@ -114,7 +117,8 @@ export function Button({
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={{ disabled: off, busy }}
+      accessibilityState={{ disabled: off, busy, expanded }}
+      aria-expanded={expanded}
       disabled={off}
       onPress={onPress}
       style={({ pressed }) => [
