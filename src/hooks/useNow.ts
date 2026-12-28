@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { appNow } from '../data/demoClock';
+
 /**
  * Current time as a Date, ticking aligned to whole-interval boundaries. Recomputes immediately
  * when the app becomes active and pauses while backgrounded.
  */
 export function useNow(intervalMs = 1000): Date {
-  const [now, setNow] = useState(() => new Date());
+  const [now, setNow] = useState(() => appNow());
 
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout> | null = null;
@@ -18,7 +20,7 @@ export function useNow(intervalMs = 1000): Date {
       timeout = null;
       interval = null;
     };
-    const tick = () => setNow(new Date());
+    const tick = () => setNow(appNow());
     const start = () => {
       stop();
       timeout = setTimeout(
