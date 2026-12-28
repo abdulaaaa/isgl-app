@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { MASJID } from '../config/masjid';
+import { appNow } from '../data/demoClock';
 import { useDaySchedule } from '../data/useDaySchedule';
 import { getSkyState, type SkyState } from '../domain/sky';
 import { addLocalDays, localDateOf } from '../domain/time';
@@ -17,7 +18,7 @@ const today = (now: Date) => localDateOf(now, MASJID.timeZone);
  * five minutes as a fallback, and when the app returns to the foreground. Never per second.
  */
 export function useSkyState(): SkyState {
-  const [clock, setClock] = useState(() => new Date());
+  const [clock, setClock] = useState(() => appNow());
   const date = today(clock);
   const today_ = useDaySchedule(date);
   const yesterday = useDaySchedule(addLocalDays(date, -1));
@@ -42,10 +43,10 @@ export function useSkyState(): SkyState {
 
   const nextChange = state.nextPhaseChangeAt?.getTime() ?? null;
   useEffect(() => {
-    const refresh = () => setClock(new Date());
+    const refresh = () => setClock(appNow());
     const delay = Math.min(
       FALLBACK_MS,
-      nextChange === null ? FALLBACK_MS : Math.max(MIN_DELAY_MS, nextChange - Date.now()),
+      nextChange === null ? FALLBACK_MS : Math.max(MIN_DELAY_MS, nextChange - appNow().getTime()),
     );
     const timer = setTimeout(refresh, delay);
     const sub = AppState.addEventListener('change', (s) => {
