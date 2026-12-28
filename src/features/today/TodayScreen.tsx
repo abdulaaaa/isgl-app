@@ -39,7 +39,8 @@ export default function TodayScreen() {
   const isToday = offset === 0;
   const hijriOffset = useSettings((s) => s.hijriOffsetDays);
 
-  // The sky itself is drawn once by the tab layout; Today names its moon and draws the masjid.
+  // The sky itself is drawn once by the tab layout; Today names its moon at night, and draws the
+  // masjid.
   const sky = useSkyState();
   const weather = useWeather();
   const timeline = useLiveTimeline(today);
@@ -131,7 +132,7 @@ export default function TodayScreen() {
           ) : null}
           {!fridayCard ? <JumuahSection info={jumuah} prominent={false} /> : null}
           {isToday ? <TodayAnnouncements date={today} place="below" /> : null}
-          <MoonRow sky={sky} />
+          {sky.sun.aboveHorizon ? null : <MoonRow sky={sky} />}
         </View>
         <Skyline sky={sky} weather={weather} crowd={crowdAt(now, timeline)} />
       </SkylineScroll>
