@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import type { PublicEvent } from '../../../shared/services';
 import { appStorage } from '../../state/storage';
 import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
-import { ThemeProvider } from '../../ui/theme';
+import { light, ThemeProvider } from '../../ui/theme';
 import { CalendarScreen } from './CalendarScreen';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -155,6 +155,28 @@ describe('CalendarScreen', () => {
       StyleSheet.flatten(screen.getByTestId('cell-2026-12-23').props.style).borderWidth ?? 0,
     ).toBe(0);
     expect(screen.queryByTestId('today-2026-12-22')).toBeNull();
+  });
+
+  it('keeps the grid quiet: one accent for today, muted for the rest', async () => {
+    await setup();
+    const colorIn = (date: string, day: string) =>
+      StyleSheet.flatten(within(screen.getByTestId(`cell-${date}`)).getByText(day).props.style)
+        .color;
+    // The other calendar's dates sit back, and so do days that have gone.
+    expect(colorIn('2026-12-24', '15')).toBe(light.inkMuted);
+    expect(colorIn('2026-12-24', '24')).toBe(light.ink);
+    expect(colorIn('2026-12-22', '22')).toBe(light.inkMuted);
+    // A solid sheet, so clouds and stars do not show through the numbers.
+    expect(screen.getByTestId('calendar-sheet')).toHaveStyle({ backgroundColor: light.surface });
+  });
+
+  it('lists the month on one sheet, without fading past rows', async () => {
+    await setup();
+    const agenda = within(screen.getByTestId('month-agenda'));
+    for (const id of ['occasion-list', 'isgl-list', 'msa-list', 'purdue-list'])
+      expect(agenda.getByTestId(id)).toBeTruthy();
+    const past = StyleSheet.flatten(screen.getByTestId('purdue-row-2026-12-12-past').props.style);
+    expect(past.opacity ?? 1).toBe(1);
   });
 
   it('gives occasion rows the same date column', async () => {

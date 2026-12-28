@@ -1,4 +1,4 @@
-import { FlatList } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -6,7 +6,7 @@ import { appStorage } from '../../state/storage';
 import { fakeSource, makeDay, makeMonth, SYNC_META, wrapper } from '../../data/testUtils';
 import { createQueryClient } from '../../data/queryClient';
 import { monthKey, SYNC_META_KEY } from '../../data/useMonthSchedule';
-import { ThemeProvider } from '../../ui/theme';
+import { light, ThemeProvider } from '../../ui/theme';
 import { MonthScreen } from './MonthScreen';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -168,6 +168,21 @@ describe('MonthScreen', () => {
     await fireEvent.press(screen.getByLabelText('Go to current month'));
     expect(await screen.findByText('December 2026')).toBeTruthy();
     expect(screen.queryByLabelText('Go to current month')).toBeNull();
+  });
+
+  it('is easy to scan: a solid sheet, Fridays banded, today bold, sunrise set back', async () => {
+    await setup({ '2026-12': DEC() });
+    await screen.findByTestId('row-2026-12-23');
+    const style = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+    expect(style('month-sheet').backgroundColor).toBe(light.surface);
+    expect(style('row-2026-12-25').backgroundColor).toBe(light.surfaceMuted);
+    expect(style('row-2026-12-24').backgroundColor).toBe('transparent');
+    expect(style('cell-2026-12-23-fajr-athan').fontFamily).toMatch(/SemiBold/);
+    expect(style('cell-2026-12-24-fajr-athan').fontFamily).not.toMatch(/SemiBold/);
+    expect(style('cell-2026-12-24-fajr-athan').color).toBe(light.ink);
+    expect(style('cell-2026-12-24-sunrise-athan').color).toBe(light.inkMuted);
+    // A scrollbar would push the times out from under their headings on the web.
+    expect(screen.getByTestId('month-list').props.showsVerticalScrollIndicator).toBe(false);
   });
 
   it('gives each row a full date-and-times label', async () => {

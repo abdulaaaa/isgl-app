@@ -13,6 +13,22 @@ import {
 
 export type Columns = readonly AthanKey[];
 
+/**
+ * Column shares. Dhuhr has the widest times (12:49) and Maghrib the widest heading, so an even
+ * split runs them into their neighbours on a phone.
+ */
+export const COLUMN_FLEX: Record<AthanKey, number> = {
+  fajr: 0.85,
+  sunrise: 1,
+  dhuhr: 1.15,
+  asr: 0.95,
+  maghrib: 1.1,
+  isha: 0.95,
+};
+
+/** Side padding shared by the headings and the rows, so the columns line up. */
+export const TABLE_PADDING = 12;
+
 export function MonthRowView({
   row,
   view,
@@ -20,6 +36,7 @@ export function MonthRowView({
   expanded,
   onToggle,
   now,
+  roomy = false,
 }: {
   row: MonthRow;
   view: MonthView;
@@ -27,9 +44,11 @@ export function MonthRowView({
   expanded: boolean;
   onToggle: () => void;
   now: Date;
+  /** Larger times, where the window has room for them. */
+  roomy?: boolean;
 }) {
   const { palette, type, tokens } = useTheme();
-  const muted = row.isPast ? palette.inkFaint : palette.inkMuted;
+  const muted = palette.inkMuted;
   const ink = row.isPast ? palette.inkMuted : palette.ink;
 
   const cell = (key: AthanKey) => {
@@ -39,16 +58,24 @@ export function MonthRowView({
     const showAthan = view !== 'iqamah';
     const showIqamah = view !== 'athan' && key !== 'sunrise';
     const stacked = view === 'both' && showIqamah;
-    const base = [type.callout, timeText, { textAlign: 'right' as const }];
+    const base = [
+      type.callout,
+      timeText,
+      { textAlign: 'right' as const },
+      roomy ? { fontSize: 17, lineHeight: 22 } : null,
+      row.isToday ? { fontFamily: fontFamily.semibold } : null,
+    ];
     return (
-      <View key={key} style={{ flex: 1, alignItems: 'flex-end' }}>
+      <View key={key} style={{ flex: COLUMN_FLEX[key], alignItems: 'flex-end' }}>
         {showAthan ? (
           <Text
             testID={`cell-${row.date}-${key}-athan`}
             maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={[
               ...base,
-              stacked ? { fontSize: 11, lineHeight: 14, color: muted } : { color: ink },
+              stacked ? { fontSize: roomy ? 14 : 12, lineHeight: roomy ? 18 : 15 } : null,
+              // Sunrise is not a prayer, so it sits back from the ones that are.
+              { color: stacked || key === 'sunrise' ? muted : ink },
             ]}
           >
             {formatCellTime(athan)}
@@ -89,9 +116,14 @@ export function MonthRowView({
     <View
       testID={`row-${row.date}`}
       style={{
-        backgroundColor: row.isToday ? `${palette.accent}22` : 'transparent',
+        // Fridays are banded, which marks off the weeks when running down a column.
+        backgroundColor: row.isToday
+          ? `${palette.accent}22`
+          : row.isFriday
+            ? palette.surfaceMuted
+            : 'transparent',
         borderBottomWidth: tokens.hairline,
-        borderBottomColor: palette.glassBorder,
+        borderBottomColor: palette.hairline,
       }}
     >
       {row.isToday ? (
@@ -100,7 +132,7 @@ export function MonthRowView({
           accessibilityLabel="Today"
           style={{
             position: 'absolute',
-            left: 6,
+            left: 4,
             top: 10,
             bottom: 10,
             width: 3,
@@ -117,7 +149,7 @@ export function MonthRowView({
         onPress={onToggle}
         style={{
           justifyContent: 'center',
-          paddingHorizontal: 16,
+          paddingHorizontal: TABLE_PADDING,
           minHeight: view === 'both' ? 56 : 48,
           paddingVertical: 6,
         }}
@@ -133,11 +165,7 @@ export function MonthRowView({
             </Text>
             <Text
               maxFontSizeMultiplier={maxFontSizeMultiplier}
-              style={[
-                type.caption,
-                timeText,
-                { fontSize: 11, lineHeight: 14, color: palette.accent },
-              ]}
+              style={[type.caption, timeText, { fontSize: 11, lineHeight: 14, color: muted }]}
             >
               {row.hijri.day}
             </Text>
@@ -147,7 +175,11 @@ export function MonthRowView({
         {row.isFriday && row.jumuah.length > 0 ? (
           <Text
             testID={`jumuah-${row.date}`}
-            style={[type.caption, timeText, { color: palette.accent, paddingLeft: 56 }]}
+            style={[
+              type.caption,
+              timeText,
+              { color: row.isPast ? muted : palette.accent, paddingLeft: 56 },
+            ]}
           >
             {['Jumu\u2019ah', ...row.jumuah.map((j) => formatCellTime(j.time))].join(' \u00b7 ')}
           </Text>

@@ -24,7 +24,7 @@ import { useTabBarClearance } from '../../ui/tabs';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import { needsFreshnessNotice } from '../today/viewModel';
-import { MonthRowView, type Columns } from './MonthRowView';
+import { COLUMN_FLEX, MonthRowView, TABLE_PADDING, type Columns } from './MonthRowView';
 import {
   buildMonthRows,
   hijriSpan,
@@ -40,6 +40,9 @@ const VIEWS: { key: MonthView; label: string }[] = [
   { key: 'iqamah', label: 'Iqamah' },
   { key: 'both', label: 'Both' },
 ];
+
+/** From this window width the table has room for larger times. */
+const ROOMY_WIDTH = 560;
 
 function columnsFor(view: MonthView): Columns {
   return view === 'iqamah'
@@ -103,6 +106,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   };
 
   const columns = columnsFor(view);
+  const roomy = width >= ROOMY_WIDTH;
   const wide = fontScale > 1.3;
   const tableMinWidth = wide ? Math.round(width * (fontScale / 1.3)) : undefined;
 
@@ -179,11 +183,11 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
     <View
       style={{
         flexDirection: 'row',
-        paddingHorizontal: 16,
+        paddingHorizontal: TABLE_PADDING,
         paddingTop: 14,
         paddingBottom: 8,
-        borderBottomWidth: tokens.hairline,
-        borderBottomColor: palette.glassBorder,
+        borderBottomWidth: 1,
+        borderBottomColor: palette.hairline,
       }}
     >
       <View style={{ width: 56 }}>
@@ -195,11 +199,17 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
         </Text>
       </View>
       {columns.map((c) => (
-        <View key={c} style={{ flex: 1, alignItems: 'flex-end' }}>
+        <View key={c} style={{ flex: COLUMN_FLEX[c], alignItems: 'flex-end' }}>
           <Text
             numberOfLines={1}
             maxFontSizeMultiplier={maxFontSizeMultiplier}
-            style={[type.caption, { color: palette.inkMuted, fontSize: 11 }]}
+            style={[
+              type.caption,
+              {
+                color: c === 'sunrise' ? palette.inkMuted : palette.ink,
+                fontSize: roomy ? 13 : 11,
+              },
+            ]}
           >
             {PRAYER_LABEL[c]}
           </Text>
@@ -221,7 +231,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
               marginHorizontal: 16,
               justifyContent: 'center',
               borderBottomWidth: tokens.hairline,
-              borderBottomColor: palette.glassBorder,
+              borderBottomColor: palette.hairline,
             }}
           >
             <Bone height={12} />
@@ -250,13 +260,15 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
       <FlatList<MonthRow>
         ref={listRef}
         testID="month-list"
+        // On the web a scrollbar takes width from the rows but not from the column headings.
+        showsVerticalScrollIndicator={false}
         onContentSizeChange={onContentSizeChange}
         onScrollToIndexFailed={({ index, averageItemLength }) =>
           listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })
         }
         data={rows}
         keyExtractor={(r) => r.date}
-        extraData={{ view, expanded, now }}
+        extraData={{ view, expanded, now, roomy }}
         initialNumToRender={31}
         renderItem={({ item }) => (
           <MonthRowView
@@ -266,13 +278,14 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
             expanded={expanded.has(item.date)}
             onToggle={() => toggle(item.date)}
             now={now}
+            roomy={roomy}
           />
         )}
         ListHeaderComponent={
           <Text
             style={[
               type.caption,
-              { color: palette.inkFaint, paddingHorizontal: 16, paddingTop: 6 },
+              { color: palette.inkMuted, paddingHorizontal: TABLE_PADDING, paddingVertical: 6 },
             ]}
           >
             Times in am / pm. Tap a day for more.
@@ -309,10 +322,14 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   return (
     <ScreenBackground>
       {header}
-      <Glass
-        radius={tokens.radii.lg}
+      <View
+        testID="month-sheet"
         style={{
           flex: 1,
+          overflow: 'hidden',
+          borderRadius: tokens.radii.lg,
+          // Solid: on glass, clouds and stars show through the times.
+          backgroundColor: palette.surface,
           marginHorizontal: 16,
           marginTop: 16,
           marginBottom: clearance,
@@ -325,7 +342,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
         ) : (
           table
         )}
-      </Glass>
+      </View>
     </ScreenBackground>
   );
 }
