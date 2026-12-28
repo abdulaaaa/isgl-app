@@ -3,6 +3,10 @@ const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
 
+// Worktrees share node_modules, and Metro's cache remembers where expo-router found the routes.
+// Without a key per folder, a build here could quietly bundle another worktree's code.
+config.cacheVersion = `${config.cacheVersion ?? ''}:${__dirname}`;
+
 // zod re-exports its error messages in some 60 languages (about 290 KB of JavaScript). The app
 // shows none of them, so that one barrel is left out; zod imports English directly, not from here.
 const ZOD_LOCALES = /[\\/]node_modules[\\/]zod[\\/]v4[\\/]locales[\\/]index\.c?js$/;
