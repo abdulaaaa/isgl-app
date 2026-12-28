@@ -137,7 +137,7 @@ Time changes (`src/notifications/timeChanges.ts`, on by default, "When times cha
 
 ## The masjid and campus drawing
 
-`src/ui/skyline/drawing.ts` returns five still SVG layers: the far campus, the masjid, the trees behind, the gazebo and street, and the tree in front. The far campus rises a little as Today is scrolled to its end, and the tree layers sway. On the web that is CSS (`SkylineImage.web.tsx`); on phones it is Reanimated and Skia (`SkylineImage.tsx`), and only the small tree layers are redrawn, only while they are in sight. Both stay still when reduce motion is on. Compass directions come from OpenStreetMap; the comment at the top of `drawing.ts` says what was moved to fit.
+`src/ui/skyline/drawing.ts` returns five still SVG layers: the far campus, the masjid, the trees behind, the gazebo and street, and the tree in front. The far campus rises a little as it scrolls into view, and the tree layers sway. On the web that is CSS (`SkylineImage.web.tsx`); on phones it is Reanimated and Skia (`SkylineImage.tsx`), and only the small tree layers are redrawn, only while they are in sight. Both stay still when reduce motion is on. Compass directions come from OpenStreetMap; the comment at the top of `drawing.ts` says what was moved to fit.
 
 ## Web preview
 
