@@ -5,6 +5,9 @@ import type { SkyPhase } from '../theme';
  * photo (April 2026): the brick masjid facing you, its green-domed gazebo on the corner, and the
  * Purdue hall running away along Russell Street. Pure text, so the phone apps (Skia) and the web
  * (an image) draw exactly the same picture. Only the colours change.
+ *
+ * Depth comes from one light, high on the left in front of the building: whatever stands forward
+ * (the gable, the cream corner, the eaves, the gazebo) shades what is behind it and to its right.
  */
 
 /** The drawing is laid out for a phone this wide, and grows until GROW_TO on wider screens. */
@@ -55,6 +58,10 @@ type Colors = {
   houseRoof: string;
   leaves: string;
   blossom: string;
+  /** Shadows, and how strong they are; sunlit edges. */
+  shade: string;
+  depth: number;
+  light: string;
   /** 0 = lights off. */
   lights: number;
 };
@@ -97,6 +104,9 @@ const COLORS: Record<Look, Colors> = {
     houseRoof: '#A3ADB9',
     leaves: '#9CBD90',
     blossom: '#E7A9C4',
+    shade: '#14183A',
+    depth: 0.3,
+    light: '#FFFFFF',
     lights: 0,
   },
   golden: {
@@ -136,6 +146,9 @@ const COLORS: Record<Look, Colors> = {
     houseRoof: '#9B828D',
     leaves: '#B08A62',
     blossom: '#D88C98',
+    shade: '#2A0F33',
+    depth: 0.34,
+    light: '#FFE3B0',
     lights: 0.55,
   },
   night: {
@@ -175,6 +188,9 @@ const COLORS: Record<Look, Colors> = {
     houseRoof: '#232D56',
     leaves: '#1D3049',
     blossom: '#5C4670',
+    shade: '#060A1E',
+    depth: 0.42,
+    light: '#9FB2EC',
     lights: 1,
   },
 };
@@ -196,6 +212,7 @@ const LOOKS: Record<SkyPhase, Look> = {
 const GLOW = '#FFCB6B';
 
 const n = (v: number) => String(Math.round(v * 10) / 10);
+const n2 = (v: number) => String(Math.round(v * 100) / 100);
 type Row = [from: number, to: number, y: number];
 const rowsPath = (rows: Row[]) =>
   rows.map(([from, to, y]) => `M${n(from)} ${n(y)}H${n(to)}`).join('');
@@ -218,6 +235,15 @@ const GABLE_WINDOWS = [
   [266, 109],
   [232, 144],
   [266, 144],
+] as const;
+/** The pines along the wall: where, and how big. */
+const PINES = [
+  [277, 0.8],
+  [298, 0.6],
+  [312, 0.8],
+  [333, 0.6],
+  [349, 0.8],
+  [366, 0.6],
 ] as const;
 const PANE = { w: 9, h: 11 };
 
@@ -306,6 +332,9 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
   const shape = (d: string, color: string) => fill(d, color, ink);
   const stroke = (d: string, color: string, size: number, extra = '') =>
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${size}" ${extra}/>`;
+  const shade = (d: string, level = 1) => fill(d, c.shade, `opacity="${n2(c.depth * level)}"`);
+  const light = (d: string, level: number) =>
+    fill(d, c.light, `opacity="${n2(look === 'night' ? level / 2 : level)}"`);
   const glow = (x: number, y: number, r: number, level = 1) =>
     c.lights
       ? `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#glow)" opacity="${c.lights * level}"/>`
@@ -317,6 +346,9 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       `M${x - 6 * s} ${y}Q${x - 4 * s} ${y - 16 * s} ${x} ${y - 24 * s}Q${x + 4 * s} ${y - 16 * s} ${x + 6 * s} ${y}z`,
       c.pine,
     );
+  /** The side of a pine that faces away from the light. */
+  const pineShade = (x: number, y: number, s: number) =>
+    `M${x} ${n(y - 24 * s)}Q${n(x + 4 * s)} ${n(y - 16 * s)} ${n(x + 6 * s)} ${y}H${n(x - s)}Q${n(x + 2 * s)} ${n(y - 12 * s)} ${x} ${n(y - 24 * s)}z`;
   const rect = (x: number, y: number, rw: number, rh: number) =>
     `M${n(x)} ${n(y)}h${n(rw)}v${n(rh)}h${n(-rw)}z`;
   const dots = (at: number[][], color: string, size: number) =>
@@ -326,9 +358,12 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
   const gable = 'M214 105.5L254 69L294 105.5';
   const masjid = [
     // The low slate roof either side of the gable.
-    shape('M140 98H368L378 103H134z', snow ? c.snow : c.roof),
+    shape('M143 94H365L378 103H134z', snow ? c.snow : c.roof),
     shape('M136 178V103H377V178z', c.brick),
-    shape('M218 178V102L254 70L290 102V178z', c.brick),
+    // The wall turns away from the light towards its far end.
+    fill('M136 178V103H377V178z', 'url(#wall)'),
+    // The gable stands forward, so its foot is nearer.
+    shape('M218 180.5V102L254 70L290 102V180.5z', c.brick),
     stroke(BRICK_ROWS, c.line, 0.35, 'opacity="0.28"'),
     ...JOINTS.map(
       (d) =>
@@ -337,10 +372,11 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     // Cream tile: strips under the windows, the gable's corners, the end wall and the foot.
     fill(
       WINDOWS.map(([x, y]) => rect(x, y + PANE.h, PANE.w, y > 130 ? 17 : 24)).join('') +
-        rect(219, 104, 5.5, 74) +
-        rect(283.5, 104, 5.5, 74) +
+        rect(218.5, 104, 6, 76) +
+        rect(283.5, 104, 6, 76) +
         rect(371, 105, 5.6, 73) +
-        rect(186, 172, 190, 5.6),
+        rect(186, 172, 190, 5.6) +
+        rect(218.5, 172, 71, 8),
       c.cream,
     ),
     stroke('M186 172H377', c.line, 0.5, 'opacity="0.5"'),
@@ -351,7 +387,8 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       0.6,
       'opacity="0.55"',
     ),
-    // The stepped cream front, tile by tile.
+    // The stepped cream front, tile by tile, and its shadow on the brick.
+    shade('M143 118H161V132H176V139H191V178H143z'),
     shape(STEPPED, c.cream),
     stroke(TILE_ROWS, c.line, 0.35, 'opacity="0.35"'),
     `<path d="${TILE_ROWS}" transform="translate(0 2)" fill="none" stroke="${c.line}" stroke-width="4" stroke-linecap="butt" stroke-dasharray="0.35 3.65" opacity="0.35"/>`,
@@ -359,33 +396,52 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     shape(allWindows.map(([x, y]) => rect(x, y, PANE.w, PANE.h)).join(''), c.window),
     stroke(allWindows.map(([x, y]) => `M${x + 4.5} ${y}v11`).join(''), c.line, 0.7),
     stroke(
-      allWindows.map(([x, y]) => `M${x + 1.8} ${y + 1.8}v7.4`).join(''),
+      allWindows.map(([x, y]) => `M${x + 7.4} ${y + 2.4}v7`).join(''),
       c.trim,
       0.7,
       'opacity="0.6"',
     ),
-    stroke(allWindows.map(([x, y]) => `M${x - 0.8} ${y + 12}h10.6`).join(''), c.brickShade, 1.5),
+    stroke(allWindows.map(([x, y]) => `M${x - 0.8} ${y + 12}h10.6`).join(''), c.trim, 1.5),
+    // The glass sits back in the wall, and the sills stand out from it.
+    shade(
+      allWindows
+        .map(([x, y]) => `M${x} ${y}h9v2.4h-6.6v8.6h-2.4z${rect(x, y + 12.8, 10.4, 1.7)}`)
+        .join(''),
+      look === 'day' ? 1.3 : 0.6,
+    ),
     // The glass block window over the door.
     shape(rect(161, 109, 11, 6), c.window),
     stroke('M161 111h11M161 113h11M163.8 109v6M166.5 109v6M169.2 109v6', c.trim, 0.4),
     shape(rect(249.5, 86, 9, 4.5), c.trim),
     // The porch on the corner: beam, pillar, sign, bench and the two wooden doors.
+    // Set back into the building, so its left side and its floor show.
     shape(rect(140, 147, 40, 31), c.porch),
-    fill('M140 147H180L166 157V178H140z', c.line, 'opacity="0.14"'),
+    fill('M140 178L149 174.5H180V178z', snow ? c.snow : c.sidewalk),
+    shade('M140 147H149V174.5L140 178z', 1.2),
+    shade('M140 147H180V152.500H149V174.500H140z', 0.8),
+    stroke('M149 152V174.500H180', c.line, 0.5, 'opacity="0.5"'),
+    shape(rect(150.5, 154, 10.5, 5), c.sign),
+    stroke('M152 155.700h7.5M152.800 157.400h6', c.iron, 0.5),
+    stroke('M151 169h9M151 166.500h9M152 165v10M159 165v10', c.iron, 0.8),
+    shape(rect(163.5, 152.5, 13, 22), c.door),
+    stroke('M170 152.500V174.500M168.8 163v3.500M171.2 163v3.5', c.line, 0.6),
+    stroke('M167 156v5M173 156v5', c.iron, 1),
+    // The beam and its pillar stand out in front.
     shape(rect(135, 143, 47, 4), c.trim),
     shape(rect(136, 147, 4, 31), c.trim),
-    shape(rect(144, 151.5, 14, 6), c.sign),
-    stroke('M146 153.500h10M147 155.600h8', c.iron, 0.6),
-    stroke('M145 171h10M145 168.500h10M146 167v10M154 167v10', c.iron, 0.8),
-    shape(rect(162, 152, 14, 26), c.door),
-    stroke('M169 152V178M167.8 164.500v3.500M170.2 164.500v3.5', c.line, 0.6),
-    stroke('M166 156v5M172 156v5', c.iron, 1),
+    // Shadows of the eaves, the gable and the downpipes.
+    shade(
+      `${rect(136, 105, 82, 5)}M218 106L254 74L290 106V112L254 80L218 112z` +
+        `M290 104L302 113V178H290z${rect(302, 105, 75, 5)}${rect(218, 112, 2.6, 64)}`,
+    ),
     // Gutters, eaves and downpipes.
     stroke(eaves + gable, c.line, 5),
     stroke(eaves + gable, snow ? c.snow : c.trim, 3.5),
     stroke('M220 105.500L254 74.500L288 105.5', c.cream, 1.8),
     stroke('M217 106V176M291.5 106V176', c.line, 2.2),
     stroke('M217 106V176M291.5 106V176', c.trim, 1.3),
+    // Where the walls meet the ground.
+    shade('M186 176H218V178.500H290V176H377V178H291V180.500H217V178H186z', 0.8),
     // Lamps on the wall.
     stroke('M226 133h4M296 133h4M328 134h4', c.iron, 1.6),
     glow(166, 164, 32, 0.9),
@@ -502,11 +558,25 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     ...masjid,
 
     // Concrete from the doors to the street, with the parking bays in front of the gable.
-    fill('M138 178.500H377L392 203H214Q196 190 138 184z', snow ? c.snow : c.sidewalk),
+    fill(
+      'M138 178.500H217.500V181H290.500V178.500H377L392 203H214Q196 190 138 184z',
+      snow ? c.snow : c.sidewalk,
+    ),
+    // The building's own shadow at its foot.
+    shade(
+      'M186 178.500H217.500V181H290.500V178.500H377L380 183H298L294 185.500H222L219 182H188z',
+      0.55,
+    ),
     snow
       ? ''
       : stroke('M236 180L241 191M262 180L269 191M288 180L297 191M314 180L325 191', c.lane, 1),
-    ...[277, 298, 312, 333, 349, 366].map((x, i) => pine(x, 181, i % 2 ? 0.6 : 0.8)),
+    shade(
+      PINES.map(([x, s]) => `M${x - 5 * s} 181H${n(x + 5 * s)}L${n(x + 17 * s)} 184H${x}z`).join(
+        '',
+      ),
+    ),
+    ...PINES.map(([x, s]) => pine(x, 181, s)),
+    shade(PINES.map(([x, s]) => pineShade(x, 181, s)).join('')),
     dots(
       [
         [192, 178],
@@ -519,7 +589,11 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
 
     // The gazebo on the corner.
     `<g transform="translate(6.4 37) scale(0.8)">`,
+    shade('M58 191H146L186 186L160 183H70z M148 193H157L170 190H152z', 0.9),
     glow(102, 160, 58),
+    // The floor, and the shaded far side.
+    fill('M68 183L80 176H124L136 183z', c.wood),
+    shade('M68 183L80 176H124L136 183z', 0.9),
     // Wicker chairs inside.
     fill(
       'M80 182V166Q80 161 86 161H96Q101 161 101 166V182z M106 182V166Q106 161 111 161H121Q126 161 126 166V182z',
@@ -528,22 +602,34 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     ),
     shape('M60 191V184H144V191z M64 184V182H140V184z', c.wood),
     shape(rect(82, 136, 2.6, 46) + rect(119, 136, 2.6, 46), c.wood),
+    shade(rect(82, 136, 2.6, 41) + rect(119, 136, 2.6, 41), 1.3),
     stroke(balusters, c.line, 2.4),
     stroke('M70 168H134M70 180.500H134', c.line, 2.8),
     stroke(balusters, c.wood, 1.4),
     stroke('M70 168H134M70 180.500H134', c.wood, 1.7),
     shape(rect(65.5, 136, 4.5, 48) + rect(134, 136, 4.5, 48), c.wood),
     shape('M57 138L60 124H144L147 138z', c.wood),
-    fill('M57 138L57.6 135H146.400L147 138z M133 124H144L147 138H134z', c.line, 'opacity="0.16"'),
+    // The roof has eight sides: one catches the light and one is turned from it. It shades the
+    // tops of the posts, and each post and step has a shaded edge.
+    light('M57 138L60 124H72L70 138z M64 182H140V184H64z', 0.28),
+    shade(
+      `M133 124H144L147 138H134z${rect(65.5, 138, 73, 3.5)}${rect(68.4, 141.5, 1.6, 42)}${rect(136.9, 141.5, 1.6, 42)}${rect(60, 188.5, 84, 2.5)}`,
+    ),
     shape('M62 124Q65 96 95 92H109Q139 96 142 124z', c.dome),
-    fill('M109 92Q139 96 142 124H133Q130 100 109 92z', c.line, 'opacity="0.18"'),
     snow
       ? fill(
           'M65 116Q71 95 95 91.500H109Q133 95 139 116Q127 108 117 112T96 108T78 111T65 116z',
           c.snow,
         )
-      : fill('M72 120Q75 101 96 95.500Q83 104 80 120z', c.domeLight, 'opacity="0.8"') +
-        stroke('M92 121Q93 103 99 93M116 121Q114 103 106 93', c.line, 0.5, 'opacity="0.3"'),
+      : fill('M72 120Q75 101 96 95.500Q83 104 80 120z', c.domeLight, 'opacity="0.55"'),
+    // Ribs that close up towards the edge, and shading that wraps round, make it a dome.
+    stroke(
+      'M75 122Q78 100 97 93M90 122Q91 102 100 93M114 122Q113 102 104 93M129 122Q126 100 107 93',
+      c.shade,
+      0.6,
+      'opacity="0.4"',
+    ),
+    fill('M62 124Q65 96 95 92H109Q139 96 142 124z', 'url(#dome)'),
     shape('M93 92V89.500H111V92z', c.roof),
     shape('M99 89.500Q101.2 85 101.2 80H102.800Q102.8 85 105 89.500z', c.sign),
     stroke('M102 80V74', c.line, 1.2),
@@ -582,9 +668,11 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     ),
     pine(54, 193, 1),
     pine(152, 193, 0.8),
+    shade(pineShade(54, 193, 1) + pineShade(152, 193, 0.8)),
     '</g>',
 
     // The notice board on its two black posts.
+    shade('M124 194.500H140L152 191.500H137z', 0.8),
     stroke('M125 194V168M139 194V168', c.iron, 1.5),
     dots(
       [
@@ -634,13 +722,19 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
         ),
 
     // The young tree: bare while it snows.
+    shade('M21 192.500H24L36 189.500Q50 185 58 188T40 191.500z', snow ? 0.4 : 0.9),
     stroke('M22 192V160M22 172L15 164M22 168L29 160', c.line, 1.5),
     snow
       ? stroke('M22 160L18 146M22 160L27 145M15 164L9 154M29 160L36 151', c.line, 0.9)
       : shape(
           'M22 132Q35 134 36 148Q42 160 28 166Q14 170 8 160Q4 146 12 141Q14 133 22 132z',
           c.tree,
-        ),
+        ) +
+        shade(
+          'M29 136Q35 140 36 148Q42 160 28 166Q18 169 11 164Q25 163 28 152Q31 144 29 136z',
+          0.8,
+        ) +
+        light('M15 139Q18 134 24 135Q17 140 14 150Q10 145 15 139z', 0.3),
 
     // 1st Street: sidewalk, curb and road, down behind the tab bar. Russell Street joins it.
     fill(`M${left} 202H-210V210H${left}z M-90 202H${right}V210H-90z`, snow ? c.snow : c.sidewalk),
@@ -655,13 +749,17 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     left < -90
       ? `<path d="M-204 205H-94" stroke="${c.sign}" stroke-width="8" stroke-linecap="butt" stroke-dasharray="6 6" opacity="0.8"/>`
       : '',
+    // The curb's face.
+    shade(`M${left} 210.400H-210V213H${left}zM-90 210.400H${right}V213H-90z`, 0.9),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     snow ? stroke(`M-88 212H${right}`, c.snow, 3) : '',
   ];
 
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} 0 ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">` +
-    `<defs><radialGradient id="glow"><stop offset="0" stop-color="${GLOW}" stop-opacity="0.75"/><stop offset="1" stop-color="${GLOW}" stop-opacity="0"/></radialGradient></defs>` +
+    `<defs><radialGradient id="glow"><stop offset="0" stop-color="${GLOW}" stop-opacity="0.75"/><stop offset="1" stop-color="${GLOW}" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="dome" cx="0.32" cy="0.3" r="0.8"><stop offset="0" stop-color="${c.light}" stop-opacity="${look === 'night' ? 0.12 : 0.28}"/><stop offset="0.4" stop-color="${c.shade}" stop-opacity="0"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${n2(c.depth * 1.9)}"/></radialGradient>` +
+    `<linearGradient id="wall"><stop offset="0.3" stop-color="${c.shade}" stop-opacity="0"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${n2(c.depth * 0.8)}"/></linearGradient></defs>` +
     `${parts.join('')}</svg>`
   );
 }
