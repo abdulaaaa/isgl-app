@@ -29,6 +29,14 @@ describe('skylineSvg', () => {
     expect(draw({ phase: 'night' })).not.toContain(moon.path);
   });
 
+  it('leaves out neighbours a phone has no room for, and stays small with all of them', () => {
+    const shapes = (svg: string) => svg.match(/<(path|circle)/g)!.length;
+    const wide = draw({ phase: 'night', width: 1440 });
+    expect(shapes(draw({ phase: 'night' }))).toBeLessThan(shapes(wide) - 20);
+    expect(shapes(wide)).toBeLessThan(170);
+    expect(wide.length).toBeLessThan(22_000);
+  });
+
   it('changes when it snows', () => {
     expect(draw({ snow: true })).not.toBe(draw());
   });
