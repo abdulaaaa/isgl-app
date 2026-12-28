@@ -5,8 +5,8 @@ import { FAR_RISE } from './motion';
 
 /**
  * Web: ordinary images, so they show at once and need no Skia. CSS moves them, so nothing is
- * redrawn and no script runs: the trees sway, and the far campus rises into place as the page is
- * scrolled to its end. A browser without scroll-driven animations shows the campus in place.
+ * redrawn and no script runs: the trees sway, and the far campus rises into place as it
+ * scrolls into view. A browser without scroll-driven animations shows the campus in place.
  */
 export function SkylineImage({
   layers,
