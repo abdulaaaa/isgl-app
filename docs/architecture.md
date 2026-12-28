@@ -169,4 +169,4 @@ The first download is kept small so the page opens quickly on a slow phone.
 
 `scripts/check-web-bundle.js` fails the web build if Skia or Reanimated returns to the first download, or if it grows too big. The web uses smaller copies of the fonts, made by `scripts/make-web-fonts.js`, and a small icon font with only the icons it needs (`src/ui/Icon.web.tsx`).
 
-`src/data/demoSource.ts` is a source for development only, fed by recorded times.
+`src/data/demoSource.ts` is a source for development only, fed by recorded times. `demoClock.ts` beside it keeps the demo inside the recorded month.

@@ -17,11 +17,16 @@ The app uses native modules (MMKV and Skia), so it needs a **development build**
 
 ## Settings
 
-Copy the example and fill it in. The values come from the Firebase console (Project settings, Your apps) and are not secret.
+Make a file named `.env.local` in the main folder with these lines, and fill them in. The values come from the Firebase console (Project settings, Your apps) and are not secret. Git ignores the file.
 
 ```bash
-cp .env.example .env.local
+EXPO_PUBLIC_FIREBASE_API_KEY=
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=
+EXPO_PUBLIC_FIREBASE_APP_ID=
+EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=
 ```
+
+These are all the settings. The last three are only for development, so leave them out unless you need them.
 
 | Name                               | What it is                                                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
