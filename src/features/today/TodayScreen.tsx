@@ -1,6 +1,5 @@
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { hijriFor } from '../../domain/hijri';
@@ -10,7 +9,6 @@ import { useSkyState } from '../../hooks/useSkyState';
 import { useWeather } from '../../hooks/useWeather';
 import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
-import { Icon } from '../../ui/Icon';
 import { PrayerListSkeleton } from '../../ui/Skeleton';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
@@ -131,25 +129,6 @@ export default function TodayScreen() {
           ) : null}
           {!fridayCard ? <JumuahSection info={jumuah} prominent={false} /> : null}
           {isToday ? <TodayAnnouncements date={today} place="below" /> : null}
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel="Monthly timetable"
-            onPress={() => router.navigate('/month')}
-            style={{ marginHorizontal: tokens.spacing[4], marginTop: tokens.spacing[3] }}
-          >
-            <Glass
-              style={{
-                minHeight: tokens.minTouchTarget + 12,
-                paddingHorizontal: tokens.spacing[5],
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}
-            >
-              <Text style={[type.callout, { color: palette.ink }]}>Monthly timetable</Text>
-              <Icon name="chevron" size={16} color={palette.inkMuted} />
-            </Glass>
-          </Pressable>
           <MoonRow sky={sky} />
         </View>
       </ScrollView>

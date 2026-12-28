@@ -15,7 +15,6 @@ export type IconName =
   | 'video'
   | 'globe'
   | 'code'
-  | 'directions'
   | 'info'
   | 'clear'
   | 'clearNight'
@@ -71,7 +70,6 @@ export const ICONS: Record<IconName, SymbolNames> = {
     android: 'code',
     web: 'code',
   },
-  directions: { ios: 'map', android: 'directions', web: 'directions' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
   clear: { ios: 'sun.max.fill', android: 'clear_day', web: 'clear_day' },
   clearNight: { ios: 'moon.stars.fill', android: 'nights_stay', web: 'nights_stay' },
