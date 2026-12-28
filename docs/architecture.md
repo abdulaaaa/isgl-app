@@ -163,9 +163,11 @@ The drawing in `src/ui/skyline/` is SVG text, so phones and the web show the sam
 
 The first download is kept small so the page opens quickly on a slow phone.
 
-1. `public/index.html` shows a logo until the app is ready. `scripts/preload-web.js` lists the fonts and the first page's scripts there, so they download alongside the main scripts.
+1. `public/index.html` shows a logo until the app is ready. `scripts/preload-web.js` lists the fonts and the first page's scripts there, so they download alongside the main scripts. It also adds a small script that asks Firestore for this month's and next month's times at once; `src/data/earlySchedule.web.ts` hands the answers to the app's first read, which checks them as usual and asks again if anything is wrong.
 2. The sky starts as a CSS gradient. `src/ui/sky/LazySky.web.tsx` then loads CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) and fades the Skia sky in.
 3. Skia and Reanimated share that one late chunk (`src/ui/sky/skia.ts`), so anything shown before the sky animates with CSS on the web: see `src/ui/motion` and `DigitColumn.web.tsx`.
+
+`metro.config.js` leaves out code the web never runs, such as phone notifications.
 
 `scripts/check-web-bundle.js` fails the web build if Skia or Reanimated returns to the first download, or if it grows too big. The web uses smaller copies of the fonts, made by `scripts/make-web-fonts.js`, and a small icon font with only the icons it needs (`src/ui/Icon.web.tsx`).
 

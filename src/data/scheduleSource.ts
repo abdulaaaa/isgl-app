@@ -27,9 +27,15 @@ export class ScheduleValidationError extends Error {
   }
 }
 
-export function firestoreScheduleSource(db: Firestore): ScheduleSource {
+/** `early` may hold a month that was asked for before the app started. It gets the same checks. */
+export function firestoreScheduleSource(
+  db: Firestore,
+  early: (month: string) => Promise<unknown> = async () => null,
+): ScheduleSource {
   return {
     async getMonth(month) {
+      const ready = MonthScheduleDocSchema.safeParse(await early(month));
+      if (ready.success && ready.data.month === month) return ready.data;
       const snap = await getDoc(doc(db, 'schedules', month));
       if (!snap.exists()) return null;
       const parsed = MonthScheduleDocSchema.safeParse(snap.data());
