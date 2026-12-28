@@ -295,6 +295,8 @@ describe('SettingsScreen', () => {
         ['Phone', '(765) 233-2878'],
         ['Instagram', '@isgllafayette'],
         ['YouTube', '@ISGL'],
+        ['WhatsApp', 'Community group'],
+        ['Facebook', 'ISGL on Facebook'],
       ] as const) {
         const row = screen.getByRole('link', {
           name: new RegExp(label === 'Phone' ? 'Call' : label, 'i'),
@@ -302,7 +304,6 @@ describe('SettingsScreen', () => {
         expect(within(row).getByText(label)).toBeTruthy();
         expect(within(row).getByText(detail)).toBeTruthy();
       }
-      expect(screen.getAllByText('Community group')).toHaveLength(2);
     });
 
     it('does not crash when a link cannot be opened', async () => {

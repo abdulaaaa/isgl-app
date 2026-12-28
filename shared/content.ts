@@ -216,7 +216,12 @@ export const DEFAULT_CONTENT: Content = {
       'Community group',
       'https://chat.whatsapp.com/JMx34hO6ULKJ9UBfGJNoxs',
     ),
-    follow('facebook', 'Facebook', 'Community group', 'https://www.facebook.com/groups/isglmasjid'),
+    follow(
+      'facebook',
+      'Facebook',
+      'ISGL on Facebook',
+      'https://www.facebook.com/groups/isglmasjid',
+    ),
     follow('instagram', 'Instagram', '@isgllafayette', 'https://www.instagram.com/isgllafayette/'),
     follow('youtube', 'YouTube', '@ISGL', 'https://www.youtube.com/@ISGL'),
   ],

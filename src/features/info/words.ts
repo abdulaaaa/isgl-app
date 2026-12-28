@@ -15,6 +15,7 @@ export const INFO_PAGES = [
   'magazine',
   'team',
   'announcements',
+  'msa',
 ] as const;
 export type InfoPage = (typeof INFO_PAGES)[number];
 
@@ -25,6 +26,7 @@ export const PAGES: Record<InfoPage, { icon: IconName; label: string; detail: st
   magazine: { icon: 'magazine', label: 'Magazine', detail: 'ISGL\u2019s community magazine' },
   team: { icon: 'group', label: 'Our team', detail: 'The people who serve ISGL' },
   announcements: { icon: 'announce', label: 'Announcements', detail: 'News from the masjid' },
+  msa: { icon: 'group', label: 'Purdue MSA', detail: 'Muslim Student Association' },
 };
 
 /** Whether a page has anything to show. */
@@ -42,6 +44,8 @@ export function hasPage(c: PublishedContent, page: InfoPage, today: string): boo
       return c.team.length > 0;
     case 'announcements':
       return currentAnnouncements(c.announcements, today).length > 0;
+    case 'msa':
+      return true;
   }
 }
 

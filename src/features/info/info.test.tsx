@@ -5,12 +5,14 @@ import { Linking } from 'react-native';
 import {
   DEFAULT_CONTENT,
   published,
+  siteOf,
   type Content,
   type ContentState,
   type PublishedContent,
   type Section,
 } from '../../../shared/content';
 import type { AuthState } from '../../auth';
+import { MSA_LINKS } from '../../config/msa';
 import { PERSIST_KEY, validatePersistedClient } from '../../data/persist';
 import { fakeSource } from '../../data/testUtils';
 import { appStorage } from '../../state/storage';
@@ -160,6 +162,17 @@ describe('pages', () => {
   });
 });
 
+describe('Purdue MSA', () => {
+  it('lists its links, even when the masjid\u2019s own content can\u2019t be loaded', async () => {
+    await show(<InfoScreen page="msa" />, new Error('offline'));
+    for (const l of MSA_LINKS) {
+      expect(siteOf(l.url)).not.toBeNull();
+      await fireEvent.press(await screen.findByLabelText(`Purdue MSA: ${l.label}`));
+      expect(open).toHaveBeenLastCalledWith(l.url);
+    }
+  });
+});
+
 describe('ways in', () => {
   it('lists only the pages that have something', async () => {
     const { source } = await show(<InfoRows />, publish({ announcements: [news('a')] }));
@@ -167,6 +180,7 @@ describe('ways in', () => {
     expect(source.getContent).toHaveBeenCalled();
     expect(screen.getByText('Give')).toBeTruthy();
     expect(screen.getByText('Sunday School')).toBeTruthy();
+    expect(screen.getByText('Purdue MSA')).toBeTruthy();
     for (const none of ['Documents', 'Magazine', 'Our team']) {
       expect(screen.queryByText(none)).toBeNull();
     }
