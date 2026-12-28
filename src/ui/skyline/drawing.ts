@@ -616,12 +616,6 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       `M133 124H144L147 138H134z${rect(65.5, 138, 73, 3.5)}${rect(68.4, 141.5, 1.6, 42)}${rect(136.9, 141.5, 1.6, 42)}${rect(60, 188.5, 84, 2.5)}`,
     ),
     shape('M62 124Q65 96 95 92H109Q139 96 142 124z', c.dome),
-    snow
-      ? fill(
-          'M65 116Q71 95 95 91.500H109Q133 95 139 116Q127 108 117 112T96 108T78 111T65 116z',
-          c.snow,
-        )
-      : fill('M72 120Q75 101 96 95.500Q83 104 80 120z', c.domeLight, 'opacity="0.55"'),
     // Ribs that close up towards the edge, and shading that wraps round, make it a dome.
     stroke(
       'M75 122Q78 100 97 93M90 122Q91 102 100 93M114 122Q113 102 104 93M129 122Q126 100 107 93',
@@ -630,6 +624,12 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       'opacity="0.4"',
     ),
     fill('M62 124Q65 96 95 92H109Q139 96 142 124z', 'url(#dome)'),
+    snow
+      ? fill(
+          'M65 116Q71 95 95 91.500H109Q133 95 139 116Q127 108 117 112T96 108T78 111T65 116z',
+          c.snow,
+        ) + shade('M109 91.5Q133 95 139 116Q131 110 124 110Q124 98 109 91.5z', 0.4)
+      : fill('M72 120Q75 101 96 95.500Q83 104 80 120z', c.domeLight, 'opacity="0.55"'),
     shape('M93 92V89.500H111V92z', c.roof),
     shape('M99 89.500Q101.2 85 101.2 80H102.800Q102.8 85 105 89.500z', c.sign),
     stroke('M102 80V74', c.line, 1.2),
