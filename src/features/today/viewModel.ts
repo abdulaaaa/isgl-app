@@ -6,7 +6,7 @@ import type { ResolvedDay } from '../../domain/types';
 export type RowState = 'passed' | 'current' | 'next' | 'future' | 'none';
 
 /** Shown when the masjid has not published a khateeb for a Jumu'ah. */
-export const UNKNOWN_KHATEEB = 'Unknown';
+const UNKNOWN_KHATEEB = 'Unknown';
 
 export interface Congregation {
   label: string;
@@ -274,7 +274,7 @@ export function upcomingJumuah(
   };
 }
 
-export const STALE_AFTER_MS = 36 * 3_600_000;
+const STALE_AFTER_MS = 36 * 3_600_000;
 
 function relative(ms: number): string {
   const min = Math.floor(Math.max(0, ms) / 60_000);

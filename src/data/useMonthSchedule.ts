@@ -89,7 +89,7 @@ async function matchHash(client: QueryClient, month: string, hash: string): Prom
  * "nothing changed", so each read of syncMeta re-reads the months whose hash differs from it. This
  * runs only when syncMeta is read, so a lasting mismatch cannot loop.
  */
-export function syncMetaQueryOptions(source: ScheduleSource) {
+function syncMetaQueryOptions(source: ScheduleSource) {
   return {
     queryKey: SYNC_META_KEY,
     queryFn: async ({ client }: { client: QueryClient }) => {

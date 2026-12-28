@@ -5,8 +5,8 @@ import { Platform } from 'react-native';
 
 import type { PlannedNotification } from './planner';
 
-export const CHANNEL_SOUND = 'prayer';
-export const CHANNEL_SILENT = 'prayer-silent';
+const CHANNEL_SOUND = 'prayer';
+const CHANNEL_SILENT = 'prayer-silent';
 /** Marks requests created by this planner; anything else in the OS queue is left alone. */
 export const PLANNER_OWNER = 'isgl-prayer-planner';
 

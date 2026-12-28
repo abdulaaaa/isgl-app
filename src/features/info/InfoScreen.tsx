@@ -28,7 +28,7 @@ import {
 } from './words';
 
 /** Opens a link from the published content, which is only ever an https one. */
-export const openSite = (url: string) =>
+const openSite = (url: string) =>
   siteOf(url) ? Linking.openURL(url).catch(() => undefined) : undefined;
 
 const card = { marginHorizontal: 16, marginTop: 16, padding: 20, gap: 12 } as const;

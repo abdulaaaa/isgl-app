@@ -9,7 +9,7 @@ import { TalkLines } from './TalkLines';
 const COL = 84;
 
 /** Arabic names, shown under the English ones. */
-export const ARABIC_NAMES: Record<TodayRow['id'] | NightRow['id'], string> = {
+const ARABIC_NAMES: Record<TodayRow['id'] | NightRow['id'], string> = {
   fajr: '\u0627\u0644\u0641\u062c\u0631',
   sunrise: '\u0627\u0644\u0634\u0631\u0648\u0642',
   duha: '\u0627\u0644\u0636\u062d\u0649',

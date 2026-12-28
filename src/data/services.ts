@@ -22,7 +22,7 @@ import { ISGL_EVENTS } from './isglEvents';
 
 const ROOT = 'services';
 /** How often an open request is checked while its screen is showing. */
-export const OPEN_SERVICE_POLL_MS = 60_000;
+const OPEN_SERVICE_POLL_MS = 60_000;
 
 /** Why a call was refused, or null when it simply failed. */
 export function serviceErrorReason(error: unknown): ServiceErrorCode | null {

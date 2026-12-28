@@ -53,10 +53,6 @@ export interface SkyState {
 const HORIZON = -0.833;
 const HOUR = 3_600_000;
 
-export function paletteForPhase(phase: SkyPhase): Palette {
-  return skyPalettes[phase];
-}
-
 interface DayInfo {
   solarNoon: Date;
   sunrise: Date | null;

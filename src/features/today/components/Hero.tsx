@@ -18,7 +18,7 @@ type Props = {
   timeline: PrayerEvent[];
 };
 
-export function weatherIcon(w: Weather): IconName {
+function weatherIcon(w: Weather): IconName {
   switch (w.condition) {
     case 'clear':
       return w.isDay ? 'clear' : 'clearNight';

@@ -57,7 +57,7 @@ const occasionDate = (date: string) => {
 };
 
 /** Short form for agenda rows: "12 Dec", "14–19 Dec" or "30 Nov – 2 Dec". */
-export function shortRangeLabel(start: string, end: string): string {
+function shortRangeLabel(start: string, end: string): string {
   const [, sm, sd] = start.split('-').map(Number) as [number, number, number];
   const [, em, ed] = end.split('-').map(Number) as [number, number, number];
   const mon = (m: number) => (GREGORIAN_MONTHS[m - 1] ?? '').slice(0, 3);
@@ -67,13 +67,12 @@ export function shortRangeLabel(start: string, end: string): string {
 }
 
 // Purdue's marker colour: an old-gold tone with enough contrast on each background.
-export const purdueColor = (scheme: 'light' | 'dark') =>
-  scheme === 'dark' ? '#D9BE7C' : '#8A6A14';
+const purdueColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#D9BE7C' : '#8A6A14');
 // MSA's marker colour: a green, distinct from the accent and Purdue's gold, readable on glass.
-export const msaColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#86D3AE' : '#1D6B4A');
+const msaColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#86D3AE' : '#1D6B4A');
 
 // ISGL's own events: a blue, apart from the accent, Purdue's gold and MSA's green.
-export const isglColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#9CC4F5' : '#1F5FA8');
+const isglColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#9CC4F5' : '#1F5FA8');
 
 export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   const { palette, type, tokens } = useTheme();

@@ -38,7 +38,7 @@ export function moonPosition(altitudeDeg: number, w: number, h: number): Point {
 export const skyMoonRadius = (w: number, h: number) => Math.min(w, h) * 0.24 * 0.32;
 
 /** The moon's glow reaches this many times its radius. */
-export const MOON_GLOW = 3;
+const MOON_GLOW = 3;
 
 /**
  * Where the moon goes so that it never covers text:
@@ -125,15 +125,6 @@ export function seededStars(n: number, seed: number, w: number, h: number): Star
     offset: rand(),
     cycles: 15 + Math.floor(rand() * 20),
   }));
-}
-
-/** Point on the day arc (sine-like hump) for t in 0..1, inside the w x h box. */
-export function arcPoint(t: number, w: number, h: number): Point {
-  const u = clamp(t, 0, 1);
-  const pad = 6;
-  const baseY = h - pad;
-  const amp = h - 2 * pad;
-  return { x: pad + u * (w - 2 * pad), y: baseY - amp * Math.sin(Math.PI * u) };
 }
 
 export type ClockState = { elapsed: number; sinceWrite: number };

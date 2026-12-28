@@ -7,15 +7,8 @@ import type { PrayerName } from '../../domain/types';
 export type MonthView = 'athan' | 'iqamah' | 'both';
 export type AthanKey = PrayerName | 'sunrise';
 
-export const PRAYER_ORDER: readonly PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
-export const ATHAN_ORDER: readonly AthanKey[] = [
-  'fajr',
-  'sunrise',
-  'dhuhr',
-  'asr',
-  'maghrib',
-  'isha',
-];
+const PRAYER_ORDER: readonly PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const ATHAN_ORDER: readonly AthanKey[] = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
 export const PRAYER_LABEL: Record<AthanKey, string> = {
   fajr: 'Fajr',

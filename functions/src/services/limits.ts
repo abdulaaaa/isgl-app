@@ -10,10 +10,10 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
 export const SIGNED_IN_PER_DAY = 10;
-export const ADDRESS_PER_HOUR = 10;
+const ADDRESS_PER_HOUR = 10;
 export const SIGNED_OUT_PER_DAY = 100;
 /** Manager alerts share the masjid's daily email allowance, so a flood of requests can't use it up. */
-export const ALERTS_PER_DAY = 20;
+const ALERTS_PER_DAY = 20;
 
 export type Sender = { uid: string } | { address: string };
 
