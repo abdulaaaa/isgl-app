@@ -224,17 +224,12 @@ export const DEFAULT_CONTENT: Content = {
   school: {
     hidden: false,
     year: '',
-    timing: 'Sundays, 10:45 AM to 2:00 PM',
-    fall: {
-      starts: '2026-09-13',
-      ends: '2026-12-31',
-      opens: '2026-08-15',
-      closes: '2026-09-10',
-      onsite: '2026-08-30',
-    },
+    // No dates or times here: they change every term, and ISGL's own page has them.
+    timing: 'Every Sunday at the masjid',
+    fall: NO_TERM,
     spring: NO_TERM,
     registerUrl: 'https://www.masjidisgl.org/ieb',
-    email: 'info@masjidisgl.org',
+    email: 'ieb@masjidisgl.org',
   },
   documents: [],
   issues: [],

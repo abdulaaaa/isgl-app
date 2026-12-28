@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 
 import type { MyServiceRequest } from '../../../shared/serviceReplies';
 import type { ServiceKind } from '../../../shared/services';
@@ -7,6 +8,7 @@ import { appStorage } from '../../state/storage';
 import { FAKE_TIMER_OPTS, makeWrap } from '../day/screenTestUtil.testutil';
 import { moneyText } from './CaseFields';
 import { MyServices } from './MyServices';
+import { ServiceRows } from './rows';
 import { ServiceScreen } from './ServiceScreen';
 import { homeReply, USER } from './testUtils.testutil';
 
@@ -210,4 +212,21 @@ it('keeps an approved request in front, with its dates', async () => {
   expect(await screen.findByText('Housing request')).toBeTruthy();
   expect(screen.getByText('Wednesday, Dec 30 to Saturday, Jan 2, 2027')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Finished requests' })).toBeNull();
+});
+
+it.each([
+  ['nikah', 'How to arrange a Nikah'],
+  ['janazah', 'What happens next, burial site and costs'],
+] as const)('links the %s form to ISGL\u2019s own page about it', async (kind, label) => {
+  const site = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+  await open(kind);
+  await fireEvent.press(await screen.findByLabelText(label));
+  expect(site).toHaveBeenCalledWith(`https://www.masjidisgl.org/services/${kind}`);
+});
+
+it('links Welfare to ISGL\u2019s own page about it', async () => {
+  const site = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
+  await render(<ServiceRows />, { wrapper: makeWrap() });
+  await fireEvent.press(await screen.findByLabelText('Welfare'));
+  expect(site).toHaveBeenCalledWith('https://www.masjidisgl.org/services/welfare');
 });

@@ -132,6 +132,11 @@ export function moneyText(typed: string): string {
   return /^\d+\.\d$/.test(plain) ? `${plain}0` : plain.replace(/\.$/, '');
 }
 
+const GUIDES = {
+  nikah: 'How to arrange a Nikah',
+  janazah: 'What happens next, burial site and costs',
+};
+
 export function CaseFields({ kind, sender, form, submitRef }: Props & { kind: CaseKind }) {
   const { intro, questions, details: open, phone, photo: asksPhoto } = CASE_FORMS[kind];
   const today = localDate(useNow(60_000));
@@ -178,6 +183,9 @@ export function CaseFields({ kind, sender, form, submitRef }: Props & { kind: Ca
           label={`Call the office: ${MASJID.contact.phoneDisplay}`}
           url={`tel:${MASJID.contact.phoneE164}`}
         />
+      ) : null}
+      {kind === 'nikah' || kind === 'janazah' ? (
+        <TextLink label={GUIDES[kind]} url={MASJID.pages[kind]} />
       ) : null}
       {questions.map((q) => (
         <Answer
