@@ -2,16 +2,16 @@ import type { SkyPhase } from '../theme';
 
 /**
  * ISGL's own building as one still SVG: the brick masjid, its green-domed gazebo with string
- * lights, Purdue's bell tower far off and the Wabash in front. Pure text, so the phone apps (Skia)
+ * lights, Purdue's bell tower far off and 1st Street in front. Pure text, so the phone apps (Skia)
  * and the web (an image) draw exactly the same picture. Only the colours change.
  */
 
 /** The drawing is laid out for a phone this wide, and grows until GROW_TO on wider screens. */
 const ART_WIDTH = 390;
 const GROW_TO = 560;
-/** Where the lawn meets the river, and how much river shows above the tab bar. */
-const RIVER_Y = 203;
-const RIVER_SHOWN = 28;
+/** Where the lawn meets the sidewalk, and how much street shows above the tab bar. */
+const STREET_Y = 203;
+const STREET_SHOWN = 28;
 
 type Look = 'day' | 'golden' | 'night';
 
@@ -32,8 +32,9 @@ type Colors = {
   far: string;
   tree: string;
   pine: string;
-  river: string;
-  ripple: string;
+  sidewalk: string;
+  road: string;
+  lane: string;
   line: string;
   lamp: string;
   snow: string;
@@ -66,8 +67,9 @@ const COLORS: Record<Look, Colors> = {
     far: '#A9C3D6',
     tree: '#6E9C62',
     pine: '#3F6E55',
-    river: '#A8D0EA',
-    ripple: '#FFFFFF',
+    sidewalk: '#E3E6E8',
+    road: '#B3BCC6',
+    lane: '#FFF6D6',
     line: '#0B1B3A',
     lamp: '#FFFFFF',
     snow: '#FFFFFF',
@@ -96,8 +98,9 @@ const COLORS: Record<Look, Colors> = {
     far: '#D49A92',
     tree: '#A8623F',
     pine: '#3C5148',
-    river: '#EDB49F',
-    ripple: '#FFF0DC',
+    sidewalk: '#EBCDB9',
+    road: '#B8979A',
+    lane: '#FFE9C4',
     line: '#2A1B3A',
     lamp: '#FFE2A0',
     snow: '#FFF3EA',
@@ -126,8 +129,9 @@ const COLORS: Record<Look, Colors> = {
     far: '#24315C',
     tree: '#20394A',
     pine: '#142A38',
-    river: '#101A40',
-    ripple: '#C9D6F5',
+    sidewalk: '#3A4368',
+    road: '#1B2346',
+    lane: '#B9A46E',
     line: '#8FA3D6',
     lamp: '#FFE3A3',
     snow: '#A9B8DC',
@@ -246,7 +250,7 @@ export type SkylineOptions = {
   /** Tonight's lit part of the moon, centred on 0,0 (see moonTerminator); null hides it. */
   moon: { path: string; color: string } | null;
   width: number;
-  /** Room under the river for the tab bar that floats over it. */
+  /** Room under the street for the tab bar that floats over it. */
   below: number;
 };
 
@@ -257,7 +261,7 @@ const MOON_Y = 26;
 const scaleFor = (width: number) => Math.min(width, GROW_TO) / ART_WIDTH;
 
 export const skylineHeight = (width: number, below: number) =>
-  Math.round(RIVER_Y * scaleFor(width) + RIVER_SHOWN + below);
+  Math.round(STREET_Y * scaleFor(width) + STREET_SHOWN + below);
 
 export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions): string {
   const look = LOOKS[phase];
@@ -268,7 +272,7 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
   const height = skylineHeight(width, below);
   const w = width / scale;
   const h = height / scale;
-  // Wide windows show more lawn and river on both sides; the building stays in the middle.
+  // Wide windows show more lawn and street on both sides; the building stays in the middle.
   const left = Math.min(ART_WIDTH / 2 - w / 2, 0);
   const right = left + w;
 
@@ -289,19 +293,6 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       `M${x - 6 * s} ${y}Q${x - 4 * s} ${y - 16 * s} ${x} ${y - 24 * s}Q${x + 4 * s} ${y - 16 * s} ${x + 6 * s} ${y}z`,
       c.pine,
     );
-  /** Light lying on the water, narrower the nearer it comes. */
-  const reflection = (at: number[], size: number, color: string, level: number) =>
-    [0, 1, 2, 3, 4]
-      .map((i) => {
-        const line = size * (1 - i * 0.13);
-        return stroke(
-          at.map((x) => `M${n(x - line / 2)} ${207 + i * 6}h${n(line)}`).join(''),
-          color,
-          1.6,
-          `opacity="${((0.6 - i * 0.1) * level).toFixed(2)}"`,
-        );
-      })
-      .join('');
   const rect = (x: number, y: number, rw: number, rh: number) =>
     `M${n(x)} ${n(y)}h${n(rw)}v${n(rh)}h${n(-rw)}z`;
   const dots = (at: number[][], color: string, size: number) =>
@@ -414,7 +405,7 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     `<g transform="translate(${MASJID.x} ${MASJID.y}) scale(${MASJID.scale})">${masjid.join('')}</g>`,
 
     // The path from the porch, evergreens along the wall.
-    fill('M178 178H218Q216 184 226 190L160 190Q176 185 178 178z', snow ? c.snow : c.trim),
+    fill('M184 177H216Q216 192 226 202H168Q183 192 184 177z', snow ? c.snow : c.trim),
     pine(240, 180, 0.7),
     pine(262, 180, 0.95),
     pine(277, 181, 0.7),
@@ -558,26 +549,15 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
           c.tree,
         ),
 
-    // The river, down behind the tab bar.
-    fill(`M${left} 203H-40Q50 196 140 202T300 200T430 203H${right}V${h}H${left}z`, c.river),
-    stroke(
-      `M${left} 203H-40Q50 196 140 202T300 200T430 203H${right}`,
-      c.line,
-      0.9,
-      'opacity="0.5"',
-    ),
-    c.lights
-      ? reflection([102], 34, GLOW, c.lights) +
-        reflection([204], 20, GLOW, c.lights) +
-        reflection([287, 320], 9, GLOW, c.lights)
-      : '',
-    moon ? reflection([MOON_X], 30, moon.color, 1.3) : '',
-    stroke(
-      'M8 212h26M52 224h34M150 216h22M232 210h26M250 228h40M120 236h30M30 240h22M350 240h30',
-      c.ripple,
-      1.1,
-      'opacity="0.45"',
-    ),
+    // 1st Street: sidewalk, curb and road, down behind the tab bar.
+    fill(`M${left} 202H${right}V210H${left}z`, snow ? c.snow : c.sidewalk),
+    fill(`M${left} 210H${right}V${h}H${left}z`, c.road),
+    stroke(`M${left} 202H${right}`, c.line, 0.7, 'opacity="0.5"'),
+    stroke(`M${left} 210H${right}`, c.line, 1),
+    // The joints of the sidewalk, and the line down the middle of the road.
+    `<path d="M${left} 206H${right}" stroke="${c.line}" stroke-width="7" stroke-linecap="butt" stroke-dasharray="0.6 17.4" opacity="0.3"/>`,
+    `<path d="M${left} 223H${right}" stroke="${c.lane}" stroke-width="2" stroke-linecap="butt" stroke-dasharray="16 12"/>`,
+    snow ? stroke(`M${left} 212H${right}`, c.snow, 3) : '',
   ];
 
   return (
