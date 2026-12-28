@@ -1,9 +1,10 @@
 /**
- * Cars the community knows. In the lot they face the masjid, so we see them from behind; along
- * 1st Street they face west, the way traffic runs on the masjid's side. No plates or names: only
- * model, shape and colour.
+ * The cars at ISGL: the community's own, each there nine times out of ten, and a few passers-by.
+ * Who came and where they parked is different every time the app is opened. In the lot they face
+ * the masjid, so we see them from behind; along 1st Street they face west, the way traffic runs on
+ * the masjid's side. No plates or names: only model, shape and colour.
  */
-type Car = {
+export type Car = {
   model: string;
   color: string;
   /** Tenths of a metre, measured from the front bumper and up from the ground. */
@@ -94,19 +95,133 @@ const SENTRA: Car = {
   wheels: [8.8, 35.7],
 };
 
-/** In the lot: the middle of the back bumper. One stall between them is empty. */
-export const IN_LOT: { car: Car; x: number; y: number }[] = [
-  { car: ILX, x: 257, y: 195.5 },
-  { car: CAMRY, x: 314, y: 196 },
-  { car: SENTRA, x: 228, y: 196.5 },
+export const COMMUNITY: Car[] = [RAV4, ILX, BMW_330I, OUTBACK, CAMRY, X5, SENTRA];
+/** How often each of them is there. */
+export const THERE = 0.9;
+
+/** Anybody's cars, in the colours most cars have. */
+const SHAPES: Omit<Car, 'color'>[] = [
+  {
+    model: 'sedan',
+    length: 46.5,
+    height: 14.6,
+    cowl: [12.5, 9.5],
+    roof: [21, 31],
+    deck: [40.5, 10.2],
+    wheels: [9, 36],
+  },
+  {
+    model: 'hatchback',
+    length: 40.5,
+    height: 14.9,
+    cowl: [10, 9.6],
+    roof: [17.5, 32],
+    deck: [38.5, 10.4],
+    wheels: [8, 33],
+  },
+  {
+    model: 'SUV',
+    length: 46,
+    height: 17,
+    cowl: [11.5, 11],
+    roof: [18.5, 38.5],
+    deck: [44, 11.8],
+    wheels: [8.8, 35.8],
+    tall: true,
+  },
+  {
+    model: 'minivan',
+    length: 50.5,
+    height: 17.4,
+    cowl: [9, 10.6],
+    roof: [19, 44],
+    deck: [48.5, 11.6],
+    wheels: [9.6, 40],
+    tall: true,
+  },
 ];
-/** Along the curb: the front bumper. Unevenly spaced, as people park. */
-export const ON_STREET: { car: Car; x: number }[] = [
-  { car: RAV4, x: 2 },
-  { car: OUTBACK, x: 61 },
-  { car: BMW_330I, x: 151 },
-  { car: X5, x: 338 },
-];
+const PAINTS = ['#EEF0F2', '#2A2D33', '#B9BDC2', '#4A6FA5', '#A79B86', '#3E5A4B'];
+
+export type Parked = {
+  /** The middle of the back bumper, and its height in the picture. */
+  lot: { car: Car; x: number; y: number }[];
+  /** The front bumper. */
+  street: { car: Car; x: number }[];
+};
+
+/** The middles of the stalls that can be seen whole. */
+const STALLS = [228, 257, 285, 314];
+/** The curb a phone shows; the community's cars always park within it. */
+const CURB = { from: 2, to: 386 };
+/** Russell Street joins just west of here. */
+const CORNER = -84;
+const MIN_GAP = 5;
+
+/** Repeatable random numbers from 0 up to 1 (mulberry32). */
+function dice(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Who is here and where they parked. The same `seed` always gives the same answer. */
+export function park(seed: number, left: number, right: number): Parked {
+  const roll = dice(seed);
+  const pick = <T>(list: readonly T[]) => list[Math.floor(roll() * list.length)]!;
+  const shuffle = <T>(list: readonly T[]) =>
+    list
+      .map((item) => ({ item, order: roll() }))
+      .sort((a, b) => a.order - b.order)
+      .map(({ item }) => item);
+  const stranger = (): Car => ({ ...pick(SHAPES), color: pick(PAINTS) });
+
+  const here = COMMUNITY.filter(() => roll() < THERE);
+  // Up to three more, and never so many that the curb fills up.
+  const extra = Math.min(Math.floor(roll() * 4), 9 - here.length);
+  const cars = shuffle([...here, ...Array.from({ length: extra }, stranger)]);
+
+  const inLot = Math.min(Math.max(cars.length - 6, 1 + Math.floor(roll() * STALLS.length)), 4);
+  const lot = shuffle(STALLS)
+    .slice(0, inLot)
+    .sort((a, b) => a - b)
+    .flatMap((x, i) => {
+      const car = cars[i];
+      return car ? [{ car, x, y: Math.round((194.5 + roll() * 2) * 10) / 10 }] : [];
+    });
+
+  const row = cars.slice(inLot);
+  const taken = row.reduce((sum, car) => sum + car.length * STREET_SIZE + MIN_GAP, 0);
+  // Share the free curb out unevenly, including before the first car and after the last.
+  const shares = [...row, null].map(() => roll() ** 2 + 0.05);
+  const unit = (CURB.to - CURB.from - taken) / shares.reduce((a, b) => a + b, 0);
+  const street: Parked['street'] = [];
+  const stand = (car: Car, x: number) => street.push({ car, x: Math.round(x * 10) / 10 });
+  let x = CURB.from;
+  row.forEach((car, i) => {
+    x += shares[i]! * unit;
+    stand(car, x);
+    x += car.length * STREET_SIZE + MIN_GAP;
+  });
+  // A wide window shows more curb on both sides, for passers-by only.
+  const fillCurb = (from: number, to: number) => {
+    let at = from + roll() * 90;
+    for (;;) {
+      const car = stranger();
+      const end = at + car.length * STREET_SIZE;
+      if (end > to) return;
+      stand(car, at);
+      at = end + MIN_GAP + roll() * 130;
+    }
+  };
+  fillCurb(Math.max(left, CORNER), CURB.from - MIN_GAP);
+  fillCurb(CURB.to + MIN_GAP, right);
+  return { lot, street };
+}
+
 const CURB_Y = 218.5;
 /** The size of a tenth of a metre: the lot is a little further away than the street. */
 const LOT_SIZE = 0.79;
@@ -335,9 +450,13 @@ function carFromBehind(
 }
 
 /** Back to front. `vanish` is where the lot's stall lines run to. */
-export const parkedCars = (look: CarLook, vanish: { x: number; y: number }): string[] => [
-  ...IN_LOT.map(({ car, x, y }) => carFromBehind(car, look, [x, y], vanish)),
-  ...ON_STREET.map(
+export const drawCars = (
+  { lot, street }: Parked,
+  look: CarLook,
+  vanish: { x: number; y: number },
+): string[] => [
+  ...lot.map(({ car, x, y }) => carFromBehind(car, look, [x, y], vanish)),
+  ...street.map(
     ({ car, x }) =>
       `<g transform="translate(${x} ${CURB_Y}) scale(${STREET_SIZE})">${carFromSide(car, look)}</g>`,
   ),

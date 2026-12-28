@@ -4,7 +4,14 @@ import { StyleSheet } from 'react-native';
 import { skylineLayers } from './drawing';
 import { SkylineImage } from './SkylineImage.web';
 
-const layers = skylineLayers({ phase: 'midday', snow: false, moon: null, width: 390, below: 92 });
+const layers = skylineLayers({
+  phase: 'midday',
+  snow: false,
+  moon: null,
+  width: 390,
+  below: 92,
+  cars: 1,
+});
 const css = (key: string) =>
   StyleSheet.flatten(screen.getByTestId(`skyline-${key}`).props.style) as Record<string, unknown>;
 const show = async (reduced: boolean) => {

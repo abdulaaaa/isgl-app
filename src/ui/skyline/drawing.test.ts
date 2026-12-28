@@ -2,7 +2,7 @@ import { skyPalettes, type SkyPhase } from '../theme';
 import { skylineHeight, skylineLayers, type SkylineOptions } from './drawing';
 
 const layersOf = (o: Partial<SkylineOptions> = {}) =>
-  skylineLayers({ phase: 'midday', snow: false, moon: null, width: 390, below: 92, ...o });
+  skylineLayers({ phase: 'midday', snow: false, moon: null, width: 390, below: 92, cars: 1, ...o });
 const draw = (o: Partial<SkylineOptions> = {}) =>
   layersOf(o)
     .map((l) => l.svg)
