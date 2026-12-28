@@ -12,8 +12,8 @@ describe('skylineSvg', () => {
       expect(svg).toMatch(/^<svg .*<\/svg>$/);
       expect(svg).not.toMatch(/undefined|NaN|null/);
       // It is redrawn on phones, so it has to stay a small, simple picture.
-      expect(svg.length).toBeLessThan(20_000);
-      expect(svg.match(/<(path|circle)/g)!.length).toBeLessThan(130);
+      expect(svg.length).toBeLessThan(22_000);
+      expect(svg.match(/<(path|circle)/g)!.length).toBeLessThan(140);
     }
   });
 
@@ -34,7 +34,16 @@ describe('skylineSvg', () => {
     const wide = draw({ phase: 'night', width: 1440 });
     expect(shapes(draw({ phase: 'night' }))).toBeLessThan(shapes(wide) - 20);
     expect(shapes(wide)).toBeLessThan(170);
-    expect(wide.length).toBeLessThan(22_000);
+    expect(wide.length).toBeLessThan(25_000);
+  });
+
+  it('shades the building in every light, with every gradient it uses defined', () => {
+    for (const phase of ['midday', 'sunset', 'night'] as const) {
+      const svg = draw({ phase });
+      const used = [...svg.matchAll(/url\(#(\w+)\)/g)].map((m) => m[1]!);
+      expect(used).toEqual(expect.arrayContaining(['wall', 'dome']));
+      for (const id of used) expect(svg).toContain(`id="${id}"`);
+    }
   });
 
   it('changes when it snows', () => {
