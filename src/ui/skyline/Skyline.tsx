@@ -12,6 +12,8 @@ import { SkylineImage } from './SkylineImage';
 
 /** Clouds thicker than this hide the moon over the masjid. */
 const CLOUDED = 0.85;
+/** Other cars every time the app is opened; the same ones for as long as it stays open. */
+const CARS = Math.floor(Math.random() * 2 ** 32);
 
 /** ISGL's building at the end of a page, with the street running under the tab bar. */
 export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | null }) {
@@ -43,6 +45,7 @@ export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | nu
         moon: lit ? { path: lit, color: palette.moon } : null,
         width,
         below,
+        cars: CARS,
       }),
     [phase, snow, lit, palette.moon, width, below],
   );

@@ -52,12 +52,12 @@ const scrolled = {
 
 // Leaning mostly one way, with uneven gusts. Keyframes have to be plain CSS strings.
 const sway = {
-  '0%': { transform: 'skewX(0.3deg)' },
-  '22%': { transform: 'skewX(-1.9deg)' },
-  '38%': { transform: 'skewX(-0.9deg)' },
-  '60%': { transform: 'skewX(-2.6deg)' },
-  '80%': { transform: 'skewX(-0.4deg)' },
-  '100%': { transform: 'skewX(0.3deg)' },
+  '0%': { transform: 'skewX(0.6deg)' },
+  '22%': { transform: 'skewX(-3deg)' },
+  '38%': { transform: 'skewX(-1.3deg)' },
+  '60%': { transform: 'skewX(-4deg)' },
+  '80%': { transform: 'skewX(-0.5deg)' },
+  '100%': { transform: 'skewX(0.6deg)' },
 };
 const swaying = (seconds: number, delay: number) =>
   ({

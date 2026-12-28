@@ -12,7 +12,7 @@ export const SWAY_LOOP_MS = 24_000;
 export function lean(ms: number, lag: number): number {
   'worklet';
   const turn = 2 * Math.PI * (ms / SWAY_LOOP_MS + lag);
-  return 0.02 + 0.016 * Math.sin(turn * 3) + 0.009 * Math.sin(turn * 7);
+  return 0.03 + 0.026 * Math.sin(turn * 3) + 0.014 * Math.sin(turn * 7);
 }
 
 /** The far campus's offset when `remaining` px of the page are still below the window. */

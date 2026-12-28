@@ -1,4 +1,4 @@
-import { parkedCars } from './cars';
+import { drawCars, park } from './cars';
 import type { SkyPhase } from '../theme';
 
 /**
@@ -310,6 +310,8 @@ export type SkylineOptions = {
   width: number;
   /** Room under the street for the tab bar that floats over it. */
   below: number;
+  /** Any number: decides which cars are parked and where. */
+  cars: number;
 };
 
 export type SkylineLayer = {
@@ -332,7 +334,14 @@ export const skylineHeight = (width: number, below: number) =>
   Math.round(STREET_Y * scaleFor(width) + STREET_SHOWN + below);
 
 /** Back to front. */
-export function skylineLayers({ phase, snow, moon, width, below }: SkylineOptions): SkylineLayer[] {
+export function skylineLayers({
+  phase,
+  snow,
+  moon,
+  width,
+  below,
+  cars,
+}: SkylineOptions): SkylineLayer[] {
   const look = LOOKS[phase];
   const c = COLORS[look];
   const lawn = snow ? c.snow : c.lawn;
@@ -984,7 +993,8 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
     shade(`M${left} 210.400H-210V213H${left}zM-90 210.400H${right}V213H-90z`, 0.9),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     snow ? stroke(`M-88 212H${right}`, c.snow, 3) : '',
-    ...parkedCars(
+    ...drawCars(
+      park(cars, left, right),
       {
         tint: c.shade,
         amount: { day: 0, golden: 0.22, night: 0.55 }[look],
