@@ -88,7 +88,3 @@ export function purdueEventsBetween(start: string, end: string): AcademicEvent[]
     .filter((e) => e.start <= end && e.end >= start)
     .sort((a, b) => a.start.localeCompare(b.start));
 }
-
-export function purdueEventsOn(date: string): AcademicEvent[] {
-  return purdueEventsBetween(date, date);
-}

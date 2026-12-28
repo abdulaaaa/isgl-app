@@ -1,4 +1,5 @@
-import { computeRange, firestoreStore, MemoryStore, syncSchedules } from './sync';
+import { MemoryStore } from './scheduleStore.testutil';
+import { computeRange, firestoreStore, syncSchedules } from './sync';
 import { fetchTimings, MasjidalError, type RawTimingsResponse } from './masjidal';
 import { createKhateebRefresh } from './khateebRefresh';
 import { fixtureForRange, loadFixture } from '../test/fixtures';

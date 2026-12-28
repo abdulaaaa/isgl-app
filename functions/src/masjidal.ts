@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 const Str = z.string();
-export const RawTimingSchema = z.object({
+const RawTimingSchema = z.object({
   date: Str,
   hijri_date: Str,
   hijri_month: Str,
@@ -38,7 +38,7 @@ export class MasjidalError extends Error {
   }
 }
 
-export const MASJIDAL_URL = 'https://api.masjidal.com/timings';
+const MASJIDAL_URL = 'https://api.masjidal.com/timings';
 
 /** Masjidal's own explanation, for the log: one short line, without the key. */
 async function refusal(res: Response, apiKey: string): Promise<string> {

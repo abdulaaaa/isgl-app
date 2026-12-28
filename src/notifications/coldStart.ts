@@ -17,7 +17,7 @@ import type { ExtrasByDate } from './planner';
 
 type Storage = Pick<typeof appStorage, 'getString'>;
 
-export function readCachedMonths(storage: Storage = appStorage): MonthScheduleDoc[] {
+function readCachedMonths(storage: Storage = appStorage): MonthScheduleDoc[] {
   try {
     const raw = storage.getString(PERSIST_KEY);
     if (!raw) return [];
@@ -32,7 +32,7 @@ export function readCachedMonths(storage: Storage = appStorage): MonthScheduleDo
   }
 }
 
-export function readPersistedSettings(storage: Storage = appStorage): SettingsData {
+function readPersistedSettings(storage: Storage = appStorage): SettingsData {
   try {
     const raw = storage.getString('settings');
     if (!raw) return getDefaults();

@@ -14,10 +14,10 @@ export const TABS = [
 
 export const TAB_ICON_SIZE = 20;
 // The icon slot is trimmed so icon plus label fit inside the pill.
-export const TAB_ICON_SLOT = 22;
+const TAB_ICON_SLOT = 22;
 
 export const TAB_BAR_HEIGHT = 64;
-export const TAB_BAR_MARGIN = 16;
+const TAB_BAR_MARGIN = 16;
 const TAB_BAR_GAP = 16;
 const MIN_BOTTOM_INSET = 12;
 

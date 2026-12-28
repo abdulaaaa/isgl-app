@@ -7,7 +7,7 @@ import { findDayChanges, headsUpFor } from './timeChanges';
 
 /** iOS caps pending local notifications at 64; keep headroom. */
 export const MAX_SCHEDULED = 60;
-export const KEEP_ALIVE_TITLE = 'Open ISGL to keep prayer reminders coming';
+const KEEP_ALIVE_TITLE = 'Open ISGL to keep prayer reminders coming';
 
 export type PlannedKind =
   'athan' | 'iqamah' | 'jumuah' | 'sunrise' | 'duha' | 'lastThird' | 'timeChange' | 'keepAlive';

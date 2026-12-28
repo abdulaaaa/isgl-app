@@ -27,7 +27,7 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /** Alpha (0..1) of a #RRGGBBAA colour; 1 for #RGB / #RRGGBB. */
-export function alphaOf(hex: string): number {
+function alphaOf(hex: string): number {
   const h = hex.trim().replace(/^#/, '');
   return h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1;
 }

@@ -71,7 +71,7 @@ export const decMonth: MonthScheduleDoc = {
   schemaVersion: 1,
 };
 
-export function extrasFor(days: ResolvedDay[]): ExtrasByDate {
+function extrasFor(days: ResolvedDay[]): ExtrasByDate {
   const out: ExtrasByDate = {};
   days.forEach((day, i) => {
     const x = computeExtraTimes({

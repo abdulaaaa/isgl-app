@@ -11,7 +11,7 @@ import { coldStartDeps } from './coldStart';
 
 export const TOPUP_TASK_NAME = 'isgl-notification-topup';
 /** expo-background-task `minimumInterval` is in minutes. */
-export const TOPUP_INTERVAL_MINUTES = 12 * 60;
+const TOPUP_INTERVAL_MINUTES = 12 * 60;
 
 export interface TopUpDeps {
   getDays: () => Promise<{ days: ResolvedDay[]; extras: ExtrasByDate }>;

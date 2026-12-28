@@ -15,7 +15,7 @@ const SPRING = { stiffness: 280, damping: 18, mass: 0.3 };
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 /** Where numeral `n` sits in a column showing value `v`: the next five below, the previous four above. */
-export function numeralOffset(n: number, v: number): number {
+function numeralOffset(n: number, v: number): number {
   'worklet';
   let o = (((10 + n - v) % 10) + 10) % 10;
   if (o > 5) o -= 10;

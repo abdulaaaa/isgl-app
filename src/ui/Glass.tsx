@@ -14,7 +14,7 @@ type Props = {
 };
 
 /** Native Liquid Glass when the build and OS support it. */
-export function nativeGlassAvailable(): boolean {
+function nativeGlassAvailable(): boolean {
   if (Platform.OS !== 'ios') return false;
   try {
     return isLiquidGlassAvailable();

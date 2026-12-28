@@ -14,7 +14,7 @@ type Props = {
 };
 
 /** Low gentle hills across the bottom. */
-export function hillsPath(w: number, h: number): string {
+function hillsPath(w: number, h: number): string {
   const base = h * 0.8;
   return (
     `M 0 ${h} L 0 ${base} ` +
@@ -24,7 +24,7 @@ export function hillsPath(w: number, h: number): string {
 }
 
 /** Faint band of eight-point stars (two overlapping squares) along the horizon. */
-export function girihPath(w: number, y: number, size: number): string {
+function girihPath(w: number, y: number, size: number): string {
   const step = size * 1.6;
   const segs: string[] = [];
   const r = size / 2;

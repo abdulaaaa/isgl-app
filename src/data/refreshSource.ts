@@ -7,7 +7,7 @@ import { MonthStringSchema } from '../../shared/schema';
 import { demoScheduleEnabled } from './demoSource';
 import { monthKey } from './useMonthSchedule';
 
-export const REFRESH_MIN_INTERVAL_MS = 60_000;
+const REFRESH_MIN_INTERVAL_MS = 60_000;
 export const REFRESH_TIMEOUT_MS = 8_000;
 
 const PATH = '/api/refresh.json';
