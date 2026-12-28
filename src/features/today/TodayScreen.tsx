@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
+import { crowdAt } from '../../domain/crowd';
 import { hijriFor } from '../../domain/hijri';
 import { addLocalDays } from '../../domain/time';
 import { useExtraTimes, useStableDay } from '../../hooks/useExtraTimes';
@@ -11,6 +12,7 @@ import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { PrayerListSkeleton } from '../../ui/Skeleton';
 import { Skyline } from '../../ui/skyline/Skyline';
+import { SkylineScroll } from '../../ui/skyline/SkylineScroll';
 import { MAX_CONTENT_WIDTH } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { TodayAnnouncements } from '../info/InfoRows';
@@ -88,7 +90,7 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
+      <SkylineScroll
         style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1 }}
         contentInsetAdjustmentBehavior="never"
@@ -131,8 +133,8 @@ export default function TodayScreen() {
           {isToday ? <TodayAnnouncements date={today} place="below" /> : null}
           <MoonRow sky={sky} />
         </View>
-        <Skyline sky={sky} weather={weather} />
-      </ScrollView>
+        <Skyline sky={sky} weather={weather} crowd={crowdAt(now, timeline)} />
+      </SkylineScroll>
     </View>
   );
 }
