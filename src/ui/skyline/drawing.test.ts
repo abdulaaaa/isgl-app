@@ -16,8 +16,8 @@ describe('skylineLayers', () => {
       expect(svg).toMatch(/^<svg .*<\/svg>$/);
       expect(svg).not.toMatch(/undefined|NaN|null/);
       // It is redrawn on phones, so it has to stay a small, simple picture.
-      expect(svg.length).toBeLessThan(26_000);
-      expect(svg.match(/<(path|circle)/g)!.length).toBeLessThan(165);
+      expect(svg.length).toBeLessThan(45_000);
+      expect(svg.match(/<(path|circle)/g)!.length).toBeLessThan(310);
     }
   });
 
@@ -37,8 +37,8 @@ describe('skylineLayers', () => {
     const shapes = (svg: string) => svg.match(/<(path|circle)/g)!.length;
     const wide = draw({ phase: 'night', width: 1440 });
     expect(shapes(draw({ phase: 'night' }))).toBeLessThan(shapes(wide) - 20);
-    expect(shapes(wide)).toBeLessThan(230);
-    expect(wide.length).toBeLessThan(36_000);
+    expect(shapes(wide)).toBeLessThan(400);
+    expect(wide.length).toBeLessThan(55_000);
   });
 
   it('shades the building in every light, with every gradient it uses defined', () => {

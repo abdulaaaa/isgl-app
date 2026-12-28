@@ -1,3 +1,4 @@
+import { parkedCars } from './cars';
 import type { SkyPhase } from '../theme';
 
 /**
@@ -498,6 +499,7 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
   const wall = (from: number, to: number, top: number, low: number) =>
     `M${from} ${n(away(from, top))}L${to} ${n(away(to, top))}V${n(away(to, low))}L${from} ${n(away(from, low))}z`;
   const windows = hallWindows(left);
+  const recess = `stroke="${c.shade}" stroke-width="0.7" stroke-opacity="${n2(c.depth)}"`;
   // Honors College South across Russell Street: five floors of brick under slate, with stone gables.
   const hall = [
     // The ridge starts at the peak of the end wall.
@@ -514,8 +516,20 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
       c.stone,
       1,
     ),
-    fill(windows.plain, c.pane),
-    fill(windows.lit, look === 'night' ? GLOW : c.pane, look === 'night' ? 'opacity="0.6"' : ''),
+    // This side faces away from the light, darkest right under the roof.
+    shade(wall(HALL.from, HALL.to, HALL.eaves, HALL.foot), 0.3),
+    shade(wall(HALL.from, HALL.to, HALL.eaves, HALL.eaves - 0.016), 0.8),
+    shade(
+      `M28 ${n(away(28, HALL.ridge + 0.05))}L34 ${n(away(34, HALL.eaves))}H42L31 ${n(away(31, HALL.ridge + 0.05))}z`,
+      0.6,
+    ),
+    // The dark edge sets the glass back into the wall.
+    fill(windows.plain, c.pane, recess),
+    fill(
+      windows.lit,
+      look === 'night' ? GLOW : c.pane,
+      look === 'night' ? 'opacity="0.6"' : recess,
+    ),
     left < HALL.from
       ? // The end that faces 1st Street.
         fill(
@@ -539,10 +553,15 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
       : [
           fill('M500 170V128H612V170z', c.house),
           fill('M490 128L516 110H596L622 128z', roofOf(c.houseRoof)),
-          windowRow(512, 604, 144, 9, 14),
+          // From here their west sides show too, and those catch the light.
+          shade(`M512 128H612V170H512z${rect(500, 128, 112, 3)}`, 0.45),
+          shade('M516 110H596L622 128H512z', 0.4),
+          windowRow(522, 606, 144, 9, 14),
           fill('M398 174V150H470V174z', c.house),
           fill('M394 150L404 140H464L474 150z', roofOf(c.houseRoof)),
-          stroke('M410 160H458M410 166H458', c.pane, 0.8),
+          shade(`M406 150H470V174H406z${rect(398, 150, 72, 2.5)}`, 0.45),
+          shade('M404 140H464L474 150H406z', 0.4),
+          stroke('M412 160H462M412 166H462', c.pane, 0.8),
         ];
 
   if (right >= 396) wideTrees.push(farTree(476, 186, 44), farTree(650, 184, 30));
@@ -567,12 +586,28 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
       `M${from - 1.5} ${eaves}L${from + 4} ${ridge}H${to - 4}L${to + 1.5} ${eaves}z`,
       roofOf(c.hallRoof),
     ),
+    // The roof's edge and the chimneys shade what is behind them.
+    shade(
+      rect(from, eaves, to - from, 2.4) +
+        chimneys.map((x) => rect(x + 2.4, ridge - 8, 1.6, 9)).join(''),
+    ),
     ...rows.map((y) => windowRow(from + 3, to - 2, y, 4.4, 4.2)),
+    // Every gable stands forward, so it throws a shadow on the roof and wall beside it.
+    shade(
+      gables
+        .map(([x, g, top]) => `M${x} ${top}L${n(x + g * 1.45)} ${eaves}V${foot}H${x}z`)
+        .join(''),
+    ),
     fill(
       gables
         .map(([x, g, top]) => `M${x - g} ${foot}V${eaves}L${x} ${top}L${x + g} ${eaves}V${foot}z`)
         .join(''),
       c.hall,
+    ),
+    // The side of each wing that is turned from the light.
+    shade(
+      gables.map(([x, g]) => rect(x + g * 0.72, eaves - 1, g * 0.28, foot - eaves + 1)).join(''),
+      0.8,
     ),
     stroke(
       gables
@@ -614,7 +649,19 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
       c.hall,
       2,
     ),
+    // Deep gaps beside the piers, a shadow under the rim, and a wall that curves out of the light.
+    stroke(
+      [294, 299.2, 306.4, 315, 324, 333.5, 343, 351.8, 360, 366.8]
+        .map((x) => `M${x} 86V98`)
+        .join(''),
+      c.shade,
+      2.4,
+      `stroke-linecap="butt" opacity="${n2(c.depth * 1.2)}"`,
+    ),
+    shade('M289 83Q331 89 373 83V87Q331 93.500 289 87z', 1.3),
+    fill('M289 98V83Q331 88 373 83V98z', 'url(#wall)'),
     fill('M288 81Q331 55 374 81Q331 87 288 81z', snow ? c.snow : c.houseRoof),
+    snow ? '' : fill('M288 81Q331 55 374 81Q331 87 288 81z', 'url(#dome)'),
     stroke(
       'M331 68V84M331 68Q312 70 303 82.500M331 68Q350 70 359 82.500M331 68Q301 71 291 81M331 68Q361 71 371 81',
       c.shade,
@@ -622,7 +669,7 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
       'opacity="0.3"',
     ),
     light('M297 77Q312 66 329 68.5Q308 71 302 79z', 0.35),
-    shade('M331 68Q360 71 374 81Q352 85 338 84.500Q356 78 331 68z', 0.6),
+    shade('M331 68Q360 71 374 81Q352 85 338 84.500Q356 78 331 68z', 0.5),
     stroke('M286 81.500Q331 88 376 81.5', c.house, 3),
     shade('M352 88Q364 87 373 84V98H352z', 0.7),
   ];
@@ -639,8 +686,13 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
     dots([[648, 96.5]], c.pane, 5.4),
     dots([[648, 96.5]], look === 'night' ? GLOW : c.snow, 4.2),
     stroke('M648 96.500V94.800M648 96.500H649.3', c.iron, 0.5),
-    dots([[648, 85]], c.iron, 2),
-    shade(`${rect(649.5, 104, 3.5, 74)}M648 62L654 75H649.5z${rect(650, 90, 2.5, 12.5)}`, 0.7),
+    // The belfry is open: dark inside, with the bell hanging in it.
+    fill(`${rect(645.3, 80, 1.9, 10)}${rect(648.8, 80, 1.9, 10)}`, c.iron, 'opacity="0.75"'),
+    dots([[648, 85]], c.iron, 2.4),
+    light(`${rect(643, 104.5, 2, 73.5)}M648 62L642 75H645z`, 0.3),
+    // Shadows under the ledges, and the side away from the light.
+    shade(`${rect(643, 104.5, 10, 2.4)}${rect(643.5, 77, 9, 1.4)}`),
+    shade(`${rect(649, 104, 4, 74)}M648 62L654 75H649z${rect(649.5, 90, 3, 12.5)}`, 1.1),
   ];
 
   const wideEast = right >= 396;
@@ -683,18 +735,47 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
     ...(wideEast
       ? [
           // The University Street garage: open concrete decks.
-          fill(rect(404, 119, 100, 60), c.stone),
+          fill(`${rect(404, 119, 100, 60)}M404 119L390 121.2V178H404z`, c.stone),
+          light('M404 119L390 121.2V178H404z', 0.25),
+          shade(rect(404, 119, 100, 60), 0.35),
           stroke('M407 126H501M407 135H501M407 144H501', c.pane, 4, 'opacity="0.7"'),
+          // Each deck shades the cars under it, and its floor line runs back along the side.
+          shade('M407 124H501V126H407zM407 133H501V135H407zM407 142H501V144H407z', 1.4),
+          stroke(
+            'M392 128.300L402 127M392 136.700L402 136M392 144.800L402 144.6',
+            c.pane,
+            3,
+            'opacity="0.6"',
+          ),
           fill(rect(476, 112, 12, 40), c.hall),
+          shade(`${rect(484, 112, 4, 40)}${rect(488, 119, 5, 33)}`, 0.8),
         ]
       : []),
     ...(right > 640 ? bellTower : []),
     ...(right > 680
       ? [
           // The Math building: ten floors of concrete.
-          fill(rect(684, 66, 124, 114), c.stone),
+          fill(`${rect(684, 66, 124, 114)}M684 66L660 70.200V178L684 180z`, c.stone),
+          light('M684 66L660 70.200V178L684 180z', 0.25),
+          shade(rect(684, 66, 124, 114), 0.4),
+          // The windows on its west side, closing up as they run back.
+          stroke(
+            every(76, 148, 12)
+              .flatMap((y) =>
+                [665, 671, 678].map((x) => `M${x} ${n(146 + ((y - 146) * (x - 231)) / 453)}h2.6`),
+              )
+              .join(''),
+            c.pane,
+            5,
+            'stroke-linecap="butt"',
+          ),
+          shade(
+            every(76, 148, 12)
+              .map((y) => rect(690, y - 3.8, 114, 1.5))
+              .join(''),
+            0.9,
+          ),
           ...every(76, 148, 12).map((y) => windowRow(690, 804, y, 6, 3.4)),
-          shade(rect(782, 66, 26, 114), 0.6),
         ]
       : []),
     '</g>',
@@ -903,6 +984,18 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
     shade(`M${left} 210.400H-210V213H${left}zM-90 210.400H${right}V213H-90z`, 0.9),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     snow ? stroke(`M-88 212H${right}`, c.snow, 3) : '',
+    ...parkedCars({
+      tint: c.shade,
+      amount: { day: 0, golden: 0.22, night: 0.55 }[look],
+      glass: look === 'day' ? '#3B4C63' : look === 'golden' ? '#5B4A5E' : '#141C3A',
+      dark: c.iron,
+      rim: c.hallRoof,
+      line: c.line,
+      shade: c.shade,
+      depth: c.depth,
+      light: c.light,
+      snow: snow ? c.snow : null,
+    }),
   ];
 
   // The young tree on the corner: bare while it snows.
