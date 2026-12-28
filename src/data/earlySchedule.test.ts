@@ -1,5 +1,8 @@
 import { makeMonth } from './testUtils';
+import { isEmulatorMode } from '../auth/emulator';
 import { decodeFields, takeEarlyMonth } from './earlySchedule.web';
+
+jest.mock('../auth/emulator', () => ({ isEmulatorMode: jest.fn(() => false) }));
 
 /** Writes a value the way Firestore's REST API does. */
 function encode(v: unknown): object {
@@ -52,6 +55,11 @@ describe('takeEarlyMonth', () => {
     early();
     await expect(takeEarlyMonth('2027-01', 'p1', 2000)).resolves.toBeNull();
     await expect(takeEarlyMonth('2026-12', 'p2', 2000)).resolves.toBeNull();
+  });
+  it('is null when the app reads the local emulator, since the page asked the live database', async () => {
+    early();
+    (isEmulatorMode as jest.Mock).mockReturnValueOnce(true);
+    await expect(takeEarlyMonth('2026-12', 'p1', 2000)).resolves.toBeNull();
   });
   it('is null when it is too old to count as a fresh read', async () => {
     early();

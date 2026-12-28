@@ -1,6 +1,7 @@
 // The built page asks Firestore for this month and the next while the scripts are still
 // downloading (scripts/preload-web.js writes that request into index.html). This hands the answer
 // to the app's first read. Anything unexpected gives null, and the app asks as usual.
+import { isEmulatorMode } from '../auth/emulator';
 import { STALE_TIME_MS } from './queryClient';
 
 type RestValue = Record<string, unknown>;
@@ -44,6 +45,7 @@ export async function takeEarlyMonth(
   project = process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
   now = Date.now(),
 ): Promise<unknown> {
+  if (isEmulatorMode()) return null; // The page asked the live database.
   const early = (globalThis as { __isglEarly?: Early }).__isglEarly;
   const answer = early?.months[month];
   if (!early || !answer) return null;
