@@ -5,7 +5,7 @@ import type { SkyState } from '../../../domain/sky';
 import { useTheme } from '../../../ui/theme';
 import { Chip } from './Chip';
 
-/** Tonight's moon by name, at the end of Today so the timetable comes first. */
+/** Tonight's moon by name, at the end of Today so the timetable comes first. Night only. */
 export function MoonRow({ sky }: { sky: SkyState }) {
   const { tokens } = useTheme();
   const moon = moonSummary(sky.moon.phase, sky.moon.illumination);
