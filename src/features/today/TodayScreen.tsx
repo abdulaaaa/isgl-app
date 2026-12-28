@@ -10,7 +10,8 @@ import { useWeather } from '../../hooks/useWeather';
 import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { PrayerListSkeleton } from '../../ui/Skeleton';
-import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../../ui/tabs';
+import { Skyline } from '../../ui/skyline/Skyline';
+import { MAX_CONTENT_WIDTH } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { TodayAnnouncements } from '../info/InfoRows';
 import { DateSwitcher } from './components/DateSwitcher';
@@ -36,10 +37,9 @@ export default function TodayScreen() {
   const isToday = offset === 0;
   const hijriOffset = useSettings((s) => s.hijriOffsetDays);
 
-  // The sky itself is drawn once by the tab layout; Today reads it to name the moon.
+  // The sky itself is drawn once by the tab layout; Today names its moon and draws the masjid.
   const sky = useSkyState();
   const weather = useWeather();
-  const clearance = useTabBarClearance();
   const timeline = useLiveTimeline(today);
 
   const shown = useDaySchedule(shownDate);
@@ -90,7 +90,7 @@ export default function TodayScreen() {
     <View style={{ flex: 1 }}>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: clearance + tokens.spacing[4] }}
+        contentContainerStyle={{ flexGrow: 1 }}
         contentInsetAdjustmentBehavior="never"
       >
         <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
@@ -131,6 +131,7 @@ export default function TodayScreen() {
           {isToday ? <TodayAnnouncements date={today} place="below" /> : null}
           <MoonRow sky={sky} />
         </View>
+        <Skyline sky={sky} weather={weather} />
       </ScrollView>
     </View>
   );

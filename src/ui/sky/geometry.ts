@@ -34,11 +34,8 @@ export function moonPosition(altitudeDeg: number, w: number, h: number): Point {
   return { x: w * 0.74, y: altitudeToY(altitudeDeg, h) };
 }
 
-/**
- * How strongly the moon shows behind pages of text. It stays put while text scrolls over it, and
- * at full strength it is as bright as the text. __tests__/contrast.test.ts checks this level.
- */
-export const MOON_BEHIND_TEXT = 0.045;
+/** The sky's moon in a window of this size. */
+export const skyMoonRadius = (w: number, h: number) => Math.min(w, h) * 0.24 * 0.32;
 
 /** The moon's glow reaches this many times its radius. */
 export const MOON_GLOW = 3;
@@ -47,7 +44,7 @@ export const MOON_GLOW = 3;
  * Where the moon goes so that it never covers text:
  * - beside: the window is wide enough for the moon and its glow to clear the text column. It
  *   follows its altitude.
- * - behind: nowhere is free, so it is faint.
+ * - behind: nowhere is free, so the sky leaves it out. Today's skyline draws it instead.
  */
 export function placeMoon(
   altitudeDeg: number,
