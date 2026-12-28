@@ -1,6 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
-import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -28,7 +27,6 @@ jest.mock('expo-symbols', () => {
   const { View: MockView } = require('react-native');
   return { SymbolView: (props: object) => <MockView testID="symbol" {...props} /> };
 });
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() } }));
 const mockWeather = { current: null as null | Record<string, unknown> };
 jest.mock('../../hooks/useWeather', () => ({ useWeather: () => mockWeather.current }));
 
@@ -270,14 +268,6 @@ describe('TodayScreen', () => {
     expect(style.fontSize).toBeLessThan(40);
   });
 
-  it('shows trailing chevrons on the tappable rows', async () => {
-    await renderToday();
-    const row = await screen.findByLabelText('Monthly timetable');
-    expect(within(row).getByTestId('symbol', { includeHiddenElements: true })).toBeTruthy();
-    const jumuah = await screen.findByLabelText(/^Jumu.ah, Fri 25 Dec\./);
-    expect(within(jumuah).getByTestId('symbol', { includeHiddenElements: true })).toBeTruthy();
-  });
-
   it('shows the Gregorian and calculated Hijri date', async () => {
     await renderToday();
     expect(await screen.findByText('Wednesday 23 December')).toBeTruthy();
@@ -313,20 +303,44 @@ describe('TodayScreen', () => {
     expect(screen.queryByLabelText('Go to today')).toBeNull();
   });
 
-  it('shows the upcoming Friday congregations and opens the Jumu\u2019ah screen', async () => {
-    await renderToday();
-    const link = await screen.findByLabelText(/^Jumu.ah, Fri 25 Dec\./);
-    expect(link.props.accessibilityLabel).toContain("1st Jumu'ah 12:45 PM, khateeb Br. Example");
-    expect(link.props.accessibilityLabel).toContain("2nd Jumu'ah 1:30 PM, khateeb Unknown");
+  it('opens and closes the upcoming Jumu\u2019ah in place', async () => {
+    const month = decMonth();
+    for (const d of month.days) for (const j of d.jumuah) j.topic = 'Example topic';
+    await renderToday(undefined, fakeSource({ '2026-12': month }));
+    const row = () => screen.findByRole('button', { name: /^Jumu.ah, Fri 25 Dec, / });
+    expect((await row()).props.accessibilityLabel).toMatch(/12:45 PM and 1:30 PM$/);
+    expect((await row()).props.accessibilityState).toEqual({ expanded: false });
     expect(screen.getByText(/Fri 25 Dec · 12:45 PM · 1:30 PM/)).toBeTruthy();
-    await fireEvent.press(link);
-    expect(router.push).toHaveBeenCalledWith('/jumuah');
+    expect(screen.queryByText(/^Khateeb/)).toBeNull();
+
+    await fireEvent.press(await row());
+    expect((await row()).props.accessibilityState).toEqual({ expanded: true });
+    expect(
+      screen.getByLabelText("1st Jumu'ah 12:45 PM, khateeb Br. Example, topic Example topic"),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText("2nd Jumu'ah 1:30 PM, khateeb Unknown, topic Example topic"),
+    ).toBeTruthy();
+    // The times are listed below now, so the row doesn't repeat them.
+    expect(screen.getAllByText(/12:45 PM/)).toHaveLength(1);
+
+    await fireEvent.press(await row());
+    expect(screen.queryByText(/^Khateeb/)).toBeNull();
   });
 
-  it('navigates to the month tab from the timetable row', async () => {
+  it('shows everything on the Friday itself, with nothing to open', async () => {
+    jest.setSystemTime(new Date('2026-12-25T16:30:00Z'));
     await renderToday();
-    await fireEvent.press(await screen.findByLabelText('Monthly timetable'));
-    expect(router.navigate).toHaveBeenCalledWith('/month');
+    expect(await screen.findByText('Khateeb: Br. Example')).toBeTruthy();
+    expect(screen.getByText('Khateeb: Unknown')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Jumu.ah/ })).toBeNull();
+  });
+
+  it('leaves the monthly timetable to the tab bar', async () => {
+    await renderToday();
+    await screen.findByLabelText(/^Fajr\. /);
+    expect(screen.queryByText('Monthly timetable')).toBeNull();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('hides night times until expanded', async () => {

@@ -27,7 +27,6 @@ export const WEB_GLYPHS = {
   cloud: 0xe2bd,
   code: 0xe86f,
   description: 0xe873,
-  directions: 0xe52e,
   edit: 0xe3c9,
   event_available: 0xe614,
   favorite: 0xe87d,

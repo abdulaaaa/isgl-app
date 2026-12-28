@@ -26,7 +26,6 @@ function ThemedStack() {
         }}
       >
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="jumuah" options={{ title: 'Jumu\u2019ah' }} />
       </Stack>
     </>
   );
