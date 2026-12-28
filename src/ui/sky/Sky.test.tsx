@@ -5,7 +5,6 @@ import type { SkyState } from '../../domain/sky';
 import { dark, light, skyPalettes, type SkyPhase } from '../theme';
 import type { Weather, WeatherCondition } from '../../domain/weather';
 import { MOON_THROUGH_CLOUD, Sky } from './Sky';
-import { MOON_BEHIND_TEXT } from './geometry';
 import { reanimatedSpies } from './testMocks';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -299,11 +298,10 @@ describe('<Sky> weather', () => {
     expect(overcast.moon).toBeGreaterThan(0);
     expect(overcast.moonOpacity).toBeCloseTo(MOON_THROUGH_CLOUD, 5);
   });
-  it('dims the moon behind the text on phones, whatever the weather', async () => {
+  it('leaves the moon out on phones, where it would sit behind text', async () => {
     for (const w of [null, weather('overcast')]) {
       const page = await draw('night', w, false, 390);
-      expect(page.moon).toBeGreaterThan(0);
-      expect(page.moonOpacity).toBeCloseTo(MOON_BEHIND_TEXT, 5);
+      expect(page.moon).toBe(0);
     }
   });
   it('reduced motion stops the clock and draws no lightning', async () => {

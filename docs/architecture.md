@@ -31,7 +31,7 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 | `auth/`          | Google sign-in and calls to the callable functions. Firebase Auth loads only when the Services tab needs it.                                         |
 | `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.                            |
 | `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                                      |
-| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), and the Skia sky and day arc.                                              |
+| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), the Skia sky, and `skyline/`: ISGL's building at the end of Today.         |
 
 ## Key fobs and visitor access
 
