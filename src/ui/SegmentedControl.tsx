@@ -1,12 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 
+import { Slide } from './motion/Slide';
 import { fontFamily, useTheme } from './theme';
 
 const TRACK_PADDING = 2;
@@ -30,27 +25,12 @@ export function SegmentedControl<T extends string>({
   style?: StyleProp<ViewStyle>;
 }) {
   const { palette, type, tokens } = useTheme();
-  const reduceMotion = useReducedMotion();
   const [trackWidth, setTrackWidth] = useState(0);
   const index = Math.max(
     0,
     options.findIndex((o) => o.key === value),
   );
   const segment = trackWidth > 0 ? (trackWidth - TRACK_PADDING * 2) / options.length : 0;
-  const x = useSharedValue(index * segment);
-  const lastSegment = useRef(segment);
-
-  useEffect(() => {
-    const target = index * segment;
-    // Snap when the track is first measured or resized, and when reduce motion is on.
-    const resized = lastSegment.current !== segment;
-    lastSegment.current = segment;
-    x.value = reduceMotion || resized ? target : withTiming(target, { duration: SLIDE_MS });
-    // x is a stable shared value.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, segment, reduceMotion]);
-
-  const thumbStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
     <View
@@ -71,24 +51,25 @@ export function SegmentedControl<T extends string>({
       ]}
     >
       {segment > 0 ? (
-        <Animated.View
+        <Slide
+          // A new thumb when the track is resized, so it snaps into place instead of sliding.
+          key={segment}
+          x={index * segment}
+          duration={SLIDE_MS}
           testID={testIDPrefix ? `${testIDPrefix}-thumb` : undefined}
           pointerEvents="none"
-          style={[
-            {
-              position: 'absolute',
-              top: TRACK_PADDING,
-              bottom: TRACK_PADDING,
-              left: TRACK_PADDING,
-              width: segment,
-              borderRadius: tokens.radii.pill,
-              backgroundColor: palette.glassStrong,
-              // Without an edge the choice is white on white on the light sky.
-              borderWidth: 1,
-              borderColor: palette.inkFaint,
-            },
-            thumbStyle,
-          ]}
+          style={{
+            position: 'absolute',
+            top: TRACK_PADDING,
+            bottom: TRACK_PADDING,
+            left: TRACK_PADDING,
+            width: segment,
+            borderRadius: tokens.radii.pill,
+            backgroundColor: palette.glassStrong,
+            // Without an edge the choice is white on white on the light sky.
+            borderWidth: 1,
+            borderColor: palette.inkFaint,
+          }}
         />
       ) : null}
       {options.map((o) => {
