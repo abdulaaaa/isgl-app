@@ -11,7 +11,8 @@ import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { useTabBarClearance } from '../../ui/tabs';
 import { listsDetail } from '../lists/words';
-import { InfoRows } from '../info/InfoRows';
+import { AskedInfo, InfoRows } from '../info/InfoRows';
+import type { InfoPage } from '../info/words';
 import { Account } from './Account';
 import { Earlier, RequestCard } from './cards';
 import { actionsFor, splitRequests } from './items';
@@ -106,7 +107,7 @@ function Requests({ data, reload }: { data: HomeReply; reload: () => void }) {
   );
 }
 
-function SignedIn({ email }: { email: string | null }) {
+function SignedIn({ email, asked }: { email: string | null; asked?: InfoPage }) {
   const home = useMemberHome();
   const online = useOnline();
   const reload = () => void home.refetch();
@@ -134,31 +135,33 @@ function SignedIn({ email }: { email: string | null }) {
       {home.data ? <ManageRows areas={home.data.managerAreas} isLead={home.data.isLead} /> : null}
       {home.data ? <Requests data={home.data} reload={reload} /> : problem ? null : <Loading />}
       <ServiceRows />
-      <InfoRows />
+      <InfoRows except={asked} />
       <MyServices quiet={problem !== null} />
       <Account email={email} />
     </>
   );
 }
 
-export function AccessScreen() {
+/** `asked` is the information a link to this page wants open. */
+export function AccessScreen({ asked }: { asked?: InfoPage }) {
   const auth = useAuth();
   const clearance = useTabBarClearance();
   return (
     <ScreenBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: clearance + 16 }}>
         <ScreenHeader title="Services" overline="Your masjid" />
+        {asked ? <AskedInfo page={asked} /> : null}
         {auth.status === 'loading' ? (
           <Loading />
         ) : auth.status === 'signedOut' ? (
           <>
             <ServiceRows />
-            <InfoRows />
+            <InfoRows except={asked} />
             <SignedOut />
           </>
         ) : (
           // Keyed by account, so nothing on screen carries over to another one.
-          <SignedIn key={auth.user.uid} email={auth.user.email} />
+          <SignedIn key={auth.user.uid} email={auth.user.email} asked={asked} />
         )}
       </ScrollView>
     </ScreenBackground>

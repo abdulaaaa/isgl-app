@@ -9,7 +9,9 @@ export default function ServiceRoute() {
   if (!kind.success) return <Redirect href="/access" />;
   return (
     <>
-      <Stack.Screen options={{ title: SERVICES[kind.data].label }} />
+      <Stack.Screen
+        options={{ title: SERVICES[kind.data === 'friday' ? 'general' : kind.data].label }}
+      />
       <ServiceScreen key={kind.data} kind={kind.data} />
     </>
   );

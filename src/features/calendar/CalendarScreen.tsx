@@ -1,6 +1,13 @@
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import type { PublicEvent } from '../../../shared/services';
 import { MASJID } from '../../config/masjid';
@@ -14,7 +21,7 @@ import { MSA, type MsaEvent } from '../../data/msaEventsSource';
 import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { HIJRI_MONTHS, hijriToGregorian } from '../../domain/hijri';
 import { occasionsBetween, type DatedOccasion } from '../../domain/occasions';
-import { localDateOf, monthOf } from '../../domain/time';
+import { addLocalDays, localDateOf, monthOf } from '../../domain/time';
 import { useMsaEvents } from '../../hooks/useMsaEvents';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
@@ -24,7 +31,8 @@ import { ScreenBackground } from '../../ui/ScreenBackground';
 import { ScreenHeader } from '../../ui/ScreenHeader';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { useTabBarClearance } from '../../ui/tabs';
-import { formatTime } from '../today/viewModel';
+import { DayTimes } from '../day/DayTimes';
+import { formatDateHeading, formatTime } from '../today/viewModel';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import {
   buildGregorianMonth,
@@ -51,11 +59,6 @@ const MODES: { key: Mode; label: string }[] = [
   { key: 'hijri', label: 'Hijri' },
 ];
 
-const occasionDate = (date: string) => {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return `${d} ${GREGORIAN_MONTHS[m - 1]} ${y}`;
-};
-
 /** Short form for agenda rows: "12 Dec", "14–19 Dec" or "30 Nov – 2 Dec". */
 function shortRangeLabel(start: string, end: string): string {
   const [, sm, sd] = start.split('-').map(Number) as [number, number, number];
@@ -74,9 +77,12 @@ const msaColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#86D3AE' : 
 // ISGL's own events: a blue, apart from the accent, Purdue's gold and MSA's green.
 const isglColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#9CC4F5' : '#1F5FA8');
 
-export function CalendarScreen({ now: nowProp }: { now?: Date }) {
+/** How much of a day's times to bring into view when one is chosen. */
+const PEEK = 380;
+
+/** `asked` is the day a link to this page wants open. */
+export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: string }) {
   const { palette, type, tokens } = useTheme();
-  const router = useRouter();
   const clearance = useTabBarClearance();
   const clock = useNow(60_000);
   const now = nowProp ?? clock;
@@ -84,8 +90,8 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   const offset = useSettings((s) => s.hijriOffsetDays);
 
   const [mode, setMode] = useState<Mode>('gregorian');
-  const [anchor, setAnchor] = useState(todayDate);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState(asked ?? todayDate);
+  const [selected, setSelected] = useState<string | null>(asked ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(0);
 
@@ -222,11 +228,31 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
     setPickerOpen(false);
   };
 
-  const openDay = (date: string) => router.push(`/day/${date}`);
+  // The chosen day opens below the grid, which on a phone is mostly out of sight.
+  const { height } = useWindowDimensions();
+  const scroller = useRef<ScrollViewInstance>(null);
+  const scrolled = useRef(0);
+  const panelTop = useRef(0);
+  const justOpened = useRef(asked !== undefined);
+  const reveal = () => {
+    const wanted = panelTop.current + PEEK - height;
+    if (wanted > scrolled.current) scroller.current?.scrollTo({ y: wanted, animated: true });
+  };
 
   const onCellPress = (cell: CalendarCell) => {
-    if (selected === cell.date) openDay(cell.date);
-    else setSelected(cell.date);
+    if (selected === cell.date) {
+      setSelected(null);
+      return;
+    }
+    setSelected(cell.date);
+    if (selected) reveal();
+    else justOpened.current = true;
+  };
+
+  /** From the open day to the one beside it, which can be in another month. */
+  const goToDay = (date: string) => {
+    setSelected(date);
+    if (!cells.some((c) => c.date === date)) setAnchor(date);
   };
 
   const roundButton = (label: string, glyph: string, onPress: () => void) => (
@@ -372,6 +398,9 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
             {o.name}
           </Text>
           <Text style={[type.caption, { color: palette.inkMuted }]}>{o.status}</Text>
+          {showDate ? null : (
+            <Text style={[type.caption, { color: palette.inkMuted }]}>{o.description}</Text>
+          )}
         </View>
       </View>
     );
@@ -380,6 +409,11 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
   return (
     <ScreenBackground>
       <ScrollView
+        ref={scroller}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          scrolled.current = e.nativeEvent.contentOffset.y;
+        }}
         contentContainerStyle={{
           paddingBottom: clearance,
         }}
@@ -570,48 +604,55 @@ export function CalendarScreen({ now: nowProp }: { now?: Date }) {
         </Glass>
 
         {selectedCell ? (
-          <Glass
-            strong
+          <View
             testID="day-panel"
-            style={{ marginHorizontal: 16, marginTop: 16, padding: 16 }}
+            onLayout={(e) => {
+              panelTop.current = e.nativeEvent.layout.y;
+              if (justOpened.current) reveal();
+              justOpened.current = false;
+            }}
+            style={{ marginTop: 16, gap: 8 }}
           >
-            <Text style={[type.headline, { color: palette.ink }]}>
-              {`${WEEKDAY_NAMES[new Date(`${selectedCell.date}T00:00:00Z`).getUTCDay()]}, ${occasionDate(selectedCell.date)}`}
-            </Text>
-            <Text style={[type.callout, { color: palette.accent }]}>
-              {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
-            </Text>
-            {selectedOccasions.length === 0 &&
-            selectedPurdue.length === 0 &&
-            selectedIsgl.length === 0 &&
-            selectedMsa.length === 0 ? (
-              <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
-                No occasions
-              </Text>
-            ) : (
-              <View style={{ marginTop: 6 }}>
-                {selectedOccasions.map((o) => occasionRow(o, false))}
-                {selectedIsgl.map((e) => isglRow(e, false))}
-                {selectedPurdue.map((e) => purdueRow(e, false))}
-                {selectedMsa.map((e) => msaRow(e, false))}
+            <Glass strong style={{ marginHorizontal: 16, padding: 16 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                {roundButton('Previous day', '\u2039', () =>
+                  goToDay(addLocalDays(selectedCell.date, -1)),
+                )}
+                <View accessibilityLiveRegion="polite" style={{ flex: 1, alignItems: 'center' }}>
+                  <Text
+                    accessibilityRole="header"
+                    style={[type.headline, { color: palette.ink, textAlign: 'center' }]}
+                  >
+                    {formatDateHeading(selectedCell.date)}
+                  </Text>
+                  <Text style={[type.callout, { color: palette.accent }]}>
+                    {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
+                    {selectedCell.hijri.source === 'calculated' ? (
+                      <Text style={[type.caption, { color: palette.inkMuted }]}>
+                        {' \u00b7 calculated'}
+                      </Text>
+                    ) : null}
+                  </Text>
+                </View>
+                {roundButton('Next day', '\u203A', () =>
+                  goToDay(addLocalDays(selectedCell.date, 1)),
+                )}
               </View>
-            )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open day"
-              onPress={() => openDay(selectedCell.date)}
-              style={{
-                marginTop: 10,
-                minHeight: 44,
-                borderRadius: tokens.radii.pill,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: palette.accent,
-              }}
-            >
-              <Text style={[type.callout, { color: palette.accentInk }]}>Open day</Text>
-            </Pressable>
-          </Glass>
+              {selectedOccasions.length +
+                selectedPurdue.length +
+                selectedIsgl.length +
+                selectedMsa.length >
+              0 ? (
+                <View style={{ marginTop: 8 }}>
+                  {selectedOccasions.map((o) => occasionRow(o, false))}
+                  {selectedIsgl.map((e) => isglRow(e, false))}
+                  {selectedPurdue.map((e) => purdueRow(e, false))}
+                  {selectedMsa.map((e) => msaRow(e, false))}
+                </View>
+              ) : null}
+            </Glass>
+            <DayTimes date={selectedCell.date} now={now} />
+          </View>
         ) : null}
 
         <Glass

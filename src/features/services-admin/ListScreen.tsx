@@ -14,6 +14,7 @@ import { Icon } from '../../ui/Icon';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { fontFamily, useTheme } from '../../ui/theme';
 import { Chips, Loading, Page } from '../access-admin/parts';
+import { Bookings } from './Bookings';
 import { gate, TITLE } from './parts';
 import {
   byline,
@@ -143,10 +144,12 @@ function Queue({
   kinds,
   kind,
   refetchKinds,
+  startWithBookings,
 }: {
   kinds: ServiceOverviewReply['kinds'];
   kind: ServiceKind;
   refetchKinds: () => Promise<unknown>;
+  startWithBookings: boolean;
 }) {
   const { palette, type } = useTheme();
   const insets = useSafeAreaInsets();
@@ -155,6 +158,7 @@ function Queue({
   const [query, setQuery] = useState('');
   const [earlierOpen, setEarlierOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [bookings, setBookings] = useState(startWithBookings);
   // More would push the list off a phone's screen, so the ones with nothing waiting are put away.
   const [everyKind, setEveryKind] = useState(kinds.length <= MAX_KINDS);
   const shownKinds = everyKind ? kinds : kinds.filter((k) => k.open > 0 || k.kind === kind);
@@ -240,8 +244,9 @@ function Queue({
           <Button
             kind="secondary"
             icon="calendar"
-            label="See all bookings"
-            onPress={() => router.push('/access/manage-services/bookings' as Href)}
+            label={bookings ? 'Hide all bookings' : 'See all bookings'}
+            expanded={bookings}
+            onPress={() => setBookings(!bookings)}
           />
           <Button
             kind="secondary"
@@ -251,6 +256,7 @@ function Queue({
           />
         </View>
       ) : null}
+      {kind === 'space' && bookings && !searching ? <Bookings /> : null}
       <View style={{ height: 12 }} />
     </View>
   );
@@ -315,7 +321,7 @@ function Queue({
 
 export default function ListScreen() {
   const auth = useAuth();
-  const asked = useLocalSearchParams<{ kind?: string }>().kind;
+  const { kind: asked, bookings } = useLocalSearchParams<{ kind?: string; bookings?: string }>();
   const overview = useServiceOverview();
 
   const instead = gate(auth, overview.error);
@@ -347,5 +353,12 @@ export default function ListScreen() {
       </Page>
     );
   }
-  return <Queue kinds={kinds} kind={kind} refetchKinds={overview.refetch} />;
+  return (
+    <Queue
+      kinds={kinds}
+      kind={kind}
+      refetchKinds={overview.refetch}
+      startWithBookings={bookings === 'open'}
+    />
+  );
 }

@@ -213,13 +213,16 @@ type Props = {
   rows: TodayRow[];
   night: NightRow[];
   hideCongregations?: boolean;
+  /** Without the card, for inside another one. */
+  bare?: boolean;
 };
 
 /** The day's prayers on one glass card. */
-export function PrayerList({ rows, night, hideCongregations = false }: Props) {
+export function PrayerList({ rows, night, hideCongregations = false, bare = false }: Props) {
   const { palette, type, tokens } = useTheme();
   const [showNight, setShowNight] = useState(false);
   const rail = railPieces(rows);
+  const Card = bare ? View : Glass;
   const divider = (
     <View
       style={{
@@ -231,9 +234,12 @@ export function PrayerList({ rows, night, hideCongregations = false }: Props) {
     />
   );
   return (
-    <Glass
+    <Card
       testID="prayer-list"
-      style={{ marginHorizontal: tokens.spacing[4], paddingVertical: tokens.spacing[2] }}
+      style={{
+        marginHorizontal: bare ? 0 : tokens.spacing[4],
+        paddingVertical: tokens.spacing[2],
+      }}
     >
       <View
         accessibilityElementsHidden
@@ -314,6 +320,6 @@ export function PrayerList({ rows, night, hideCongregations = false }: Props) {
             : null}
         </View>
       ) : null}
-    </Glass>
+    </Card>
   );
 }

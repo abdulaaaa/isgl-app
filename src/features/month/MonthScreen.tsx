@@ -1,5 +1,4 @@
 import { formatInTimeZone } from 'date-fns-tz';
-import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
@@ -56,7 +55,6 @@ function syncedText(iso: string | null): string {
 export function MonthScreen({ now: nowProp }: { now?: Date }) {
   const { palette, type, tokens } = useTheme();
   const clearance = useTabBarClearance();
-  const router = useRouter();
   const { width } = useWindowDimensions();
   const fontScale = PixelRatio.getFontScale();
   const clock = useNow(60_000);
@@ -258,7 +256,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
         }
         data={rows}
         keyExtractor={(r) => r.date}
-        extraData={{ view, expanded }}
+        extraData={{ view, expanded, now }}
         initialNumToRender={31}
         renderItem={({ item }) => (
           <MonthRowView
@@ -266,8 +264,8 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
             view={view}
             columns={columns}
             expanded={expanded.has(item.date)}
-            onToggleJumuah={() => toggle(item.date)}
-            onOpen={() => router.push({ pathname: '/day/[date]', params: { date: item.date } })}
+            onToggle={() => toggle(item.date)}
+            now={now}
           />
         )}
         ListHeaderComponent={
@@ -277,7 +275,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
               { color: palette.inkFaint, paddingHorizontal: 16, paddingTop: 6 },
             ]}
           >
-            Times in am / pm
+            Times in am / pm. Tap a day for more.
           </Text>
         }
         ListFooterComponent={

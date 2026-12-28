@@ -1,8 +1,9 @@
-import { useLocalSearchParams } from 'expo-router';
+// A day used to have a page of its own. Old links open it on the calendar.
+import { Redirect, useLocalSearchParams } from 'expo-router';
 
-import DayScreen from '../../features/day/DayScreen';
+import { linkedDate } from '../../features/day/DayTimes';
 
 export default function DayRoute() {
-  const { date } = useLocalSearchParams<{ date: string }>();
-  return <DayScreen date={Array.isArray(date) ? date[0] : date} />;
+  const date = linkedDate(useLocalSearchParams<{ date?: string }>().date);
+  return <Redirect href={date ? { pathname: '/calendar', params: { date } } : '/calendar'} />;
 }
