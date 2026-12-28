@@ -2,7 +2,8 @@ import type { SkyPhase } from '../theme';
 
 /**
  * ISGL's own building as one still SVG: the brick masjid, its green-domed gazebo with string
- * lights, Purdue's bell tower far off and 1st Street in front. Pure text, so the phone apps (Skia)
+ * lights, 1st Street in front, and the neighbours it really has: the big
+ * brick Purdue hall and a flowering tree to the west, houses either side, the bell tower far off. Pure text, so the phone apps (Skia)
  * and the web (an image) draw exactly the same picture. Only the colours change.
  */
 
@@ -45,6 +46,15 @@ type Colors = {
   notice: string;
   yellow: string;
   pink: string;
+  /** Neighbours are paler and have no outlines, so the masjid stands out. */
+  hall: string;
+  hallRoof: string;
+  stone: string;
+  pane: string;
+  house: string;
+  houseRoof: string;
+  leaves: string;
+  blossom: string;
   /** 0 = lights off. */
   lights: number;
 };
@@ -79,6 +89,14 @@ const COLORS: Record<Look, Colors> = {
     notice: '#BFDCEB',
     yellow: '#E8B93A',
     pink: '#C45FA5',
+    hall: '#C29A8C',
+    hallRoof: '#95A1AF',
+    stone: '#E4DCCD',
+    pane: '#8090A3',
+    house: '#EDF0F2',
+    houseRoof: '#A3ADB9',
+    leaves: '#9CBD90',
+    blossom: '#E7A9C4',
     lights: 0,
   },
   golden: {
@@ -110,6 +128,14 @@ const COLORS: Record<Look, Colors> = {
     notice: '#D9C6BE',
     yellow: '#D99A35',
     pink: '#A84F7E',
+    hall: '#B97C6B',
+    hallRoof: '#85758A',
+    stone: '#E6C4A6',
+    pane: '#F0C389',
+    house: '#EED2C0',
+    houseRoof: '#9B828D',
+    leaves: '#B08A62',
+    blossom: '#D88C98',
     lights: 0.55,
   },
   night: {
@@ -141,6 +167,14 @@ const COLORS: Record<Look, Colors> = {
     notice: '#50648C',
     yellow: '#7D6A48',
     pink: '#5F4468',
+    hall: '#2D2B4E',
+    hallRoof: '#1B2347',
+    stone: '#4B4C70',
+    pane: '#1A2145',
+    house: '#37426B',
+    houseRoof: '#232D56',
+    leaves: '#1D3049',
+    blossom: '#5C4670',
     lights: 1,
   },
 };
@@ -382,6 +416,81 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     glow(240, 122, 18, 0.6),
   ];
 
+  /** A row of windows is one thick dashed line. */
+  const windowRow = (from: number, to: number, y: number, tall: number, gap: number) =>
+    `<path d="M${from} ${y}H${to}" stroke="${c.pane}" stroke-width="${tall}" stroke-linecap="butt" stroke-dasharray="3.6 ${gap}"/>` +
+    // After dark somebody is home behind every third one.
+    (look === 'night'
+      ? `<path d="M${from + ((y * 7) % 3) * (3.6 + gap)} ${y}H${to}" stroke="${GLOW}" stroke-width="${tall}" stroke-linecap="butt" stroke-dasharray="3.6 ${n(gap * 3 + 7.2)}" opacity="0.6"/>`
+      : '');
+  const farTree = (x: number, y: number, size: number, color = c.leaves) =>
+    stroke(`M${x} ${y}v${-size}`, c.pane, 1.6) +
+    (snow
+      ? stroke(
+          `M${x} ${y - size}l${n(-size * 0.3)} ${n(-size * 0.5)}M${x} ${y - size}l${n(size * 0.35)} ${n(-size * 0.5)}M${x} ${n(y - size * 0.8)}l${n(size * 0.5)} ${n(-size * 0.3)}M${x} ${n(y - size * 0.7)}l${n(-size * 0.5)} ${n(-size * 0.3)}`,
+          c.pane,
+          1.1,
+        )
+      : dots(
+          [
+            [x, y - size * 1.25],
+            [x - size * 0.32, y - size * 0.95],
+            [x + size * 0.34, y - size * 0.98],
+          ],
+          color,
+          Number(n(size * 0.8)),
+        ));
+  const roofOf = (color: string) => (snow ? c.snow : color);
+
+  // The Purdue hall across Russell Street: five floors of brick under slate, with stone gables.
+  const hall = [
+    fill('M58 184V112H146V184z M-196 184V108H62V184z', c.hall),
+    fill('M58 112L66 98H146V112z M-196 108L-188 92H52L62 108z', roofOf(c.hallRoof)),
+    fill('M-22 184V108L-12 90L-2 108V184z M52 184V108L57 96L62 108V184z', c.hall),
+    stroke(
+      'M-22 108L-12 90L-2 108M52 108L57 96L62 108M-196 108H-22M-2 108H52M62 112H146',
+      c.stone,
+      1.5,
+    ),
+    ...[116, 128, 140, 152, 164].map((y) => windowRow(left < -30 ? -190 : 1, 142, y, 6, 6.4)),
+    `<path d="M${left < -30 ? -180 : 6} 101H50" stroke="${c.stone}" stroke-width="5" stroke-linecap="butt" stroke-dasharray="6 16"/>`,
+  ];
+  // Further along, only on windows wide enough to show them.
+  const west =
+    left > -200
+      ? []
+      : [
+          farTree(-206, 186, 24),
+          // The white house with the tall porch.
+          fill('M-336 186V132H-218V186z', c.house),
+          fill('M-342 132L-328 118H-226L-212 132z', roofOf(c.houseRoof)),
+          windowRow(-332, -286, 142, 8, 8),
+          windowRow(-332, -286, 162, 8, 8),
+          windowRow(-246, -220, 142, 8, 8),
+          windowRow(-246, -220, 162, 8, 8),
+          fill('M-286 132L-267 119L-248 132z', c.house),
+          stroke(
+            'M-287 132.5L-267 119L-247 132.5z M-283 134V184M-272 134V184M-261 134V184M-250 134V184',
+            c.stone,
+            2,
+          ),
+          farTree(-352, 188, 30),
+        ];
+  const east =
+    right < 396
+      ? []
+      : [
+          farTree(486, 184, 30),
+          fill('M402 184V154H470V184z', c.house),
+          fill('M396 154L408 142H464L476 154z', roofOf(c.houseRoof)),
+          windowRow(410, 466, 164, 7, 10),
+          fill('M508 184V134H604V184z', c.hall),
+          fill('M500 134L526 118H586L612 134z', roofOf(c.hallRoof)),
+          windowRow(516, 600, 146, 7, 12),
+          windowRow(516, 600, 166, 7, 12),
+          farTree(628, 186, 26),
+        ];
+
   const balusters = Array.from({ length: 15 }, (_, i) => `M${73.5 + i * 4} 169V180`).join('');
   const pickets = Array.from({ length: 9 }, (_, i) => `M${30 + i * 4} 185V172`).join('');
 
@@ -400,6 +509,10 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       'fill-rule="evenodd"',
     ),
     fill(`M${left} 176H-40Q60 162 180 170T430 166H${right}V214H${left}z`, lawnFar),
+    ...hall,
+    ...west,
+    ...east,
+    farTree(50, 184, 26, c.blossom),
     fill(`M${left} 186H-40Q80 176 210 182T430 178H${right}V216H${left}z`, lawn),
 
     `<g transform="translate(${MASJID.x} ${MASJID.y}) scale(${MASJID.scale})">${masjid.join('')}</g>`,
