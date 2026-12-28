@@ -163,10 +163,29 @@ describe('TodayScreen', () => {
     expect(screen.queryAllByTestId('rail-solid', { includeHiddenElements: true })).toHaveLength(0);
   });
 
-  it('shows the moon phase, and the weather when it is known', async () => {
+  it('leaves the weather out until it is known', async () => {
     await renderToday();
-    expect(await screen.findByLabelText(/moon, \d+ percent lit$/)).toBeTruthy();
+    await screen.findByLabelText(/^Fajr\. /);
     expect(screen.queryByTestId('weather-chip')).toBeNull();
+  });
+
+  // Sunrise is at 8:08 and sunset at 5:27 on this day.
+  it.each([
+    ['before sunrise', '2026-12-23T12:45:00Z', true],
+    ['after sunrise', '2026-12-23T13:30:00Z', false],
+    ['at midday', '2026-12-23T17:48:00Z', false],
+    ['before sunset', '2026-12-23T22:00:00Z', false],
+    ['after sunset', '2026-12-23T22:45:00Z', true],
+    ['late at night', '2026-12-24T04:00:00Z', true],
+  ])('names the moon only at night: %s', async (_, at, shown) => {
+    jest.setSystemTime(new Date(at));
+    await renderToday();
+    await screen.findByLabelText(/^Fajr\. /);
+    expect(screen.queryAllByLabelText(/moon, \d+ percent lit$/)).toHaveLength(shown ? 1 : 0);
+    if (!shown) return;
+    const page = JSON.stringify(screen.toJSON());
+    const found = ['"prayer-list"', '"moon-chip"', '"skyline"'].map((id) => page.indexOf(id));
+    expect(found).toEqual([...found].sort((a, b) => a - b));
   });
 
   it('shows a weather chip with temperature and conditions', async () => {
@@ -258,7 +277,7 @@ describe('TodayScreen', () => {
     expect(screen.getAllByText('Example notice')).toHaveLength(1);
     const page = JSON.stringify(screen.toJSON());
     const times = ['Wednesday 23 December', '"prayer-list"'];
-    const order = ['"countdown-time"', ...times, '"moon-chip"', '"skyline"'];
+    const order = ['"countdown-time"', ...times, '"skyline"'];
     order.splice(important ? 1 : 3, 0, 'Example notice');
     const found = order.map((text) => page.indexOf(text));
     expect(found).not.toContain(-1);
