@@ -13,7 +13,7 @@ import { SkylineImage } from './SkylineImage';
 /** Clouds thicker than this hide the moon over the masjid. */
 const CLOUDED = 0.85;
 
-/** ISGL's building at the end of a page, with the river running under the tab bar. */
+/** ISGL's building at the end of a page, with the street running under the tab bar. */
 export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | null }) {
   const { palette } = useTheme();
   const { width, height: windowHeight } = useWindowDimensions();
