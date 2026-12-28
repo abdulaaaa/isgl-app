@@ -37,7 +37,7 @@ The nightly sync got HTTP 400 on 2026-12-25 for 2026-12-25 → 2027-01-31 (38 da
 - **Times** are 12-hour wall-clock strings in `data.timezone`, with no date and no offset. We resolve them to instants per day (see [time handling](architecture.md#time-handling)).
 - **Dhuhr** is called `zuhr`.
 - **Jumu'ah**: up to 3 congregations in `iqamah.jummah1..3`. `"N/A"` means that congregation doesn't exist. The values appear on **every** day (they are the current Jumu'ah schedule) and only apply on Fridays. There is **one time per congregation** and no separate khutbah time, so the app labels it "Jumu'ah" and never invents a khutbah time. Dhuhr Iqamah is a separate value and is kept as-is (Dec 2026: Dhuhr Iqamah 1:30 PM vs Jumu'ah 12:45 PM / 1:30 PM).
-- **Hijri** comes from the masjid (e.g. Dec 23 2026 = 14 Rajab 1448). It wins over our calculation wherever it exists; ours is used only for dates outside published data, and is labelled "calculated".
+- **Hijri** comes from the masjid (e.g. Dec 23 2026 = 14 Rajab 1448). It wins over our calculation wherever it exists; ours is used only for dates outside published data, and is labelled "calculated". The Hijri adjustment in Settings then moves either one.
 - **Iqamah changes** happen mid-month (Fajr Iqamah 7:05 → 7:15 AM on Dec 15). Maghrib Iqamah tracks Maghrib + 10 min.
 - **Not provided:** Duha, Islamic midnight, last third, solar noon → computed by the app.
 

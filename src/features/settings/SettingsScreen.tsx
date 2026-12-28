@@ -116,7 +116,8 @@ export function SettingsScreen() {
   const doc = month.status === 'ready' ? month.month : null;
   const lastSync = month.status === 'ready' ? month.lastSyncedAt : null;
   const checkedAt = month.status === 'ready' ? month.checkedAt : null;
-  const hijriToday = formatHijri(hijriFor(today, null, s.hijriOffsetDays));
+  const masjidHijri = doc?.days.find((d) => d.date === today)?.hijri ?? null;
+  const hijriToday = formatHijri(hijriFor(today, masjidHijri, s.hijriOffsetDays));
   const version = Constants.expoConfig?.version;
 
   const replanNow = () => {

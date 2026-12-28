@@ -69,14 +69,31 @@ export function hijriToGregorian(
   }
 }
 
+/** Move a masjid-supplied date by whole days, or null when it is outside the conversion table. */
+function shiftHijri(h: ResolvedHijri, days: number): HijriDate | null {
+  const date = hijriToGregorian(h.year, h.month, h.day, 0);
+  if (date) return calculateHijri(date, days);
+  // The masjid can sight a 30th day in a month our table gives 29: count from the 29th instead.
+  // Moving forward skips no day (the table goes straight to the 1st); moving back lands one later.
+  const last = h.day === 30 ? hijriToGregorian(h.year, h.month, 29, 0) : null;
+  return last ? calculateHijri(last, days > 0 ? days : days + 1) : null;
+}
+
+/**
+ * The Hijri date to show. The masjid's own date is the starting point where it has one, our
+ * calculation otherwise; the user's adjustment moves either. An adjusted date is no longer the
+ * masjid's, so it counts as calculated.
+ */
 export function hijriFor(
   date: string,
   masjid: ResolvedHijri | null,
   offsetDays: number,
 ): HijriDate {
-  if (masjid)
-    return { ...masjid, monthName: normalizeMonthName(masjid.monthName), source: 'masjid' };
-  return calculateHijri(date, offsetDays);
+  if (!masjid) return calculateHijri(date, offsetDays);
+  const shifted = clampOffset(offsetDays) === 0 ? null : shiftHijri(masjid, offsetDays);
+  return (
+    shifted ?? { ...masjid, monthName: normalizeMonthName(masjid.monthName), source: 'masjid' }
+  );
 }
 
 export function hijriMonthGrid(

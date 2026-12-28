@@ -3,12 +3,15 @@ import type { ReactNode } from 'react';
 import { Linking, Platform, Share, Text } from 'react-native';
 
 import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
+import { PERSIST_KEY } from '../../data/persist';
 import { MASJID } from '../../config/masjid';
+import { localDateOf, monthOf } from '../../domain/time';
 import { ensurePermission } from '../../notifications/permissions';
 import { replan } from '../../notifications/replan';
 import { remindersSupported } from '../../notifications/support';
 import { ICONS } from '../../ui/Icon';
 import { getDefaults, useSettings } from '../../state/settings';
+import { appStorage } from '../../state/storage';
 import { dark, ThemeProvider, useTheme } from '../../ui/theme';
 import { SettingsScreen } from './SettingsScreen';
 
@@ -47,8 +50,10 @@ function SchemeProbe() {
   return <Text testID="scheme">{useTheme().palette.name}</Text>;
 }
 
-async function setup() {
-  const { W } = wrapper(fakeSource({ '2026-12': makeMonth('2026-12', [23]) }));
+async function setup(
+  months: Parameters<typeof fakeSource>[0] = { '2026-12': makeMonth('2026-12', [23]) },
+) {
+  const { W } = wrapper(fakeSource(months));
   const Wrap = ({ children }: { children: ReactNode }) => (
     <ThemeFromStore>
       <W>{children}</W>
@@ -150,6 +155,18 @@ describe('SettingsScreen', () => {
     expect(hijri()).not.toBe(before);
     for (let i = 0; i < 6; i++) await fireEvent.press(screen.getByTestId('stepper-hijri-dec'));
     expect(useSettings.getState().hijriOffsetDays).toBe(-2);
+  });
+
+  it('the hijri preview starts from the date the masjid publishes for today', async () => {
+    const today = localDateOf(new Date(), MASJID.timeZone);
+    const month = monthOf(today);
+    // Earlier tests save their own version of this month; start without it.
+    appStorage.remove(PERSIST_KEY);
+    // The fixture says 10 Rajab 1448, whatever today is.
+    await setup({ [month]: makeMonth(month, [Number(today.slice(8, 10))]) });
+    expect(await screen.findByText('Today: 10 Rajab 1448')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('stepper-hijri-inc'));
+    expect(screen.getByText('Today: 11 Rajab 1448')).toBeTruthy();
   });
 
   it('night convention updates the store', async () => {

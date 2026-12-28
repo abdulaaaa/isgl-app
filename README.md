@@ -28,7 +28,7 @@ The app of the **Islamic Society of Greater Lafayette** (1022 1st Street, West L
 - **Add to your calendar**: subscribe in Google, Apple or Outlook Calendar to a live feed of ISGL's times. The calendar updates itself when a time changes, so there's nothing to copy each month.
 - Works offline from the last saved schedule, and says so when the data is old.
 
-Official times come from ISGL's Masjidal account. The app never substitutes a calculated time for an official Athan or Iqamah. Values the app calculates itself (Duha, Islamic midnight, last third, Hijri dates when the masjid gives none) are labelled "calculated".
+Official times come from ISGL's Masjidal account. The app never substitutes a calculated time for an official Athan or Iqamah. Values the app calculates itself (Duha, Islamic midnight, last third, Hijri dates when the masjid gives none or you adjust them) are labelled "calculated".
 
 Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. Each Jumu'ah uses the sheet's column of the same name ("1st Jumu'ah", "2nd Jumu'ah"), and an empty cell shows "Unknown". A "Khutbah Topic" shows under both; without one the app doesn't mention a topic. Opening the app re-reads the sheet (at most once a minute for everyone together), so a sheet edit shows up within a minute or two. The nightly sync reads it too.
 

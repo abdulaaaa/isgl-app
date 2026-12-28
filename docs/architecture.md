@@ -112,7 +112,7 @@ Giving links, Sunday School, documents, the magazine, announcements and the team
 
 - **Duha** is sunrise + offset (default 20 min, 10 to 30 in Settings).
 - **Islamic midnight** and **the last third** use Maghrib to Fajr by default; Sunset to Sunrise is an option.
-- **Hijri** uses Umm al-Qura with an adjustment of −2 to +2 days. The masjid's own Hijri date always wins.
+- **Hijri** uses Umm al-Qura with an adjustment of −2 to +2 days. The masjid's own Hijri date is the starting point where it publishes one, our calculation otherwise. The adjustment moves both, on every screen; an adjusted date is labelled "calculated".
 
 All of these are labelled "calculated" in the UI.
 
