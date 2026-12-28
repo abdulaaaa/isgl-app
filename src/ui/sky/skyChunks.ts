@@ -1,5 +1,3 @@
-// The web build's two late downloads, used by LazySky.web. Kept to the bare `import()` calls:
-// Metro splits these into separate chunks, and Jest (which cannot run `import()`) replaces them.
-
-export const importCanvasKit = () => import('@shopify/react-native-skia/lib/module/web');
-export const importSky = () => import('./Sky');
+// The web build's late download, used by LazySky.web. Kept to the bare `import()` call: Metro
+// splits it into its own chunk, and Jest (which cannot run `import()`) replaces it.
+export const importSkia = () => import('./skia');
