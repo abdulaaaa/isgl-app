@@ -135,6 +135,10 @@ Time changes (`src/notifications/timeChanges.ts`, on by default, "When times cha
 
 `src/notifications/foreground.ts` sets the notification handler, so a reminder that fires while the app is open is still shown.
 
+## The masjid and campus drawing
+
+`src/ui/skyline/drawing.ts` returns five still SVG layers: the far campus, the masjid, the trees behind, the gazebo and street, and the tree in front. The far campus rises a little as Today is scrolled to its end, and the tree layers sway. On the web that is CSS (`SkylineImage.web.tsx`); on phones it is Reanimated and Skia (`SkylineImage.tsx`), and only the small tree layers are redrawn, only while they are in sight. Both stay still when reduce motion is on. Compass directions come from OpenStreetMap; the comment at the top of `drawing.ts` says what was moved to fit.
+
 ## Web preview
 
 The page starts without Skia: `public/index.html` shows a logo until the app is ready, the sky starts as a CSS gradient, and `src/ui/sky/LazySky.web.tsx` then loads CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) and fades the Skia sky in. `scripts/check-web-bundle.js` fails the web build if Skia returns to the first download or it grows too big. Web icons come from a small subset font (`src/ui/Icon.web.tsx`). `src/data/demoSource.ts` is a dev-only source fed by the recorded fixture.

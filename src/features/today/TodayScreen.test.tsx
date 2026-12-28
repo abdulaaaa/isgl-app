@@ -27,6 +27,11 @@ jest.mock('expo-symbols', () => {
   const { View: MockView } = require('react-native');
   return { SymbolView: (props: object) => <MockView testID="symbol" {...props} /> };
 });
+// The skyline's trees only move while this tab is in front.
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useIsFocused: () => true,
+}));
 const mockWeather = { current: null as null | Record<string, unknown> };
 jest.mock('../../hooks/useWeather', () => ({ useWeather: () => mockWeather.current }));
 
