@@ -1,20 +1,31 @@
 import { useMemo } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
+import type { Crowd } from '../../domain/crowd';
 import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
 import { moonTerminator, placeMoon, skyMoonRadius } from '../sky/geometry';
 import { lookForWeather } from '../sky/weatherLook';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../tabs';
 import { useTheme } from '../theme';
-import { MOON_RADIUS, skylineHeight, skylineSvg } from './drawing';
+import { MOON_RADIUS, skylineHeight, skylineLayers } from './drawing';
 import { SkylineImage } from './SkylineImage';
 
 /** Clouds thicker than this hide the moon over the masjid. */
 const CLOUDED = 0.85;
+/** Cars park elsewhere every time the app is opened, and stay put for as long as it is open. */
+const CARS = Math.floor(Math.random() * 2 ** 32);
 
 /** ISGL's building at the end of a page, with the street running under the tab bar. */
-export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | null }) {
+export function Skyline({
+  sky,
+  weather,
+  crowd,
+}: {
+  sky: SkyState;
+  weather: Weather | null;
+  crowd: Crowd;
+}) {
   const { palette } = useTheme();
   const { width, height: windowHeight } = useWindowDimensions();
   const below = useTabBarClearance();
@@ -35,16 +46,18 @@ export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | nu
       ? moonTerminator(moon.illumination, moon.waxing, MOON_RADIUS).path
       : '';
   const snow = weather?.condition === 'snow';
-  const svg = useMemo(
+  const layers = useMemo(
     () =>
-      skylineSvg({
+      skylineLayers({
         phase,
         snow,
         moon: lit ? { path: lit, color: palette.moon } : null,
         width,
         below,
+        cars: CARS,
+        crowd,
       }),
-    [phase, snow, lit, palette.moon, width, below],
+    [phase, snow, lit, palette.moon, width, below, crowd],
   );
   const height = skylineHeight(width, below);
   return (
@@ -56,7 +69,7 @@ export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | nu
       aria-hidden
       style={{ width, height, marginTop: 'auto' }}
     >
-      <SkylineImage svg={svg} width={width} height={height} />
+      <SkylineImage layers={layers} width={width} height={height} />
     </View>
   );
 }
