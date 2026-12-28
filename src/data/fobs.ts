@@ -20,7 +20,7 @@ import { callFunction, onSignedOut, useAuth } from '../auth';
 
 const ROOT = 'fobs';
 /** How often an open request is checked while its screen is showing. */
-export const OPEN_REQUEST_POLL_MS = 60_000;
+const OPEN_REQUEST_POLL_MS = 60_000;
 
 const OPEN = ['pending', 'ready'];
 

@@ -22,16 +22,20 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 
 ## App layers (`src/`)
 
-| Layer            | What it holds                                                                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Services, Settings; plus `day/[date]` and `access/`; `jumuah` only sends old links to Today). |
-| `features/`      | Screens and their pure view-models (`today`, `month`, `calendar`, `day`, `access`, `access-admin`, `services-admin`, `settings`).                    |
-| `domain/`        | Pure logic with no React: time-zone resolution (`time.ts`), countdown/timeline, calculated extra times, Hijri and occasions, sky state.              |
-| `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`.                                               |
-| `auth/`          | Google sign-in and calls to the callable functions. Firebase Auth loads only when the Services tab needs it.                                         |
-| `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.                            |
-| `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                                      |
-| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), the Skia sky, and `skyline/`: ISGL's building at the end of Today.         |
+| Layer            | What it holds                                                                                                                                                                       |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Services, Settings; plus `day/[date]`, `access/` and `display`; `jumuah` only sends old links to Today).                     |
+| `features/`      | Screens and their pure view-models. `access` is what members see under Services; `access-admin`, `services-admin`, `info-admin` and `lists` are for managers.                       |
+| `domain/`        | Pure logic with no React: time zones (`time.ts`), countdown, calculated times, Hijri and occasions, sky state, weather, how busy the masjid is (`crowd.ts`), and the calendar feed. |
+| `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`, and the callable functions' queries.                                         |
+| `hooks/`         | The clock, sky, weather and events as React hooks.                                                                                                                                  |
+| `auth/`          | Google sign-in and calls to the callable functions. Firebase Auth loads only when the Services tab needs it.                                                                        |
+| `notifications/` | Planner (pure), scheduler (only touches its own requests), permission, background top-up, and the sync hook that replans.                                                           |
+| `state/`         | Zustand settings persisted to MMKV, validated with zod and migrated by version.                                                                                                     |
+| `config/`        | Facts about the masjid (address, coordinates, time zone) and Purdue's academic dates.                                                                                               |
+| `ui/`            | Theme tokens, light, dark and 11 sky palettes (WCAG AA checked in tests), form fields, the Skia sky, and `skyline/`: ISGL's building at the end of Today.                           |
+
+A file ending in `.web.ts` or `.web.tsx` replaces the one beside it on the web.
 
 ## Key fobs and visitor access
 
@@ -137,8 +141,32 @@ Time changes (`src/notifications/timeChanges.ts`, on by default, "When times cha
 
 ## The masjid and campus drawing
 
-`src/ui/skyline/drawing.ts` returns five still SVG layers: the far campus, the masjid, the trees behind, the gazebo and street, and the tree in front. The far campus rises a little as it scrolls into view, and the tree layers sway. On the web that is CSS (`SkylineImage.web.tsx`); on phones it is Reanimated and Skia (`SkylineImage.tsx`), and only the small tree layers are redrawn, only while they are in sight. Both stay still when reduce motion is on. Compass directions come from OpenStreetMap; the comment at the top of `drawing.ts` says what was moved to fit. The parked cars are in `cars.ts`, one entry each for shape and paint. `park()` picks new places every time the app is opened and never blocks the driveway. How many are there follows the prayer times (`crowdAt()` in `src/domain/crowd.ts`): most at Maghrib, Isha and Jumu'ah, some at Dhuhr and Asr, very few at Fajr, and at night only the two that never leave plus the odd other car.
+The drawing in `src/ui/skyline/` is SVG text, so phones and the web show the same picture.
 
-## Web preview
+![The Today page on a wide screen, with the masjid and the campus around it](images/wide.jpg)
 
-The page starts without Skia: `public/index.html` shows a logo until the app is ready, the sky starts as a CSS gradient, and `src/ui/sky/LazySky.web.tsx` then loads CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) and fades the Skia sky in. Skia and Reanimated share that one late chunk (`src/ui/sky/skia.ts`), so anything shown before the sky animates with CSS on the web: see `src/ui/motion` and `DigitColumn.web.tsx`. `scripts/preload-web.js` lists the fonts and the first page's scripts in `index.html`, so they download alongside the main scripts. `scripts/check-web-bundle.js` fails the web build if Skia or Reanimated returns to the first download or it grows too big. The web uses smaller copies of the fonts, made by `scripts/make-web-fonts.js`. Web icons come from a small subset font (`src/ui/Icon.web.tsx`). `src/data/demoSource.ts` is a dev-only source fed by the recorded fixture.
+| File                                                 | What it does                                                          |
+| ---------------------------------------------------- | --------------------------------------------------------------------- |
+| `drawing.ts`                                         | Puts the layers together; draws the ground, the gazebo and the street |
+| `masjid.ts`                                          | The masjid                                                            |
+| `campus.ts`                                          | Honors College, Windsor, Mackey and the other neighbours              |
+| `cars.ts`                                            | The parked cars, and where they park                                  |
+| `colors.ts`                                          | The colours by day, at golden hour and at night                       |
+| `brush.ts`                                           | The shapes all of these are made of                                   |
+| `motion.ts`, `SkylineScroll.tsx`, `SkylineImage.tsx` | Movement, and showing it on screen                                    |
+
+- **Layers:** five still pictures, back to front: the far campus, the masjid, the trees behind, the gazebo and street, and the tree in front. The far campus rises a little as it scrolls into view, and the tree layers sway. On the web that is CSS (`SkylineImage.web.tsx`); on phones it is Reanimated and Skia, and only the small tree layers are redrawn, only while they are in sight. Everything stays still when reduce motion is on.
+- **Places:** compass directions come from OpenStreetMap. The comment at the top of `drawing.ts` says what was moved to fit.
+- **Cars:** `park()` picks new places every time the app is opened and never blocks the driveway. How many are there follows the prayer times (`crowdAt()` in `src/domain/crowd.ts`): most at Maghrib, Isha and Jumu'ah, some at Dhuhr and Asr, very few at Fajr, and almost none at night. The code ships to everyone, so it holds shapes and colours only: never a plate, a model or a name.
+
+## Web version
+
+The first download is kept small so the page opens quickly on a slow phone.
+
+1. `public/index.html` shows a logo until the app is ready. `scripts/preload-web.js` lists the fonts and the first page's scripts there, so they download alongside the main scripts.
+2. The sky starts as a CSS gradient. `src/ui/sky/LazySky.web.tsx` then loads CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) and fades the Skia sky in.
+3. Skia and Reanimated share that one late chunk (`src/ui/sky/skia.ts`), so anything shown before the sky animates with CSS on the web: see `src/ui/motion` and `DigitColumn.web.tsx`.
+
+`scripts/check-web-bundle.js` fails the web build if Skia or Reanimated returns to the first download, or if it grows too big. The web uses smaller copies of the fonts, made by `scripts/make-web-fonts.js`, and a small icon font with only the icons it needs (`src/ui/Icon.web.tsx`).
+
+`src/data/demoSource.ts` is a source for development only, fed by recorded times.

@@ -2,7 +2,7 @@ import * as SunCalc from 'suncalc';
 
 import { MASJID } from '../config/masjid';
 import { skyPalettes, type SkyPhase } from '../ui/theme/palettes';
-import { getSkyState, paletteForPhase, skyDebug } from './sky';
+import { getSkyState, skyDebug } from './sky';
 import type { SkyInput } from './sky';
 import { wallTimeToInstant } from './time';
 
@@ -143,13 +143,7 @@ describe('sun and moon data', () => {
   });
 });
 
-describe('palette and scheduling', () => {
-  it('paletteForPhase returns the skyPalettes entry', () => {
-    for (const p of Object.keys(skyPalettes) as SkyPhase[]) {
-      expect(paletteForPhase(p)).toBe(skyPalettes[p]);
-    }
-  });
-
+describe('scheduling', () => {
   it('nextPhaseChangeAt is in the future within 24h', () => {
     const now = new Date('2026-12-23T17:00:00Z');
     const next = at(now).nextPhaseChangeAt!;

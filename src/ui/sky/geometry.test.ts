@@ -1,5 +1,4 @@
 import {
-  arcPoint,
   moonCraters,
   moonPosition,
   moonTerminator,
@@ -84,27 +83,6 @@ describe('seededStars', () => {
       expect(s.y).toBeGreaterThanOrEqual(0);
       expect(s.y).toBeLessThanOrEqual((300 * 2) / 3);
       expect(Number.isInteger(s.cycles)).toBe(true);
-    }
-  });
-});
-
-describe('arcPoint', () => {
-  it('runs left to right, peaking in the middle', () => {
-    const a = arcPoint(0, 400, 100);
-    const m = arcPoint(0.5, 400, 100);
-    const b = arcPoint(1, 400, 100);
-    expect(a.x).toBeLessThan(m.x);
-    expect(m.x).toBeLessThan(b.x);
-    expect(m.y).toBeLessThan(a.y);
-    expect(a.y).toBeCloseTo(b.y);
-  });
-  it('stays inside the box', () => {
-    for (let t = 0; t <= 1; t += 0.1) {
-      const p = arcPoint(t, 400, 100);
-      expect(p.x).toBeGreaterThanOrEqual(0);
-      expect(p.x).toBeLessThanOrEqual(400);
-      expect(p.y).toBeGreaterThanOrEqual(0);
-      expect(p.y).toBeLessThanOrEqual(100);
     }
   });
 });

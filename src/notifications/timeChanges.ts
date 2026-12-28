@@ -20,7 +20,7 @@ export const PRAYER_LABEL: Record<PrayerName, string> = {
 };
 
 /** Heads-ups fire at this masjid-local time on the evening before the change. */
-export const HEADS_UP_WALL_TIME = '20:00';
+const HEADS_UP_WALL_TIME = '20:00';
 
 export interface TimeChange {
   /** "Fajr Iqamah" or "1st Jumu'ah". */
@@ -43,13 +43,13 @@ const wallFmt = new Intl.DateTimeFormat('en-US', {
 });
 
 /** "06:40" in the masjid zone. */
-export function wallOf(at: Date): string {
+function wallOf(at: Date): string {
   const p = Object.fromEntries(wallFmt.formatToParts(at).map((x) => [x.type, x.value]));
   return `${String(Number(p.hour) % 24).padStart(2, '0')}:${p.minute}`;
 }
 
 /** "6:40 AM" from "06:40". */
-export function to12h(t: string): string {
+function to12h(t: string): string {
   const [h, m] = t.split(':').map(Number) as [number, number];
   return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
@@ -175,7 +175,7 @@ const dayFmt = new Intl.DateTimeFormat('en-US', {
 });
 const dayLabel = (date: string) => dayFmt.format(new Date(`${date}T12:00:00Z`));
 
-export const MAX_REVISIONS_LISTED = 3;
+const MAX_REVISIONS_LISTED = 3;
 
 export function revisionNotice(revs: Revision[]): { title: string; body: string } {
   const listed = revs

@@ -24,10 +24,10 @@ export type MemberDeps = NotifyDeps & { newSalt: () => string };
 /** A form the app would not have sent. */
 export class BadInput extends Error {}
 
-export const MAX_OPEN_SPACE_REQUESTS = 5;
+const MAX_OPEN_SPACE_REQUESTS = 5;
 const SCRUB_BATCH = 100;
 
-export const memberEvent = (
+const memberEvent = (
   r: ServiceRequest,
   type: NewEvent['type'],
   at: number,

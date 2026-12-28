@@ -7,7 +7,7 @@ export type Appearance = 'auto' | 'light' | 'dark';
 
 export type Theme = { palette: Palette; tokens: Tokens; type: TypeScale };
 
-export function resolvePalette(appearance: Appearance, skyPhase: SkyPhase): Palette {
+function resolvePalette(appearance: Appearance, skyPhase: SkyPhase): Palette {
   if (appearance === 'light') return light;
   if (appearance === 'dark') return dark;
   return skyPalettes[skyPhase];

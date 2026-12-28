@@ -1,6 +1,6 @@
 import { normalize } from './normalize';
 import { prayerCalendarReply } from './prayerCalendar';
-import { MemoryStore } from './sync';
+import { MemoryStore } from './scheduleStore.testutil';
 import { loadFixture } from '../test/fixtures';
 
 const NOW = new Date('2026-12-10T17:00:00Z');

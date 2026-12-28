@@ -12,7 +12,7 @@ Thank you for helping ISGL. Students and first-time contributors are welcome: th
 
 ## Setup
 
-Node 22+, then `npm install` (and `npm install` in `functions/` for backend work). See the README for running the app.
+Node 22+, then `npm install` (and `npm install` in `functions/` for backend work). See [docs/development.md](docs/development.md) for running the app, its settings and common errors, and [docs/architecture.md](docs/architecture.md) for how it works.
 
 ## Workflow
 

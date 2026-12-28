@@ -17,7 +17,7 @@ export type NotifyDeps = {
 };
 
 /** Everyone who looks after an area. The app's own list outranks the portal, as for access. */
-export async function managersOf(deps: NotifyDeps, area: ManagerArea): Promise<string[]> {
+async function managersOf(deps: NotifyDeps, area: ManagerArea): Promise<string[]> {
   const [listed, portal] = await Promise.all([deps.store.allManagers(), deps.allPortalAccess()]);
   const emails = new Set<string>();
   for (const access of typeof portal === 'object' && portal !== null ? Object.values(portal) : []) {

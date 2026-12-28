@@ -436,7 +436,6 @@ export const OwnEventSchema = z
     listPublicly: z.boolean(),
   })
   .superRefine(slotProblems);
-export type OwnEvent = z.infer<typeof OwnEventSchema>;
 
 const CaseFormSchema = z
   .strictObject({

@@ -34,9 +34,9 @@ import { Snow } from './weather/Snow';
 import { lookForWeather } from './weatherLook';
 
 /** Length of the shared clock loop. Twinkle cycles are whole numbers per loop. */
-export const SKY_CLOCK_MS = 120_000;
+const SKY_CLOCK_MS = 120_000;
 /** The clock is written at most every 50 ms (about 20 fps). */
-export const SKY_TICK_MS = 50;
+const SKY_TICK_MS = 50;
 
 const STAR_LEVEL: Record<SkyPhase, number> = {
   preDawn: 0.9,

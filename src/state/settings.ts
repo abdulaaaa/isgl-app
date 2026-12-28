@@ -38,7 +38,7 @@ const prayerNotification = z.object({
   iqamahLeadMinutes: lead,
 });
 
-export const settingsSchema = z.object({
+const settingsSchema = z.object({
   appearance: z.enum(['auto', 'light', 'dark']),
   hijriOffsetDays: z.number().int().min(-2).max(2),
   duhaOffsetMinutes: z.number().int().min(10).max(30),
