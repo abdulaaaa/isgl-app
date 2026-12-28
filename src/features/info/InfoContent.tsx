@@ -1,5 +1,6 @@
-// What the masjid tells people: giving, Sunday School, documents, magazine, team, announcements.
-import type { ReactNode } from 'react';
+// What opens under each information row on Services: giving, Sunday School, documents, magazine,
+// team, announcements and the student association.
+import { Fragment, type ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
 
 import { siteOf, currentAnnouncements, type PublishedContent } from '../../../shared/content';
@@ -10,10 +11,8 @@ import { localDateOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { Button, Notice } from '../../ui/form';
 import { Glass } from '../../ui/Glass';
-import { ScreenHeader } from '../../ui/ScreenHeader';
-import { fontFamily, tokens, useTheme } from '../../ui/theme';
-import { Loading, Page } from '../access-admin/parts';
-import { RowGroup } from '../access/rows';
+import { fontFamily, useTheme } from '../../ui/theme';
+import { Loading } from '../access-admin/parts';
 import { TextLink } from '../access/parts';
 import { LinkRow } from '../settings/controls';
 import {
@@ -21,7 +20,6 @@ import {
   groupBy,
   hasPage,
   newestFirst,
-  PAGES,
   teamGroups,
   termRows,
   type InfoPage,
@@ -32,14 +30,27 @@ import {
 const openSite = (url: string) =>
   siteOf(url) ? Linking.openURL(url).catch(() => undefined) : undefined;
 
-const card = { marginHorizontal: 16, marginTop: 16, padding: 20, gap: 12 } as const;
+const block = { paddingHorizontal: 20, paddingVertical: 12, gap: 12 } as const;
+
+/** A small heading inside an open row. */
+function Heading({ children }: { children: string }) {
+  const { palette, type } = useTheme();
+  return (
+    <Text
+      accessibilityRole="header"
+      style={[type.overline, { color: palette.inkMuted, paddingHorizontal: 20, paddingTop: 12 }]}
+    >
+      {children}
+    </Text>
+  );
+}
 
 function Give({ links }: { links: PublishedContent['links'] }) {
   const { palette, type } = useTheme();
   return links
     .filter((l) => l.group === 'give')
     .map((l) => (
-      <Glass key={l.id} style={card}>
+      <View key={l.id} style={block}>
         <View style={{ gap: 4 }}>
           <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
             {l.label}
@@ -54,7 +65,7 @@ function Give({ links }: { links: PublishedContent['links'] }) {
           hint={l.label}
           onPress={() => void openSite(l.url)}
         />
-      </Glass>
+      </View>
     ));
 }
 
@@ -67,35 +78,34 @@ function School({ school: s }: { school: NonNullable<PublishedContent['school']>
   return (
     <>
       {s.timing || s.year ? (
-        <Glass style={[card, { gap: 4 }]}>
+        <View style={[block, { gap: 4 }]}>
           {s.year ? (
             <Text style={[type.callout, { color: palette.inkMuted }]}>{s.year}</Text>
           ) : null}
           {s.timing ? (
             <Text style={[type.headline, { color: palette.ink }]}>{s.timing}</Text>
           ) : null}
-        </Glass>
+        </View>
       ) : null}
       {terms.map((t) => (
-        <RowGroup key={t.title} title={t.title}>
+        <Fragment key={t.title}>
+          <Heading>{t.title}</Heading>
           {t.rows.map((r) => (
             <View
               key={r.label}
               style={{
                 paddingHorizontal: 20,
-                paddingVertical: 12,
+                paddingVertical: 8,
                 gap: 2,
-                borderBottomWidth: tokens.hairline,
-                borderBottomColor: palette.glassBorder,
               }}
             >
               <Text style={[type.callout, { color: palette.inkMuted }]}>{r.label}</Text>
               <Text style={[type.body, { color: palette.ink }]}>{r.value}</Text>
             </View>
           ))}
-        </RowGroup>
+        </Fragment>
       ))}
-      <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}>
+      <View style={block}>
         {s.registerUrl ? (
           <Button
             icon="external"
@@ -118,7 +128,8 @@ function School({ school: s }: { school: NonNullable<PublishedContent['school']>
 
 function Documents({ documents }: { documents: PublishedContent['documents'] }) {
   return groupBy(documents, (d) => d.category || 'General').map((g) => (
-    <RowGroup key={g.title} title={g.title}>
+    <Fragment key={g.title}>
+      <Heading>{g.title}</Heading>
       {g.items.map((d) => (
         <LinkRow
           key={d.id}
@@ -129,39 +140,34 @@ function Documents({ documents }: { documents: PublishedContent['documents'] }) 
           accessibilityLabel={d.title}
         />
       ))}
-    </RowGroup>
+    </Fragment>
   ));
 }
 
 function Magazine({ issues }: { issues: PublishedContent['issues'] }) {
-  return (
-    <RowGroup title="Issues">
-      {newestFirst(issues).map((i) => (
-        <LinkRow
-          key={i.id}
-          icon="magazine"
-          label={i.title}
-          detail={dayText(i.date)}
-          url={i.url}
-          accessibilityLabel={i.title}
-        />
-      ))}
-    </RowGroup>
-  );
+  return newestFirst(issues).map((i) => (
+    <LinkRow
+      key={i.id}
+      icon="magazine"
+      label={i.title}
+      detail={dayText(i.date)}
+      url={i.url}
+      accessibilityLabel={i.title}
+    />
+  ));
 }
 
 function Team({ team }: { team: PublishedContent['team'] }) {
   const { palette, type } = useTheme();
   return teamGroups(team).map((g) => (
-    <RowGroup key={g.title} title={g.title}>
+    <Fragment key={g.title}>
+      <Heading>{g.title}</Heading>
       {g.items.map((p) => (
         <View
           key={p.id}
           style={{
             paddingHorizontal: 20,
-            paddingVertical: 12,
-            borderBottomWidth: tokens.hairline,
-            borderBottomColor: palette.glassBorder,
+            paddingVertical: 8,
           }}
         >
           <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
@@ -173,31 +179,26 @@ function Team({ team }: { team: PublishedContent['team'] }) {
           {p.email ? <TextLink label={p.email} url={`mailto:${p.email}`} /> : null}
         </View>
       ))}
-    </RowGroup>
+    </Fragment>
   ));
 }
 
 function Msa() {
-  return (
-    <RowGroup title="Links">
-      {MSA_LINKS.map((l) => (
-        <LinkRow key={l.url} {...l} accessibilityLabel={`Purdue MSA: ${l.label}`} />
-      ))}
-    </RowGroup>
-  );
+  return MSA_LINKS.map((l) => (
+    <LinkRow key={l.url} {...l} accessibilityLabel={`Purdue MSA: ${l.label}`} />
+  ));
 }
 
-export function AnnouncementCard({
+function AnnouncementText({
   announcement: a,
   lines,
 }: {
   announcement: OpenAnnouncement;
-  /** Shows only this many lines of the message. */
   lines?: number;
 }) {
   const { palette, type } = useTheme();
   return (
-    <Glass style={card} testID="announcement">
+    <>
       <View style={{ gap: 4 }}>
         <Text
           style={[type.overline, { color: a.important ? palette.danger : palette.inkMuted }]}
@@ -220,11 +221,23 @@ export function AnnouncementCard({
           onPress={() => void openSite(a.linkUrl)}
         />
       ) : null}
+    </>
+  );
+}
+
+/** An announcement on a card of its own, for Today. `lines` cuts a long message short. */
+export function AnnouncementCard(props: { announcement: OpenAnnouncement; lines?: number }) {
+  return (
+    <Glass
+      style={{ marginHorizontal: 16, marginTop: 16, padding: 20, gap: 12 }}
+      testID="announcement"
+    >
+      <AnnouncementText {...props} />
     </Glass>
   );
 }
 
-export function InfoScreen({ page }: { page: InfoPage }) {
+export function InfoContent({ page }: { page: InfoPage }) {
   const { content: c, status, retry } = usePublicContent();
   const today = localDateOf(useNow(60_000), MASJID.timeZone);
   let body: ReactNode;
@@ -248,13 +261,10 @@ export function InfoScreen({ page }: { page: InfoPage }) {
   else if (page === 'team') body = <Team team={c.team} />;
   else {
     body = currentAnnouncements(c.announcements, today).map((a) => (
-      <AnnouncementCard key={a.id} announcement={a} />
+      <View key={a.id} style={block}>
+        <AnnouncementText announcement={a} />
+      </View>
     ));
   }
-  return (
-    <Page>
-      <ScreenHeader title={PAGES[page].label} overline={PAGES[page].detail} inset={false} />
-      {body}
-    </Page>
-  );
+  return <View style={{ paddingBottom: 8 }}>{body}</View>;
 }

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 
 import type { AuthState } from '../../auth';
 import { FAKE_TIMER_OPTS, makeWrap } from '../day/screenTestUtil.testutil';
-import BookingsScreen from './BookingsScreen';
+import { Bookings } from './Bookings';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 jest.mock('@react-native-community/netinfo', () =>
@@ -60,7 +60,7 @@ it('marks the days with bookings, lists one day and opens a request', async () =
     bookings: month === '2027-01' ? [booking, older] : [],
     portalChecked: true,
   }));
-  await render(<BookingsScreen />, { wrapper: makeWrap() });
+  await render(<Bookings />, { wrapper: makeWrap() });
   await screen.findByText('Nothing booked.');
   await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
   await screen.findByText('2 bookings this month. Tap a day.');
@@ -74,6 +74,6 @@ it('marks the days with bookings, lists one day and opens a request', async () =
 
 it('says when the older portal could not be read', async () => {
   mockCall.mockResolvedValue({ bookings: [], portalChecked: false });
-  await render(<BookingsScreen />, { wrapper: makeWrap() });
+  await render(<Bookings />, { wrapper: makeWrap() });
   expect(await screen.findByText(/older portal\u2019s bookings could not be read/)).toBeTruthy();
 });

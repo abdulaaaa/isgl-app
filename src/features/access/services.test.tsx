@@ -243,6 +243,20 @@ describe('feedback', () => {
     });
   });
 
+  it('is one form, which keeps what was typed when the subject changes', async () => {
+    await open('general');
+    await screen.findByText('What is it about?');
+    await type('What would you like to tell us?', 'Thank you');
+    await choose('Jumu\u2019ah');
+    await choose('First Jumu\u2019ah');
+    expect(screen.getByLabelText('What went well, or could be better?').props.value).toBe(
+      'Thank you',
+    );
+    await press('Send');
+    await sent();
+    expect(forms()).toMatchObject([{ kind: 'friday', session: 'first', details: 'Thank you' }]);
+  });
+
   it('needs a name once they choose to share', async () => {
     mockAuth = { status: 'signedOut' };
     await open('general');
@@ -301,7 +315,7 @@ describe('on the Services tab', () => {
   it('offers every form, signed in or not', async () => {
     mockAuth = { status: 'signedOut' };
     await show();
-    for (const kind of ['maintenance', 'space', 'volunteer', 'friday', 'general']) {
+    for (const kind of ['maintenance', 'space', 'volunteer', 'general']) {
       expect(screen.getByTestId(`link:/access/service?kind=${kind}`)).toBeOnTheScreen();
     }
   });
