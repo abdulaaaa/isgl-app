@@ -7,7 +7,11 @@ const { gzipSync } = require('node:zlib');
 const MAX_INITIAL_KB = 640;
 const dist = process.argv[2] ?? 'dist';
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
-const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);
+// Page scripts that preload-web.js asks for early are part of the first download too.
+const scripts = [
+  ...html.matchAll(/<script[^>]+src="([^"]+)"/g),
+  ...html.matchAll(/<link rel="preload" as="script" href="([^"]+)"/g),
+].map((m) => m[1]);
 if (scripts.length === 0) throw new Error(`No scripts found in ${dist}/index.html`);
 
 const problems = [];
