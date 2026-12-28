@@ -5,12 +5,14 @@ import { Linking } from 'react-native';
 import {
   DEFAULT_CONTENT,
   published,
+  siteOf,
   type Content,
   type ContentState,
   type PublishedContent,
   type Section,
 } from '../../../shared/content';
 import type { AuthState } from '../../auth';
+import { MSA_LINKS } from '../../config/msa';
 import { PERSIST_KEY, validatePersistedClient } from '../../data/persist';
 import { fakeSource } from '../../data/testUtils';
 import { appStorage } from '../../state/storage';
@@ -120,10 +122,21 @@ describe('pages', () => {
   });
 
   it('shows only the school dates there are', async () => {
-    await show(<InfoScreen page="school" />);
-    await screen.findByText('Sep 13, 2026 to Dec 31, 2026');
+    const fall = { ...DEFAULT_CONTENT.school.fall, starts: '2026-09-13', ends: '2026-12-15' };
+    await show(
+      <InfoScreen page="school" />,
+      publish({ school: { ...DEFAULT_CONTENT.school, fall } }),
+    );
+    await screen.findByText('Sep 13, 2026 to Dec 15, 2026');
     expect(screen.queryByText('Spring')).toBeNull();
-    await press('Register online');
+  });
+
+  it('sends people to ISGL\u2019s own page for the school\u2019s dates and fees', async () => {
+    await show(<InfoScreen page="school" />);
+    await screen.findByText('Every Sunday at the masjid');
+    expect(screen.queryByText(/20\d\d/)).toBeNull();
+    expect(screen.getByText('Email ieb@masjidisgl.org')).toBeTruthy();
+    await press('Dates, fees and registration');
     expect(open).toHaveBeenCalledWith('https://www.masjidisgl.org/ieb');
   });
 
@@ -149,6 +162,17 @@ describe('pages', () => {
   });
 });
 
+describe('Purdue MSA', () => {
+  it('lists its links, even when the masjid\u2019s own content can\u2019t be loaded', async () => {
+    await show(<InfoScreen page="msa" />, new Error('offline'));
+    for (const l of MSA_LINKS) {
+      expect(l.url.startsWith('mailto:') || siteOf(l.url)).toBeTruthy();
+      await fireEvent.press(await screen.findByLabelText(`Purdue MSA: ${l.label}`));
+      expect(open).toHaveBeenLastCalledWith(l.url);
+    }
+  });
+});
+
 describe('ways in', () => {
   it('lists only the pages that have something', async () => {
     const { source } = await show(<InfoRows />, publish({ announcements: [news('a')] }));
@@ -156,6 +180,7 @@ describe('ways in', () => {
     expect(source.getContent).toHaveBeenCalled();
     expect(screen.getByText('Give')).toBeTruthy();
     expect(screen.getByText('Sunday School')).toBeTruthy();
+    expect(screen.getByText('Purdue MSA')).toBeTruthy();
     for (const none of ['Documents', 'Magazine', 'Our team']) {
       expect(screen.queryByText(none)).toBeNull();
     }

@@ -4,6 +4,7 @@ import { Linking, Text, View } from 'react-native';
 
 import { siteOf, currentAnnouncements, type PublishedContent } from '../../../shared/content';
 import { MASJID } from '../../config/masjid';
+import { MSA_LINKS } from '../../config/msa';
 import { usePublicContent } from '../../data/content';
 import { localDateOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
@@ -98,7 +99,7 @@ function School({ school: s }: { school: NonNullable<PublishedContent['school']>
         {s.registerUrl ? (
           <Button
             icon="external"
-            label="Register online"
+            label="Dates, fees and registration"
             onPress={() => void openSite(s.registerUrl)}
           />
         ) : null}
@@ -176,6 +177,16 @@ function Team({ team }: { team: PublishedContent['team'] }) {
   ));
 }
 
+function Msa() {
+  return (
+    <RowGroup title="Links">
+      {MSA_LINKS.map((l) => (
+        <LinkRow key={l.url} {...l} accessibilityLabel={`Purdue MSA: ${l.label}`} />
+      ))}
+    </RowGroup>
+  );
+}
+
 export function AnnouncementCard({
   announcement: a,
   lines,
@@ -217,8 +228,9 @@ export function InfoScreen({ page }: { page: InfoPage }) {
   const { content: c, status, retry } = usePublicContent();
   const today = localDateOf(useNow(60_000), MASJID.timeZone);
   let body: ReactNode;
+  if (page === 'msa') body = <Msa />;
   // Wait for the current links: money should never go to one that has since been replaced.
-  if (status === 'starting') body = <Loading label="Loading" />;
+  else if (status === 'starting') body = <Loading label="Loading" />;
   else if (status === 'failed') {
     body = (
       <Notice

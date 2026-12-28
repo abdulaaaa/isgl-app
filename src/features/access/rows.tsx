@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Linking, Pressable, Text, View, type ViewStyle } from 'react-native';
 
 import type { ServiceKind } from '../../../shared/services';
+import { MASJID } from '../../config/masjid';
 import { Glass } from '../../ui/Glass';
 import { Icon, type IconName } from '../../ui/Icon';
 import { fontFamily, tokens, useTheme } from '../../ui/theme';
@@ -126,9 +127,10 @@ export const SERVICES: Record<ServiceKind, { icon: IconName; label: string; deta
   media: { icon: 'announce', label: 'Ask for an announcement', detail: 'For ISGL\u2019s teams' },
 };
 
+const CARE = 'Ceremonies and support';
 const GROUPS: [title: string, kinds: ServiceKind[]][] = [
   ['Ask, report or help', ['maintenance', 'space', 'volunteer', 'friday', 'general']],
-  ['Ceremonies and housing', ['nikah', 'janazah', 'housing']],
+  [CARE, ['nikah', 'janazah', 'housing']],
   ['Email list and teams', ['emailList', 'reimbursement', 'media']],
 ];
 
@@ -140,6 +142,14 @@ export function ServiceRows() {
           {kinds.map((kind) => (
             <NavRow key={kind} {...SERVICES[kind]} href={`/access/service?kind=${kind}`} />
           ))}
+          {title === CARE ? (
+            <OutsideRow
+              icon="volunteer"
+              label="Welfare"
+              detail="Zakat assistance for people in need"
+              url={MASJID.pages.welfare}
+            />
+          ) : null}
         </RowGroup>
       ))}
     </>

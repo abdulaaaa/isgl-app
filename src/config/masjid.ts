@@ -19,5 +19,11 @@ export const MASJID = {
     phoneE164: '+17652332878',
     website: 'https://www.masjidisgl.org/index',
   },
+  /** ISGL keeps these details on its own website, so the app links there instead of repeating them. */
+  pages: {
+    nikah: 'https://www.masjidisgl.org/services/nikah',
+    janazah: 'https://www.masjidisgl.org/services/janazah',
+    welfare: 'https://www.masjidisgl.org/services/welfare',
+  },
   sourceCode: 'https://github.com/abdulaaaa/isgl-app',
 } as const;
