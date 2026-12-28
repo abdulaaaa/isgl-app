@@ -79,6 +79,8 @@ export function reanimatedMock() {
     withRepeat: (to: number) => reanimatedSpies.withRepeat(to),
     withSpring: (to: number) => to,
     useAnimatedScrollHandler: () => undefined,
+    useAnimatedRef: () => useRef(null),
+    useScrollOffset: () => useRef({ value: 0 }).current,
     // Like the real thing, an animated style follows its shared values: each property is read
     // from them when the style is read, not frozen at render time.
     useAnimatedStyle: <T extends object>(fn: () => T): T => {

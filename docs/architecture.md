@@ -135,6 +135,10 @@ Time changes (`src/notifications/timeChanges.ts`, on by default, "When times cha
 
 `src/notifications/foreground.ts` sets the notification handler, so a reminder that fires while the app is open is still shown.
 
+## The masjid and campus drawing
+
+`src/ui/skyline/drawing.ts` returns five still SVG layers: the far campus, the masjid, the trees behind, the gazebo and street, and the tree in front. The far campus rises a little as it scrolls into view, and the tree layers sway. On the web that is CSS (`SkylineImage.web.tsx`); on phones it is Reanimated and Skia (`SkylineImage.tsx`), and only the small tree layers are redrawn, only while they are in sight. Both stay still when reduce motion is on. Compass directions come from OpenStreetMap; the comment at the top of `drawing.ts` says what was moved to fit. The parked cars are in `cars.ts`, one entry each for shape and paint. `park()` picks new places every time the app is opened and never blocks the driveway. How many are there follows the prayer times (`crowdAt()` in `src/domain/crowd.ts`): most at Maghrib, Isha and Jumu'ah, some at Dhuhr and Asr, very few at Fajr, and at night only the two that never leave plus the odd other car.
+
 ## Web preview
 
 The page starts without Skia: `public/index.html` shows a logo until the app is ready, the sky starts as a CSS gradient, and `src/ui/sky/LazySky.web.tsx` then loads CanvasKit (`public/canvaskit.wasm`, created by `npm run web:setup`) and fades the Skia sky in. Skia and Reanimated share that one late chunk (`src/ui/sky/skia.ts`), so anything shown before the sky animates with CSS on the web: see `src/ui/motion` and `DigitColumn.web.tsx`. `scripts/preload-web.js` lists the fonts and the first page's scripts in `index.html`, so they download alongside the main scripts. `scripts/check-web-bundle.js` fails the web build if Skia or Reanimated returns to the first download or it grows too big. The web uses smaller copies of the fonts, made by `scripts/make-web-fonts.js`. Web icons come from a small subset font (`src/ui/Icon.web.tsx`). `src/data/demoSource.ts` is a dev-only source fed by the recorded fixture.

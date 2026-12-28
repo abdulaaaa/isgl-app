@@ -16,8 +16,8 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 const mockDrawn = jest.fn();
 jest.mock('./SkylineImage', () => ({
-  SkylineImage: (p: { svg: string }) => {
-    mockDrawn(p.svg);
+  SkylineImage: (p: { layers: { svg: string }[] }) => {
+    mockDrawn(p.layers.map((l) => l.svg).join(''));
     return null;
   },
 }));
@@ -64,7 +64,7 @@ async function drawn(state: SkyState, w: Weather | null = null) {
       }}
     >
       <ThemeProvider appearance="dark" skyPhase={state.phase}>
-        <Skyline sky={state} weather={w} />
+        <Skyline sky={state} weather={w} crowd="full" />
       </ThemeProvider>
     </SafeAreaProvider>,
   );
