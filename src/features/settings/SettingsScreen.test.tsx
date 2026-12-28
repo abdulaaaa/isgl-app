@@ -296,7 +296,7 @@ describe('SettingsScreen', () => {
         ['Instagram', '@isgllafayette'],
         ['YouTube', '@ISGL'],
         ['WhatsApp', 'Community group'],
-        ['Facebook', 'ISGL on Facebook'],
+        ['Facebook', 'ISGL\u2019s private group'],
       ] as const) {
         const row = screen.getByRole('link', {
           name: new RegExp(label === 'Phone' ? 'Call' : label, 'i'),

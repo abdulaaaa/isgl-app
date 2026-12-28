@@ -219,7 +219,7 @@ export const DEFAULT_CONTENT: Content = {
     follow(
       'facebook',
       'Facebook',
-      'ISGL on Facebook',
+      'ISGL\u2019s private group',
       'https://www.facebook.com/groups/isglmasjid',
     ),
     follow('instagram', 'Instagram', '@isgllafayette', 'https://www.instagram.com/isgllafayette/'),

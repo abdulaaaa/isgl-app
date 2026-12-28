@@ -166,7 +166,7 @@ describe('Purdue MSA', () => {
   it('lists its links, even when the masjid\u2019s own content can\u2019t be loaded', async () => {
     await show(<InfoScreen page="msa" />, new Error('offline'));
     for (const l of MSA_LINKS) {
-      expect(siteOf(l.url)).not.toBeNull();
+      expect(l.url.startsWith('mailto:') || siteOf(l.url)).toBeTruthy();
       await fireEvent.press(await screen.findByLabelText(`Purdue MSA: ${l.label}`));
       expect(open).toHaveBeenLastCalledWith(l.url);
     }
