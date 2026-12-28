@@ -64,7 +64,7 @@ async function drawn(state: SkyState, w: Weather | null = null) {
       }}
     >
       <ThemeProvider appearance="dark" skyPhase={state.phase}>
-        <Skyline sky={state} weather={w} />
+        <Skyline sky={state} weather={w} crowd="full" />
       </ThemeProvider>
     </SafeAreaProvider>,
   );

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
+import { crowdAt } from '../../domain/crowd';
 import { hijriFor } from '../../domain/hijri';
 import { addLocalDays } from '../../domain/time';
 import { useExtraTimes, useStableDay } from '../../hooks/useExtraTimes';
@@ -132,7 +133,7 @@ export default function TodayScreen() {
           {isToday ? <TodayAnnouncements date={today} place="below" /> : null}
           <MoonRow sky={sky} />
         </View>
-        <Skyline sky={sky} weather={weather} />
+        <Skyline sky={sky} weather={weather} crowd={crowdAt(now, timeline)} />
       </SkylineScroll>
     </View>
   );

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 
+import type { Crowd } from '../../domain/crowd';
 import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
 import { moonTerminator, placeMoon, skyMoonRadius } from '../sky/geometry';
@@ -12,11 +13,19 @@ import { SkylineImage } from './SkylineImage';
 
 /** Clouds thicker than this hide the moon over the masjid. */
 const CLOUDED = 0.85;
-/** Other cars every time the app is opened; the same ones for as long as it stays open. */
+/** Cars park elsewhere every time the app is opened, and stay put for as long as it is open. */
 const CARS = Math.floor(Math.random() * 2 ** 32);
 
 /** ISGL's building at the end of a page, with the street running under the tab bar. */
-export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | null }) {
+export function Skyline({
+  sky,
+  weather,
+  crowd,
+}: {
+  sky: SkyState;
+  weather: Weather | null;
+  crowd: Crowd;
+}) {
   const { palette } = useTheme();
   const { width, height: windowHeight } = useWindowDimensions();
   const below = useTabBarClearance();
@@ -46,8 +55,9 @@ export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | nu
         width,
         below,
         cars: CARS,
+        crowd,
       }),
-    [phase, snow, lit, palette.moon, width, below],
+    [phase, snow, lit, palette.moon, width, below, crowd],
   );
   const height = skylineHeight(width, below);
   return (
