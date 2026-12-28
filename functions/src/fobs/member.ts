@@ -39,7 +39,17 @@ import { findManager, type PortalAccess } from './roles';
 import { FobError, personKey, type FobStore, type FobTx } from './store';
 
 /** From the verified token only. */
-export type Member = { uid: string; email: string; emailVerified: boolean; name: string };
+export type Member = {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+  name: string;
+  /**
+   * Signed in with an emailed code. They have visits of their own, but nothing that belongs to the
+   * Google account with the same address: no old records, fobs or manager's access.
+   */
+  visitor: boolean;
+};
 
 export type MemberDeps = {
   store: FobStore;
@@ -54,10 +64,16 @@ export type MemberDeps = {
 
 type Action<A extends MemberAction['action']> = Extract<MemberAction, { action: A }>;
 /** A caller who passed the email check; `email` is normalised. */
-type Caller = { uid: string; email: string; name: string };
+type Caller = Omit<Member, 'emailVerified'>;
 
 const DAY = 86_400_000;
 const MAX_DAYS_AHEAD = 60;
+/** Key fobs stay with the account that asked for them, for years. */
+const GOOGLE_ONLY: readonly MemberAction['action'][] = [
+  'requestFob',
+  'confirmPickup',
+  'reportLost',
+];
 const OPEN: readonly RequestStatus[] = ['pending', 'ready', 'approved'];
 
 const addDays = (date: string, days: number) =>
@@ -76,7 +92,8 @@ function endOfLocalDay(date: string): number {
 }
 
 /** Records with this email that no account holds. A deleted account's are never anyone's again. */
-async function unlinked(tx: FobTx, email: string): Promise<FobRequest[]> {
+async function unlinked(tx: FobTx, { email, visitor }: Caller): Promise<FobRequest[]> {
+  if (visitor) return [];
   const found = await tx.requestsByEmail(email);
   return found.filter((r) => r.uid === null && !r.accountDeleted);
 }
@@ -84,7 +101,7 @@ async function unlinked(tx: FobTx, email: string): Promise<FobRequest[]> {
 /** The caller's requests, including old records that are not linked yet. */
 async function allMine(tx: FobTx, me: Caller): Promise<FobRequest[]> {
   const own = await tx.requestsByUid(me.uid);
-  return [...own, ...(await unlinked(tx, me.email)).filter((r) => !r.isTest)];
+  return [...own, ...(await unlinked(tx, me)).filter((r) => !r.isTest)];
 }
 
 /** Someone else's request is indistinguishable from a missing one. */
@@ -197,7 +214,7 @@ async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
     const areas = manager?.areas ?? [];
     const now = deps.now();
     const own = await tx.requestsByUid(me.uid);
-    const old = (await unlinked(tx, me.email)).filter((r) => !r.isTest);
+    const old = (await unlinked(tx, me)).filter((r) => !r.isTest);
     const linked = old.map((r) => ({ ...r, uid: me.uid }));
     const requests = [...own, ...linked].sort((a, b) => b.createdAt - a.createdAt);
     const fobs = new Map<string, { key: string; fob: Fob }>();
@@ -223,6 +240,7 @@ async function home(deps: MemberDeps, me: Caller): Promise<HomeReply> {
       isManager: areas.includes('fobs'),
       managerAreas: areas,
       isLead: manager?.role === 'lead',
+      visitorEmail: me.visitor ? me.email : null,
       profile: {
         name: latest('name') ?? me.name,
         phone: latest('phone') ?? '',
@@ -419,11 +437,11 @@ async function viewPin(deps: MemberDeps, me: Caller, requestId: string): Promise
 async function deleteAccount(deps: MemberDeps, me: Caller): Promise<DeleteAccountReply> {
   if ((await deps.portalAccess(me.uid)) != null) throw new FobError('manager-account');
   await deps.store.run(async (tx) => {
-    const listed = await tx.manager(personKey(me.email));
+    const listed = me.visitor ? null : await tx.manager(personKey(me.email));
     if (listed?.active) throw new FobError('manager-account');
     const now = deps.now();
     // Both lists are empty of anything already dealt with, so a retry writes nothing.
-    const mine = [...(await tx.requestsByUid(me.uid)), ...(await unlinked(tx, me.email))];
+    const mine = [...(await tx.requestsByUid(me.uid)), ...(await unlinked(tx, me))];
     const rows: { r: FobRequest; held: { key: string; fob: Fob } | null }[] = [];
     for (const r of mine) rows.push({ r, held: await fobOf(tx, r) });
 
@@ -447,7 +465,8 @@ async function deleteAccount(deps: MemberDeps, me: Caller): Promise<DeleteAccoun
       record(tx, 'deletedMember', r, now, { uid: null, name: 'Deleted member' });
     }
   });
-  await deps.forgetServices({ uid: me.uid, email: me.email, emailVerified: true });
+  // Unverified means that only this sign-in's own requests are cleared, not all with this address.
+  await deps.forgetServices({ uid: me.uid, email: me.email, emailVerified: !me.visitor });
   // Last, so a failure here leaves the caller signed in and able to try again.
   await deps.deleteAuthUser(me.uid);
   return { deleted: true };
@@ -460,7 +479,9 @@ export async function handleMember(
 ): Promise<MemberReply> {
   const email = normaliseEmail(member.email);
   if (!member.emailVerified || !email) throw new FobError('unverified-email');
-  const me: Caller = { uid: member.uid, email, name: member.name };
+  const { uid, name, visitor } = member;
+  const me: Caller = { uid, email, name, visitor };
+  if (visitor && GOOGLE_ONLY.includes(action.action)) throw new FobError('google-needed');
   switch (action.action) {
     case 'home':
       return home(deps, me);

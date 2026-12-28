@@ -2,6 +2,7 @@
 import { serviceAdminActionSchema, serviceMemberActionSchema } from '../../../shared/services';
 import { normaliseEmail } from '../../../shared/fobs';
 import { CallError, label, parse, type CallerToken } from '../fobs/calls';
+import { visitorEmail } from '../visitors/identity';
 import { handleAdmin, type AdminDeps } from './admin';
 import { BadInput, handleMember, type MemberDeps } from './member';
 import { ServiceError } from './store';
@@ -34,10 +35,11 @@ export function serviceMemberCall(
 ) {
   return answer(deps, 'serviceMember', async () => {
     const action = parse(serviceMemberActionSchema, data);
+    const visitor = auth && visitorEmail(auth);
     const member = auth && {
       uid: auth.uid,
-      email: normaliseEmail(auth.token.email ?? ''),
-      emailVerified: auth.token.email_verified === true,
+      email: visitor ?? normaliseEmail(auth.token.email ?? ''),
+      emailVerified: visitor != null || auth.token.email_verified === true,
     };
     return handleMember(deps, { member: member ?? null, address }, action);
   });

@@ -6,13 +6,14 @@ import { adminActionSchema, memberActionSchema } from '../../../shared/fobs';
 import type { AdminReply, MemberReply } from '../../../shared/fobReplies';
 import { handleAdmin, type AdminDeps } from './admin';
 import { handleMember, type MemberDeps } from './member';
+import { visitorEmail } from '../visitors/identity';
 import { requireManager } from './roles';
 import { FobError } from './store';
 
 /** The verified token behind a call, as Firebase hands it over. */
 export interface CallerToken {
   uid: string;
-  token: { email?: string; email_verified?: boolean; name?: string };
+  token: { email?: string; email_verified?: boolean; name?: string; visitorEmail?: unknown };
 }
 
 export type CallErrorCode =
@@ -77,6 +78,11 @@ export function memberCall(
   return answer(deps, 'fobMember', async () => {
     if (!auth) throw new CallError('unauthenticated');
     const action = parse(memberActionSchema, data);
+    const visitor = visitorEmail(auth);
+    if (visitor) {
+      const me = { uid: auth.uid, email: visitor, emailVerified: true, name: '', visitor: true };
+      return handleMember(deps.member, me, action);
+    }
     const { email, email_verified, name } = auth.token;
     if (action.action === 'home' && email_verified === true) await freshen(deps);
     return handleMember(
@@ -86,6 +92,7 @@ export function memberCall(
         email: email ?? '',
         emailVerified: email_verified === true,
         name: name ?? '',
+        visitor: false,
       },
       action,
     );

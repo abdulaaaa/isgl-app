@@ -15,6 +15,7 @@ import {
   token,
   yusuf,
 } from './testSetup.testutil';
+import { visitorUid } from '../visitors/identity';
 
 const me = { uid: 'amina', email: 'amina@example.com', emailVerified: true };
 
@@ -275,4 +276,18 @@ describe('deleting an account', () => {
     expect(t.requests().filter((x) => x.accountDeleted)).toHaveLength(251);
     expect(t.largest()).toBeLessThanOrEqual(300);
   });
+});
+
+it('takes a space request from someone signed in with an emailed code', async () => {
+  const t = setup();
+  const uid = visitorUid('musa@example.com');
+  const musa = { uid, token: { visitorEmail: 'musa@example.com' } } as never;
+  expect(await t.submit(musa, space())).toMatchObject({
+    uid,
+    email: 'musa@example.com',
+    emailVerified: true,
+  });
+  await expect(t.manage(musa, { action: 'overview' })).rejects.toMatchObject(
+    refusal('not-manager'),
+  );
 });

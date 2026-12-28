@@ -32,6 +32,8 @@ If you asked for a fob or a visit in the ISGL Community Portal, the app brings o
 
 **Who can see it:** you see your own requests. ISGL's key fob managers see all requests. If you are a manager, the other managers see your name and email. The database itself is closed to everyone, and ISGL's server checks who is asking each time. ISGL may email you when a request changes. Those emails are sent through ISGL's Gmail mailbox, which keeps a copy of what it sends.
 
+**Signing in with an emailed code:** visitors without a Google account can sign in with a code we send to their email address. ISGL's Google Firebase account then holds a sign-in made from a scrambled form of that address. The code itself is kept only scrambled, works for 10 minutes and is deleted after use. To stop misuse we count codes per address and network, also scrambled, for up to two days. This sign-in is separate from a Google account with the same address: neither shows or deletes what belongs to the other's key fobs and visits.
+
 **Deleting your account:** open Services and choose "Delete my account". This removes your sign-in and your name, email, phone number, gender and notes from your requests, including the ones described in the next section. Three things stay:
 
 - If you still hold a fob, its record stays until the fob is returned or closed, because it opens the door. Your details are then removed.
@@ -42,7 +44,7 @@ The Community Portal keeps its own copy of requests made there. To have that rem
 
 ## Maintenance reports, spaces, volunteering and feedback
 
-Also optional. Only asking for a space, a reimbursement or an announcement needs a Google sign-in.
+Also optional. Only asking for a space, a reimbursement or an announcement needs a sign-in, with Google or an emailed code.
 
 **What is stored**, in ISGL's Firebase project:
 

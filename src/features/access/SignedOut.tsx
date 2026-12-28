@@ -1,3 +1,4 @@
+import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -7,9 +8,9 @@ import { Button, Notice } from '../../ui/form';
 import { Glass } from '../../ui/Glass';
 import { useTheme } from '../../ui/theme';
 import { TextLink, useOnce } from './parts';
+import { GroupTitle, OutsideRow, RowGroup } from './rows';
 
 const WEB_PAGE = 'https://isgl-prayer.web.app/access';
-const VISITOR_PAGE = 'https://isgl-community-portal.web.app/traveller.html';
 
 const ERRORS: Record<AuthErrorCode, string> = {
   'popup-blocked':
@@ -19,7 +20,7 @@ const ERRORS: Record<AuthErrorCode, string> = {
   unknown: 'Sign-in didn\u2019t work. Try again.',
 };
 
-/** Google sign-in, or where to find it when this version of the app has none. */
+/** Google sign-in, or where to find it when this version of the app has none, and email codes. */
 export function SignInCard({ text }: { text: string }) {
   const { palette, type } = useTheme();
   const availability = signInAvailability();
@@ -52,12 +53,21 @@ export function SignInCard({ text }: { text: string }) {
           <View>
             <Text style={[type.callout, { color: palette.inkMuted }]}>
               {availability === 'use-web'
-                ? 'For now, sign in on the web to use this page.'
-                : 'Sign-in isn\u2019t available in this version of the app.'}
+                ? 'To use a Google account, sign in on the web for now.'
+                : 'Google sign-in isn\u2019t available in this version of the app.'}
             </Text>
             <TextLink label="Open isgl-prayer.web.app/access" url={WEB_PAGE} />
           </View>
         )}
+        <Text style={[type.callout, { color: palette.inkMuted, marginTop: 8 }]}>
+          No Google account?
+        </Text>
+        <Button
+          role="link"
+          kind="secondary"
+          label="Visitors: use an email code"
+          onPress={() => router.push('/access/code' as Href)}
+        />
       </Glass>
       {error ? <Notice tone="bad" title={error} /> : null}
     </>
@@ -65,26 +75,24 @@ export function SignInCard({ text }: { text: string }) {
 }
 
 export function SignedOut() {
-  const { palette, type } = useTheme();
+  const { phoneDisplay, phoneE164, email } = MASJID.contact;
   return (
     <>
-      <SignInCard
-        text={'Sign in to request a key fob or a space, or to get in while you\u2019re visiting.'}
-      />
-      <View style={{ paddingHorizontal: 32, paddingTop: 16 }}>
-        <TextLink
-          label={'No Google account? Visitors can use the email code page'}
-          url={VISITOR_PAGE}
+      <View style={{ marginTop: 16 }}>
+        <GroupTitle>Sign in</GroupTitle>
+        <SignInCard
+          text={'Sign in to request a key fob or a space, or to get in while you\u2019re visiting.'}
         />
-        <Text style={[type.callout, { color: palette.inkMuted, paddingTop: 12 }]}>
-          Members can ask the office
-        </Text>
-        <TextLink
-          label={`Call ${MASJID.contact.phoneDisplay}`}
-          url={`tel:${MASJID.contact.phoneE164}`}
-        />
-        <TextLink label={`Email ${MASJID.contact.email}`} url={`mailto:${MASJID.contact.email}`} />
       </View>
+      <RowGroup title="Need help? Ask the office">
+        <OutsideRow
+          icon="phone"
+          label="Call the office"
+          detail={phoneDisplay}
+          url={`tel:${phoneE164}`}
+        />
+        <OutsideRow icon="mail" label="Email the office" detail={email} url={`mailto:${email}`} />
+      </RowGroup>
     </>
   );
 }
