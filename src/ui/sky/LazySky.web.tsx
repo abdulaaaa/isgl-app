@@ -1,15 +1,10 @@
 import { useEffect, useState, type ComponentProps } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 
+import { useReducedMotion } from '../motion/reducedMotion';
 import { motion } from '../theme';
 import type { Sky } from './Sky';
-import { importCanvasKit, importSky } from './skyChunks';
+import { importSkia } from './skyChunks';
 
 type SkyComponent = typeof Sky;
 
@@ -17,15 +12,15 @@ let loaded: SkyComponent | null = null;
 let loading: Promise<SkyComponent> | null = null;
 
 /**
- * Fetches CanvasKit and then the Skia sky, once for the whole app. Both imports are dynamic
+ * Fetches the Skia sky and then CanvasKit, once for the whole app. The import is dynamic
  * (skyChunks) so that no Skia code is part of the first download, and Sky is only evaluated once
  * CanvasKit is there. A failed load is forgotten, so the next sky to mount tries again.
  */
 function loadSky(): Promise<SkyComponent> {
   loading ??= (async () => {
-    const { LoadSkiaWeb } = await importCanvasKit();
+    const { LoadSkiaWeb, getSky } = await importSkia();
     await LoadSkiaWeb({ locateFile: (file) => `/${file}` });
-    loaded = (await importSky()).Sky;
+    loaded = getSky();
     return loaded;
   })().catch((error: unknown) => {
     loading = null;
@@ -45,15 +40,11 @@ export function LazySky(props: ComponentProps<SkyComponent>) {
   const { palette, width, height } = props;
   const reduced = useReducedMotion();
   const [Skia, setSkia] = useState(() => loaded);
-  const opacity = useSharedValue(loaded || reduced ? 1 : 0);
+  // Only a sky that arrives after the gradient was shown fades in.
+  const [late] = useState(() => loaded === null);
 
   useEffect(() => {
-    if (Skia) {
-      if (opacity.value !== 1) {
-        opacity.value = withTiming(1, { duration: motion.duration.slow });
-      }
-      return;
-    }
+    if (Skia) return;
     let mounted = true;
     let timer: ReturnType<typeof setTimeout>;
     // A frame and then a timeout: the gradient has been painted before the download starts.
@@ -70,8 +61,7 @@ export function LazySky(props: ComponentProps<SkyComponent>) {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     };
-  }, [Skia, opacity]);
-  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  }, [Skia]);
 
   // A CSS property that react-native-web passes through; React Native's types don't list it.
   const gradient = {
@@ -81,10 +71,19 @@ export function LazySky(props: ComponentProps<SkyComponent>) {
   return (
     <View testID="sky-gradient" style={[StyleSheet.absoluteFill, { width, height }, gradient]}>
       {Skia ? (
-        <Animated.View style={fade}>
+        <View testID="sky-skia" style={late && !reduced ? styles.fadeIn : null}>
           <Skia {...props} />
-        </Animated.View>
+        </View>
       ) : null}
     </View>
   );
 }
+
+// react-native-web turns keyframes into CSS only inside StyleSheet.create.
+const styles = StyleSheet.create({
+  fadeIn: {
+    animationKeyframes: { from: { opacity: 0 }, to: { opacity: 1 } },
+    animationDuration: `${motion.duration.slow}ms`,
+    animationTimingFunction: 'ease-out',
+  } as ViewStyle,
+});

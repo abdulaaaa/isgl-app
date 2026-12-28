@@ -1,13 +1,8 @@
 // react-native-web's Switch paints its knob its own teal on a thin track, so the web draws one.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
 
+import { Slide } from './motion/Slide';
 import { useTheme } from './theme';
 import type { ToggleProps } from './Toggle';
 
@@ -32,18 +27,7 @@ export function Toggle({
   disabled = false,
 }: ToggleProps) {
   const { palette, tokens } = useTheme();
-  const reduceMotion = useReducedMotion();
   const [ring, setRing] = useState(false);
-  const x = useSharedValue(value ? TRAVEL : 0);
-
-  useEffect(() => {
-    const target = value ? TRAVEL : 0;
-    x.value = reduceMotion ? target : withTiming(target, { duration: SLIDE_MS });
-    // x is a stable shared value.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, reduceMotion]);
-
-  const knobStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   // react-native-web presses on Enter for any element, but on Space only for buttons.
   const keyboard = {
@@ -106,7 +90,9 @@ export function Toggle({
           backgroundColor: value ? palette.accent : palette.inkFaint,
         }}
       >
-        <Animated.View
+        <Slide
+          x={value ? TRAVEL : 0}
+          duration={SLIDE_MS}
           testID={testID ? `${testID}-knob` : undefined}
           style={[
             {
@@ -120,7 +106,6 @@ export function Toggle({
               backgroundColor: palette.star,
             },
             tokens.elevation.soft,
-            knobStyle,
           ]}
         />
       </View>

@@ -1,27 +1,15 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View, type DimensionValue } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 
 import { Glass } from './Glass';
+import { Pulse } from './motion/Pulse';
 import { useTheme } from './theme';
 
 /** Placeholder content that pulses gently (still under reduced motion), announced once as loading. */
 export function Skeleton({ label, children }: { label: string; children: ReactNode }) {
-  const reduced = useReducedMotion();
-  const opacity = useSharedValue(1);
-  useEffect(() => {
-    if (!reduced) opacity.value = withRepeat(withTiming(0.5, { duration: 800 }), -1, true);
-  }, [reduced, opacity]);
-  const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={label}>
-      <Animated.View style={pulse}>{children}</Animated.View>
+      <Pulse>{children}</Pulse>
     </View>
   );
 }
