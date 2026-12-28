@@ -984,18 +984,21 @@ export function skylineLayers({ phase, snow, moon, width, below }: SkylineOption
     shade(`M${left} 210.400H-210V213H${left}zM-90 210.400H${right}V213H-90z`, 0.9),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     snow ? stroke(`M-88 212H${right}`, c.snow, 3) : '',
-    ...parkedCars({
-      tint: c.shade,
-      amount: { day: 0, golden: 0.22, night: 0.55 }[look],
-      glass: look === 'day' ? '#3B4C63' : look === 'golden' ? '#5B4A5E' : '#141C3A',
-      dark: c.iron,
-      rim: c.hallRoof,
-      line: c.line,
-      shade: c.shade,
-      depth: c.depth,
-      light: c.light,
-      snow: snow ? c.snow : null,
-    }),
+    ...parkedCars(
+      {
+        tint: c.shade,
+        amount: { day: 0, golden: 0.22, night: 0.55 }[look],
+        glass: look === 'day' ? '#3B4C63' : look === 'golden' ? '#5B4A5E' : '#141C3A',
+        dark: c.iron,
+        rim: c.hallRoof,
+        line: c.line,
+        shade: c.shade,
+        depth: c.depth,
+        light: c.light,
+        snow: snow ? c.snow : null,
+      },
+      VANISH,
+    ),
   ];
 
   // The young tree on the corner: bare while it snows.
