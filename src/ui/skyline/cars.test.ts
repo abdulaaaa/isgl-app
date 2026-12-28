@@ -47,7 +47,7 @@ describe('who is parked', () => {
   });
 
   it('always has the green RAV4 and the grey Sentra, and is busiest at Maghrib and Isha', () => {
-    expect(ALWAYS.map((car) => car.model)).toEqual(['2013 Toyota RAV4', '2012 Nissan Sentra']);
+    expect(ALWAYS.map((car) => car.color)).toEqual(['#62604A', '#A3A7AC']);
     const average = (crowd: Crowd) =>
       visits.reduce((sum, _, seed) => sum + all(park(seed, crowd, 0, 390)).length, 0) / 3000;
     const [full, some, day, few, night] = (['full', 'some', 'day', 'few', 'night'] as const).map(
