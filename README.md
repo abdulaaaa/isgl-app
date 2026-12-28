@@ -43,7 +43,7 @@ npm install
 npm run web:demo
 ```
 
-This opens the app in your browser with ISGL's real times for December 2026, recorded once. Other months say they aren't published. Services that need ISGL's server don't work in the demo.
+This opens the app in your browser with ISGL's real times for December 2026, recorded once. At any other time of year it shows the matching weekday in that month. Other months say they aren't published. Services that need ISGL's server don't work in the demo.
 
 To run it on a phone or with live data, see [docs/development.md](docs/development.md).
 
