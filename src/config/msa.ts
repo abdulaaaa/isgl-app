@@ -3,18 +3,12 @@ import type { IconName } from '../ui/Icon';
 type MsaLink = { icon: IconName; label: string; detail: string; url: string };
 
 /**
- * Purdue's Muslim Student Association, from its own linktr.ee/purduemsa (December 2026). Two links
- * differ on purpose: the Linktree's halal food page is gone, and its calendar only opens for
- * someone signed in to Google, so both go to the MSA's website instead. Its donation link is left
- * out: it opens Purdue's general giving page, not the MSA's fund.
+ * Purdue's Muslim Student Association, from its website and the Linktree its Instagram points to
+ * (December 2026; linktr.ee/purduemsa, without the 23, is an old one). Only what lasts is listed.
+ * Anything for one event or term is behind the last link, so it never goes stale here.
  */
 export const MSA_LINKS: MsaLink[] = [
-  {
-    icon: 'globe',
-    label: 'Website',
-    detail: 'purduemsa.com',
-    url: 'https://www.purduemsa.com/',
-  },
+  { icon: 'globe', label: 'Website', detail: 'purduemsa.com', url: 'https://www.purduemsa.com/' },
   {
     icon: 'camera',
     label: 'Instagram',
@@ -29,15 +23,9 @@ export const MSA_LINKS: MsaLink[] = [
   },
   {
     icon: 'chat',
-    label: 'GroupMe',
-    detail: 'General group chat',
-    url: 'https://groupme.com/join_group/34080601/2HQMN8',
-  },
-  {
-    icon: 'chat',
-    label: 'Graduate students',
-    detail: 'WhatsApp group',
-    url: 'https://chat.whatsapp.com/L8471KLSYpM4OyETP9TBBx',
+    label: 'Join the WhatsApp group',
+    detail: 'Ask to join. The MSA approves each request',
+    url: 'https://forms.gle/Q4UhyEjFyGatuZ8o8',
   },
   {
     icon: 'home',
@@ -50,5 +38,23 @@ export const MSA_LINKS: MsaLink[] = [
     label: 'Halal food',
     detail: 'In Purdue\u2019s dining courts today',
     url: 'https://www.purduemsa.com/halal',
+  },
+  {
+    icon: 'volunteer',
+    label: 'Drive for MSA trips',
+    detail: 'Offer rides to events',
+    url: 'https://docs.google.com/forms/d/e/1FAIpQLSe1sY5OoHd6ySX37C6GUi8oCdZQvU1an8jcEkoobj2mS4CgTw/viewform',
+  },
+  {
+    icon: 'mail',
+    label: 'Email',
+    detail: 'msapurdue@gmail.com',
+    url: 'mailto:msapurdue@gmail.com',
+  },
+  {
+    icon: 'external',
+    label: 'All MSA links',
+    detail: 'Current sign-ups, dues and more',
+    url: 'https://linktr.ee/purduemsa23',
   },
 ];
