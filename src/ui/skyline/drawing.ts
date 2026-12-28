@@ -1,10 +1,17 @@
 import type { SkyPhase } from '../theme';
 
 /**
- * ISGL's own building as one still SVG, seen from across 1st Street and laid out from a street
+ * ISGL's own building and the campus around it as a few still SVGs, seen from across 1st Street and laid out from a street
  * photo (April 2026): the brick masjid facing you, its green-domed gazebo on the corner, and the
  * Purdue hall running away along Russell Street. Pure text, so the phone apps (Skia) and the web
- * (an image) draw exactly the same picture. Only the colours change.
+ * (an image) draw exactly the same picture. Only the colours change. It comes in layers so that
+ * the far campus can move against the masjid and the trees can sway; nothing is redrawn for that.
+ *
+ * Directions are from OpenStreetMap, looking north from 1st Street: Honors College South along
+ * Russell Street with Windsor Halls behind it, Mackey Arena almost straight behind the masjid, and
+ * the University Street garage, the Bell Tower and the Math building to the east. From the real
+ * sidewalk the masjid and Honors hide Mackey and Windsor, so both are drawn raised and nudged
+ * sideways to where there is room for them.
  *
  * Depth comes from one light, high on the left in front of the building: whatever stands forward
  * (the gable, the cream corner, the eaves, the gazebo) shades what is behind it and to its right.
@@ -304,6 +311,16 @@ export type SkylineOptions = {
   below: number;
 };
 
+export type SkylineLayer = {
+  key: 'far' | 'masjid' | 'treesBehind' | 'front' | 'treesFront';
+  svg: string;
+  /** Where the layer sits in the picture; it is always as wide as the window. */
+  top: number;
+  height: number;
+  /** Trees lean from this height, measured from the layer's top. */
+  ground?: number;
+};
+
 export const MOON_RADIUS = 13;
 const MOON_X = 345;
 const MOON_Y = 26;
@@ -313,7 +330,8 @@ const scaleFor = (width: number) => Math.min(width, GROW_TO) / ART_WIDTH;
 export const skylineHeight = (width: number, below: number) =>
   Math.round(STREET_Y * scaleFor(width) + STREET_SHOWN + below);
 
-export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions): string {
+/** Back to front. */
+export function skylineLayers({ phase, snow, moon, width, below }: SkylineOptions): SkylineLayer[] {
   const look = LOOKS[phase];
   const c = COLORS[look];
   const lawn = snow ? c.snow : c.lawn;
@@ -480,7 +498,7 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
   const wall = (from: number, to: number, top: number, low: number) =>
     `M${from} ${n(away(from, top))}L${to} ${n(away(to, top))}V${n(away(to, low))}L${from} ${n(away(from, low))}z`;
   const windows = hallWindows(left);
-  // The Purdue hall across Russell Street: five floors of brick under slate, with stone gables.
+  // Honors College South across Russell Street: five floors of brick under slate, with stone gables.
   const hall = [
     // The ridge starts at the peak of the end wall.
     fill(
@@ -514,7 +532,7 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       : '',
   ];
   // West of the hall and east of the masjid, only on windows wide enough to show them.
-  const west = left > -215 ? [] : [farTree(-238, 186, 34), farTree(-300, 184, 26)];
+  const wideTrees = left > -215 ? [] : [farTree(-238, 186, 34), farTree(-322, 184, 26)];
   const east =
     right < 396
       ? []
@@ -525,34 +543,172 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
           fill('M398 174V150H470V174z', c.house),
           fill('M394 150L404 140H464L474 150z', roofOf(c.houseRoof)),
           stroke('M410 160H458M410 166H458', c.pane, 0.8),
-          farTree(476, 186, 44),
-          farTree(650, 184, 30),
         ];
 
+  if (right >= 396) wideTrees.push(farTree(476, 186, 44), farTree(650, 184, 30));
+
   const balusters = Array.from({ length: 15 }, (_, i) => `M${73.5 + i * 4} 169V180`).join('');
+
+  /** A stretch of Windsor Halls: Tudor brick, stone-edged gables and tall chimneys. */
+  const windsor = (
+    [from, to]: [number, number],
+    [ridge, eaves, foot]: [number, number, number],
+    gables: [x: number, half: number, peak: number][],
+    chimneys: number[],
+    rows: number[],
+  ) => [
+    fill(
+      chimneys.map((x) => rect(x, ridge - 9, 4, 14)).join('') +
+        rect(from, eaves, to - from, foot - eaves),
+      c.hall,
+    ),
+    stroke(chimneys.map((x) => `M${x - 0.5} ${ridge - 9}h5`).join(''), c.stone, 1.4),
+    fill(
+      `M${from - 1.5} ${eaves}L${from + 4} ${ridge}H${to - 4}L${to + 1.5} ${eaves}z`,
+      roofOf(c.hallRoof),
+    ),
+    ...rows.map((y) => windowRow(from + 3, to - 2, y, 4.4, 4.2)),
+    fill(
+      gables
+        .map(([x, g, top]) => `M${x - g} ${foot}V${eaves}L${x} ${top}L${x + g} ${eaves}V${foot}z`)
+        .join(''),
+      c.hall,
+    ),
+    stroke(
+      gables
+        .map(([x, g, top]) => `M${x - g} ${eaves}L${x} ${top}L${x + g} ${eaves}M${x} ${top}v-2.5`)
+        .join(''),
+      snow ? c.snow : c.stone,
+      1.3,
+    ),
+    // A pair of stone-framed windows in every gable, floor by floor.
+    fill(
+      gables
+        .flatMap(([x]) => [eaves - 3, ...rows].map((y) => rect(x - 2.7, y - 2.7, 5.4, 5.4)))
+        .join(''),
+      c.stone,
+    ),
+    fill(
+      gables
+        .flatMap(([x]) =>
+          [eaves - 3, ...rows].map(
+            (y) => rect(x - 2, y - 2, 1.7, 4) + rect(x + 0.3, y - 2, 1.7, 4),
+          ),
+        )
+        .join(''),
+      look === 'night' ? GLOW : c.pane,
+    ),
+  ];
+
+  /** Mackey Arena: a round hall under a low aluminium dome. */
+  const mackey = [
+    fill('M289 98V83Q331 88 373 83V98z', c.stone),
+    look === 'day'
+      ? ''
+      : fill('M289 90V86Q331 91 373 86V90Q331 95 289 90z', GLOW, 'opacity="0.55"'),
+    // The piers close up towards the sides, because the wall is round.
+    stroke(
+      [292, 297, 304, 312.5, 321.5, 331, 340.5, 349.5, 358, 365, 370]
+        .map((x) => `M${x} 84V98`)
+        .join(''),
+      c.hall,
+      2,
+    ),
+    fill('M288 81Q331 55 374 81Q331 87 288 81z', snow ? c.snow : c.houseRoof),
+    stroke(
+      'M331 68V84M331 68Q312 70 303 82.500M331 68Q350 70 359 82.500M331 68Q301 71 291 81M331 68Q361 71 371 81',
+      c.shade,
+      0.6,
+      'opacity="0.3"',
+    ),
+    light('M297 77Q312 66 329 68.5Q308 71 302 79z', 0.35),
+    shade('M331 68Q360 71 374 81Q352 85 338 84.500Q356 78 331 68z', 0.6),
+    stroke('M286 81.500Q331 88 376 81.5', c.house, 3),
+    shade('M352 88Q364 87 373 84V98H352z', 0.7),
+  ];
+
+  /** The Bell Tower: brick, then white with a clock, an open belfry and a pointed roof. */
+  const bellTower = [
+    fill(rect(643, 104, 10, 74), c.hall),
+    fill(
+      `${rect(642, 102.5, 12, 2)}${rect(643.5, 90, 9, 13)}${rect(643.5, 77, 9, 3)}${rect(643.5, 79, 1.8, 12)}${rect(647.2, 79, 1.6, 12)}${rect(650.7, 79, 1.8, 12)}${rect(642, 75, 12, 2)}`,
+      c.house,
+    ),
+    fill('M642 75L648 62L654 75z', snow ? c.snow : c.hallRoof),
+    stroke('M648 62V56', c.house, 1),
+    dots([[648, 96.5]], c.pane, 5.4),
+    dots([[648, 96.5]], look === 'night' ? GLOW : c.snow, 4.2),
+    stroke('M648 96.500V94.800M648 96.500H649.3', c.iron, 0.5),
+    dots([[648, 85]], c.iron, 2),
+    shade(`${rect(649.5, 104, 3.5, 74)}M648 62L654 75H649.5z${rect(650, 90, 2.5, 12.5)}`, 0.7),
+  ];
+
+  const wideEast = right >= 396;
+  const far = [
+    fill(
+      `M${left} 182V148H-40Q-10 138 20 146T80 140T140 148T220 142T300 146T360 138T430 146Q520 136 610 145T${n(Math.max(right, 640))} 146V182z`,
+      c.far,
+      'opacity="0.75"',
+    ),
+    // A little haze, so distance reads as distance.
+    '<g opacity="0.88">',
+    ...windsor(
+      [98, 206],
+      [73, 85, 150],
+      [
+        [110, 6, 73],
+        [141, 9, 66],
+        [172, 6, 73],
+        [192, 6, 73],
+      ],
+      [123, 156],
+      [90.5],
+    ),
+    ...mackey,
+    ...(left < HALL_END - 20
+      ? windsor(
+          [-500, -236],
+          [78, 96, 180],
+          [
+            [-254, 11, 74],
+            [-300, 16, 62],
+            [-346, 11, 74],
+            [-392, 11, 74],
+            [-440, 16, 62],
+          ],
+          [-278, -326, -414],
+          [108, 125, 142, 159],
+        )
+      : []),
+    ...(wideEast
+      ? [
+          // The University Street garage: open concrete decks.
+          fill(rect(404, 119, 100, 60), c.stone),
+          stroke('M407 126H501M407 135H501M407 144H501', c.pane, 4, 'opacity="0.7"'),
+          fill(rect(476, 112, 12, 40), c.hall),
+        ]
+      : []),
+    ...(right > 640 ? bellTower : []),
+    ...(right > 680
+      ? [
+          // The Math building: ten floors of concrete.
+          fill(rect(684, 66, 124, 114), c.stone),
+          ...every(76, 148, 12).map((y) => windowRow(690, 804, y, 6, 3.4)),
+          shade(rect(782, 66, 26, 114), 0.6),
+        ]
+      : []),
+    '</g>',
+  ];
 
   const parts = [
     moon ? fill(moon.path, moon.color, `transform="translate(${MOON_X} ${MOON_Y})"`) : '',
 
-    // Far treeline, and Purdue's bell tower to the east.
-    fill(
-      `M${left} 176V148H-40Q-10 138 20 146T80 140T140 148T220 142T300 146T360 138T430 146H${right}V176z`,
-      c.far,
-      'opacity="0.75"',
-    ),
-    fill(
-      'M309 150V84h3V66h2V58l8-14l8 14v8h2v18h3v66z M318 66v14h2.5v-14z M323.5 66v14h2.5v-14z',
-      c.far,
-      'fill-rule="evenodd"',
-    ),
     fill(`M${left} 170H${right}V203H${left}z`, lawnFar),
     ...hall,
-    ...west,
     ...east,
     // Russell Street, running north between the hall and the corner lawn.
     fill(`M${left} 180L-150 178L140 154V203H${left}z`, lawnFar),
     fill('M-210 203L95 166H118L-90 203z', c.road),
-    farTree(46, 187, 24, c.blossom),
     fill(`M-90 203L70 174.500Q100 168 140 170H${right}V203z`, lawn),
 
     ...masjid,
@@ -575,8 +731,6 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
         '',
       ),
     ),
-    ...PINES.map(([x, s]) => pine(x, 181, s)),
-    shade(PINES.map(([x, s]) => pineShade(x, 181, s)).join('')),
     dots(
       [
         [192, 178],
@@ -586,7 +740,16 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
       snow ? c.snow : c.pine,
       8,
     ),
+  ];
 
+  const treesBehind = [
+    ...wideTrees,
+    farTree(46, 181, 20, c.blossom),
+    ...PINES.map(([x, s]) => pine(x, 181, s)),
+    shade(PINES.map(([x, s]) => pineShade(x, 181, s)).join('')),
+  ];
+
+  const front = [
     // The gazebo on the corner.
     `<g transform="translate(6.4 37) scale(0.8)">`,
     shade('M58 191H146L186 186L160 183H70z M148 193H157L170 190H152z', 0.9),
@@ -721,21 +884,8 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
           2.8,
         ),
 
-    // The young tree: bare while it snows.
+    // The young tree's shadow.
     shade('M21 192.500H24L36 189.500Q50 185 58 188T40 191.500z', snow ? 0.4 : 0.9),
-    stroke('M22 192V160M22 172L15 164M22 168L29 160', c.line, 1.5),
-    snow
-      ? stroke('M22 160L18 146M22 160L27 145M15 164L9 154M29 160L36 151', c.line, 0.9)
-      : shape(
-          'M22 132Q35 134 36 148Q42 160 28 166Q14 170 8 160Q4 146 12 141Q14 133 22 132z',
-          c.tree,
-        ) +
-        shade(
-          'M29 136Q35 140 36 148Q42 160 28 166Q18 169 11 164Q25 163 28 152Q31 144 29 136z',
-          0.8,
-        ) +
-        light('M15 139Q18 134 24 135Q17 140 14 150Q10 145 15 139z', 0.3),
-
     // 1st Street: sidewalk, curb and road, down behind the tab bar. Russell Street joins it.
     fill(`M${left} 202H-210V210H${left}z M-90 202H${right}V210H-90z`, snow ? c.snow : c.sidewalk),
     fill(`M${left} 210H${right}V${h}H${left}z M-210 202H-90V211H-210z`, c.road),
@@ -755,11 +905,56 @@ export function skylineSvg({ phase, snow, moon, width, below }: SkylineOptions):
     snow ? stroke(`M-88 212H${right}`, c.snow, 3) : '',
   ];
 
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${left} 0 ${w} ${h}" stroke-linecap="round" stroke-linejoin="round">` +
-    `<defs><radialGradient id="glow"><stop offset="0" stop-color="${GLOW}" stop-opacity="0.75"/><stop offset="1" stop-color="${GLOW}" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="dome" cx="0.32" cy="0.3" r="0.8"><stop offset="0" stop-color="${c.light}" stop-opacity="${look === 'night' ? 0.12 : 0.28}"/><stop offset="0.4" stop-color="${c.shade}" stop-opacity="0"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${n2(c.depth * 1.9)}"/></radialGradient>` +
-    `<linearGradient id="wall"><stop offset="0.3" stop-color="${c.shade}" stop-opacity="0"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${n2(c.depth * 0.8)}"/></linearGradient></defs>` +
-    `${parts.join('')}</svg>`
-  );
+  // The young tree on the corner: bare while it snows.
+  const treesFront = [
+    stroke('M22 192V160M22 172L15 164M22 168L29 160', c.line, 1.5),
+    snow
+      ? stroke('M22 160L18 146M22 160L27 145M15 164L9 154M29 160L36 151', c.line, 0.9)
+      : shape(
+          'M22 132Q35 134 36 148Q42 160 28 166Q14 170 8 160Q4 146 12 141Q14 133 22 132z',
+          c.tree,
+        ) +
+        shade(
+          'M29 136Q35 140 36 148Q42 160 28 166Q18 169 11 164Q25 163 28 152Q31 144 29 136z',
+          0.8,
+        ) +
+        light('M15 139Q18 134 24 135Q17 140 14 150Q10 145 15 139z', 0.3),
+  ];
+
+  const gradients = {
+    glow: `<radialGradient id="glow"><stop offset="0" stop-color="${GLOW}" stop-opacity="0.75"/><stop offset="1" stop-color="${GLOW}" stop-opacity="0"/></radialGradient>`,
+    dome: `<radialGradient id="dome" cx="0.32" cy="0.3" r="0.8"><stop offset="0" stop-color="${c.light}" stop-opacity="${look === 'night' ? 0.12 : 0.28}"/><stop offset="0.4" stop-color="${c.shade}" stop-opacity="0"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${n2(c.depth * 1.9)}"/></radialGradient>`,
+    wall: `<linearGradient id="wall"><stop offset="0.3" stop-color="${c.shade}" stop-opacity="0"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${n2(c.depth * 0.8)}"/></linearGradient>`,
+  };
+  /** The strip of the picture from y = `from` to `to`, with only the gradients it uses. */
+  const layer = (
+    key: SkylineLayer['key'],
+    shapes: string[],
+    from: number,
+    to: number,
+    ground?: number,
+  ): SkylineLayer => {
+    const body = shapes.join('');
+    const defs = Object.entries(gradients)
+      .filter(([id]) => body.includes(`url(#${id})`))
+      .map(([, d]) => d)
+      .join('');
+    const tall = (to - from) * scale;
+    return {
+      key,
+      svg:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${tall}" viewBox="${left} ${from} ${w} ${to - from}" stroke-linecap="round" stroke-linejoin="round">` +
+        `<defs>${defs}</defs>${body}</svg>`,
+      top: from * scale,
+      height: tall,
+      ground: ground === undefined ? undefined : (ground - from) * scale,
+    };
+  };
+  return [
+    layer('far', far, 46, 182),
+    layer('masjid', parts, 0, h),
+    layer('treesBehind', treesBehind, 108, 188, 183),
+    layer('front', front, 84, h),
+    layer('treesFront', treesFront, 126, 196, 192),
+  ];
 }

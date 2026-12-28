@@ -1,19 +1,23 @@
 import { skyPalettes, type SkyPhase } from '../theme';
-import { skylineHeight, skylineSvg, type SkylineOptions } from './drawing';
+import { skylineHeight, skylineLayers, type SkylineOptions } from './drawing';
 
+const layersOf = (o: Partial<SkylineOptions> = {}) =>
+  skylineLayers({ phase: 'midday', snow: false, moon: null, width: 390, below: 92, ...o });
 const draw = (o: Partial<SkylineOptions> = {}) =>
-  skylineSvg({ phase: 'midday', snow: false, moon: null, width: 390, below: 92, ...o });
+  layersOf(o)
+    .map((l) => l.svg)
+    .join('');
 const box = (svg: string) => /viewBox="([^"]+)"/.exec(svg)![1]!.split(' ').map(Number);
 
-describe('skylineSvg', () => {
+describe('skylineLayers', () => {
   it.each(Object.keys(skyPalettes) as SkyPhase[])('draws complete, small markup at %s', (phase) => {
     for (const snow of [true, false]) {
       const svg = draw({ phase, snow, moon: { path: 'M 0 -13 Z', color: '#F1F3F9' } });
       expect(svg).toMatch(/^<svg .*<\/svg>$/);
       expect(svg).not.toMatch(/undefined|NaN|null/);
       // It is redrawn on phones, so it has to stay a small, simple picture.
-      expect(svg.length).toBeLessThan(22_000);
-      expect(svg.match(/<(path|circle)/g)!.length).toBeLessThan(140);
+      expect(svg.length).toBeLessThan(26_000);
+      expect(svg.match(/<(path|circle)/g)!.length).toBeLessThan(165);
     }
   });
 
@@ -33,8 +37,8 @@ describe('skylineSvg', () => {
     const shapes = (svg: string) => svg.match(/<(path|circle)/g)!.length;
     const wide = draw({ phase: 'night', width: 1440 });
     expect(shapes(draw({ phase: 'night' }))).toBeLessThan(shapes(wide) - 20);
-    expect(shapes(wide)).toBeLessThan(170);
-    expect(wide.length).toBeLessThan(25_000);
+    expect(shapes(wide)).toBeLessThan(230);
+    expect(wide.length).toBeLessThan(36_000);
   });
 
   it('shades the building in every light, with every gradient it uses defined', () => {
@@ -46,6 +50,27 @@ describe('skylineSvg', () => {
     }
   });
 
+  it('keeps the far campus and the trees apart from the masjid, so they can move', () => {
+    const layers = layersOf();
+    expect(layers.map((l) => l.key)).toEqual([
+      'far',
+      'masjid',
+      'treesBehind',
+      'front',
+      'treesFront',
+    ]);
+    for (const l of layers) {
+      expect(l.ground !== undefined).toBe(l.key.startsWith('trees'));
+      if (l.ground !== undefined) expect(l.ground).toBeLessThan(l.height);
+    }
+  });
+
+  it('shows the Bell Tower only to the east, on windows wide enough to reach it', () => {
+    const far = (width: number) => layersOf({ width })[0]!.svg;
+    expect(far(390)).not.toContain('M642 75L648 62');
+    expect(far(1440)).toContain('M642 75L648 62');
+  });
+
   it('changes when it snows', () => {
     expect(draw({ snow: true })).not.toBe(draw());
   });
@@ -54,7 +79,16 @@ describe('skylineSvg', () => {
     'fills a %i px window without stretching the building',
     (width) => {
       const height = skylineHeight(width, 92);
-      const [x, y, w, h] = box(draw({ width }));
+      const layers = layersOf({ width });
+      for (const l of layers) {
+        const [lx, ly, lw, lh] = box(l.svg);
+        // Every layer lines up with the others, at the same scale.
+        expect(lx! + lw! / 2).toBeCloseTo(195, 5);
+        expect(lw! / lh!).toBeCloseTo(width / l.height, 5);
+        expect(l.top / l.height).toBeCloseTo(ly! / lh!, 5);
+        expect(l.top + l.height).toBeLessThanOrEqual(height + 0.001);
+      }
+      const [x, y, w, h] = box(layers.find((l) => l.key === 'masjid')!.svg);
       expect(y).toBe(0);
       expect(w! / h!).toBeCloseTo(width / height, 5);
       // The building (4 to 381 across) is always inside the picture, and centred.

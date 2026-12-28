@@ -16,8 +16,8 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 const mockDrawn = jest.fn();
 jest.mock('./SkylineImage', () => ({
-  SkylineImage: (p: { svg: string }) => {
-    mockDrawn(p.svg);
+  SkylineImage: (p: { layers: { svg: string }[] }) => {
+    mockDrawn(p.layers.map((l) => l.svg).join(''));
     return null;
   },
 }));

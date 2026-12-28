@@ -7,7 +7,7 @@ import { moonTerminator, placeMoon, skyMoonRadius } from '../sky/geometry';
 import { lookForWeather } from '../sky/weatherLook';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../tabs';
 import { useTheme } from '../theme';
-import { MOON_RADIUS, skylineHeight, skylineSvg } from './drawing';
+import { MOON_RADIUS, skylineHeight, skylineLayers } from './drawing';
 import { SkylineImage } from './SkylineImage';
 
 /** Clouds thicker than this hide the moon over the masjid. */
@@ -35,9 +35,9 @@ export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | nu
       ? moonTerminator(moon.illumination, moon.waxing, MOON_RADIUS).path
       : '';
   const snow = weather?.condition === 'snow';
-  const svg = useMemo(
+  const layers = useMemo(
     () =>
-      skylineSvg({
+      skylineLayers({
         phase,
         snow,
         moon: lit ? { path: lit, color: palette.moon } : null,
@@ -56,7 +56,7 @@ export function Skyline({ sky, weather }: { sky: SkyState; weather: Weather | nu
       aria-hidden
       style={{ width, height, marginTop: 'auto' }}
     >
-      <SkylineImage svg={svg} width={width} height={height} />
+      <SkylineImage layers={layers} width={width} height={height} />
     </View>
   );
 }

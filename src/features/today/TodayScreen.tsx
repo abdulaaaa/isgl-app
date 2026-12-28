@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
 import { hijriFor } from '../../domain/hijri';
@@ -11,6 +11,7 @@ import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { PrayerListSkeleton } from '../../ui/Skeleton';
 import { Skyline } from '../../ui/skyline/Skyline';
+import { SkylineScroll } from '../../ui/skyline/SkylineScroll';
 import { MAX_CONTENT_WIDTH } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { TodayAnnouncements } from '../info/InfoRows';
@@ -88,7 +89,7 @@ export default function TodayScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
+      <SkylineScroll
         style={{ flex: 1 }}
         contentContainerStyle={{ flexGrow: 1 }}
         contentInsetAdjustmentBehavior="never"
@@ -132,7 +133,7 @@ export default function TodayScreen() {
           <MoonRow sky={sky} />
         </View>
         <Skyline sky={sky} weather={weather} />
-      </ScrollView>
+      </SkylineScroll>
     </View>
   );
 }
