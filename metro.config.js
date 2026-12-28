@@ -13,14 +13,21 @@ const ZOD_LOCALES = /[\\/]node_modules[\\/]zod[\\/]v4[\\/]locales[\\/]index\.c?j
 // date-fns-tz needs one function from date-fns but imports all of it (about 140 KB unused).
 const DATE_FNS_TZ = /[\\/]node_modules[\\/]date-fns-tz[\\/]/;
 
+// Converts JSON Schema to zod schemas, which the app never does.
+const ZOD_JSON = /[\\/]node_modules[\\/]zod[\\/]v4[\\/]classic[\\/]from-json-schema\.c?js$/;
+// Reminders need a phone, and nothing calls this on the web (see remindersSupported).
+const PHONE_ONLY = new Set(['expo-notifications']);
+
 const resolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, name, platform) => {
+  if (platform === 'web' && PHONE_ONLY.has(name)) return { type: 'empty' };
   const wanted =
     name === 'date-fns' && DATE_FNS_TZ.test(context.originModulePath)
       ? 'date-fns/getDefaultOptions'
       : name;
   const resolved = (resolveRequest ?? context.resolveRequest)(context, wanted, platform);
-  return resolved.type === 'sourceFile' && ZOD_LOCALES.test(resolved.filePath)
+  return resolved.type === 'sourceFile' &&
+    (ZOD_LOCALES.test(resolved.filePath) || ZOD_JSON.test(resolved.filePath))
     ? { type: 'empty' }
     : resolved;
 };

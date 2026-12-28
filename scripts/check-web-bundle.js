@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { gzipSync } = require('node:zlib');
 
-const MAX_INITIAL_KB = 640;
+const MAX_INITIAL_KB = 610;
 const dist = process.argv[2] ?? 'dist';
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
 // Page scripts that preload-web.js asks for early are part of the first download too.

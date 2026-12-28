@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 
 import { refetchStaleActive, ScreenFocusContext } from '../hooks/useScreenFocusRefetch';
 import { demoScheduleEnabled, demoScheduleSource } from './demoSource';
+import { takeEarlyMonth } from './earlySchedule';
 import { getDb } from './firebase';
 import { createAppPersister, PERSIST_BUSTER, PERSIST_MAX_AGE, shouldPersistQuery } from './persist';
 import { createQueryClient } from './queryClient';
@@ -25,7 +26,7 @@ function failingSource(error: unknown): ScheduleSource {
 function defaultSource(): { source: ScheduleSource; live: boolean } {
   if (demoScheduleEnabled()) return { source: demoScheduleSource(), live: false };
   try {
-    return { source: firestoreScheduleSource(getDb()), live: true };
+    return { source: firestoreScheduleSource(getDb(), takeEarlyMonth), live: true };
   } catch (e) {
     return { source: failingSource(e), live: false };
   }
