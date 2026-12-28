@@ -120,10 +120,21 @@ describe('pages', () => {
   });
 
   it('shows only the school dates there are', async () => {
-    await show(<InfoScreen page="school" />);
-    await screen.findByText('Sep 13, 2026 to Dec 31, 2026');
+    const fall = { ...DEFAULT_CONTENT.school.fall, starts: '2026-09-13', ends: '2026-12-15' };
+    await show(
+      <InfoScreen page="school" />,
+      publish({ school: { ...DEFAULT_CONTENT.school, fall } }),
+    );
+    await screen.findByText('Sep 13, 2026 to Dec 15, 2026');
     expect(screen.queryByText('Spring')).toBeNull();
-    await press('Register online');
+  });
+
+  it('sends people to ISGL\u2019s own page for the school\u2019s dates and fees', async () => {
+    await show(<InfoScreen page="school" />);
+    await screen.findByText('Every Sunday at the masjid');
+    expect(screen.queryByText(/20\d\d/)).toBeNull();
+    expect(screen.getByText('Email ieb@masjidisgl.org')).toBeTruthy();
+    await press('Dates, fees and registration');
     expect(open).toHaveBeenCalledWith('https://www.masjidisgl.org/ieb');
   });
 

@@ -20,7 +20,7 @@ export type InfoPage = (typeof INFO_PAGES)[number];
 
 export const PAGES: Record<InfoPage, { icon: IconName; label: string; detail: string }> = {
   give: { icon: 'give', label: 'Give', detail: 'Sadaqah and Zakat' },
-  school: { icon: 'school', label: 'Sunday School', detail: 'Dates, times and registration' },
+  school: { icon: 'school', label: 'Sunday School', detail: 'Islamic classes for ages 4 to 17' },
   documents: { icon: 'document', label: 'Documents', detail: 'Policies, forms and resources' },
   magazine: { icon: 'magazine', label: 'Magazine', detail: 'ISGL\u2019s community magazine' },
   team: { icon: 'group', label: 'Our team', detail: 'The people who serve ISGL' },

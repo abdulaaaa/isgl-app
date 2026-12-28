@@ -98,7 +98,7 @@ function School({ school: s }: { school: NonNullable<PublishedContent['school']>
         {s.registerUrl ? (
           <Button
             icon="external"
-            label="Register online"
+            label="Dates, fees and registration"
             onPress={() => void openSite(s.registerUrl)}
           />
         ) : null}

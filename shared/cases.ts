@@ -55,7 +55,7 @@ const must = { required: true } as const;
 export const CASE_FORMS: Record<CaseKind, CaseForm> = {
   nikah: {
     intro:
-      'Tell us about the Nikah you have in mind. It isn\u2019t booked until ISGL confirms it with you. After that you\u2019ll need a valid marriage license and IDs for the bride and groom. Please don\u2019t send those here.',
+      'Tell us about the Nikah you have in mind. It isn\u2019t booked until ISGL confirms it with you. ISGL\u2019s website explains what to do first, such as getting a marriage license. Please don\u2019t send licenses or IDs here.',
     needsSignIn: false,
     phone: 'required',
     details: { label: 'Questions for the Imam, or anything else (optional)', required: false },
@@ -100,7 +100,7 @@ export const CASE_FORMS: Record<CaseKind, CaseForm> = {
   },
   janazah: {
     intro:
-      'Inna lillahi wa inna ilayhi raji\u2019un. If it is urgent, please call the office. ISGL can help with the kafan and an Imam for the prayer. The family arranges and pays for the funeral home, cemetery, transport and burial. If that is hard, tell us and we will talk with you.',
+      'Inna lillahi wa inna ilayhi raji\u2019un. Please tell ISGL right away. If it is urgent, call the office. ISGL\u2019s website explains what happens next, the burial site and the costs. If the costs are hard for you, tell us and we will talk with you.',
     needsSignIn: false,
     phone: 'required',
     details: { label: 'Anything else we should know (optional)', required: false },
