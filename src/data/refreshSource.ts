@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { MonthStringSchema } from '../../shared/schema';
 import { demoScheduleEnabled } from './demoSource';
-import { monthKey } from './useMonthSchedule';
+import { monthKey, rereadMonth } from './useMonthSchedule';
 
 const REFRESH_MIN_INTERVAL_MS = 60_000;
 export const REFRESH_TIMEOUT_MS = 8_000;
@@ -37,7 +37,7 @@ export function createKhateebRefresh(
         const queryKey = monthKey(month);
         // A first read still under way may predate the change, and invalidating would join it.
         await client.cancelQueries({ queryKey });
-        void client.invalidateQueries({ queryKey });
+        void rereadMonth(client, month);
       }
     } catch {
       // Silent: the saved times stay on screen and the next open tries again.

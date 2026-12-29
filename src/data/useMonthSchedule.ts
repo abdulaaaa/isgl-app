@@ -31,11 +31,17 @@ export type MonthScheduleState =
 export const monthKey = (month: string) => ['schedule', SCHEMA_VERSION, month] as const;
 export const SYNC_META_KEY = ['syncMeta'] as const;
 
-/** Months fetched from the source by this QueryClient in this session (vs. restored from disk). */
-const live = new WeakMap<QueryClient, { keys: Set<string>; listeners: Set<() => void> }>();
+/**
+ * `keys`: months checked with the source by this QueryClient in this session (vs. restored from
+ * disk). `changed`: months known to be newer on the server than here.
+ */
+const live = new WeakMap<
+  QueryClient,
+  { keys: Set<string>; changed: Set<string>; listeners: Set<() => void> }
+>();
 function liveState(client: QueryClient) {
   let s = live.get(client);
-  if (!s) live.set(client, (s = { keys: new Set(), listeners: new Set() }));
+  if (!s) live.set(client, (s = { keys: new Set(), changed: new Set(), listeners: new Set() }));
   return s;
 }
 
@@ -56,12 +62,25 @@ function useIsLive(client: QueryClient, month: string): boolean {
   return useSyncExternalStore(subscribe, get, get);
 }
 
+/**
+ * The month held here, if the server's list still names this version of it. The list is a small
+ * document that is read anyway, so an unchanged month (almost every day) is not downloaded again.
+ */
+async function unchanged(client: QueryClient, source: ScheduleSource, month: string) {
+  const held = client.getQueryData<MonthScheduleDoc | null>(monthKey(month));
+  if (!held) return null;
+  const meta = await client.fetchQuery(syncMetaQueryOptions(source)).catch(() => null);
+  return meta?.months[month]?.hash === held.hash ? held : null;
+}
+
 export function monthQueryOptions(source: ScheduleSource, month: string) {
   return {
     queryKey: monthKey(month),
     queryFn: async ({ client }: { client: QueryClient }) => {
-      const doc = await source.getMonth(month);
-      const { keys, listeners } = liveState(client);
+      const { keys, changed, listeners } = liveState(client);
+      const same = changed.has(month) ? null : await unchanged(client, source, month);
+      const doc = same ?? (await source.getMonth(month));
+      if (!same) changed.delete(month);
       if (!keys.has(month)) {
         keys.add(month);
         listeners.forEach((notify) => notify());
@@ -70,6 +89,12 @@ export function monthQueryOptions(source: ScheduleSource, month: string) {
     },
     staleTime: STALE_TIME_MS,
   };
+}
+
+/** Downloads a month again, whatever the list of versions held here says about it. */
+export async function rereadMonth(client: QueryClient, month: string): Promise<void> {
+  liveState(client).changed.add(month);
+  await client.invalidateQueries({ queryKey: monthKey(month) });
 }
 
 /** Re-reads a month held here once if it is not the version the server lists. */
@@ -81,7 +106,7 @@ async function matchHash(client: QueryClient, month: string, hash: string): Prom
     .find({ queryKey })
     ?.promise?.catch(() => {});
   const held = client.getQueryData<MonthScheduleDoc | null>(queryKey);
-  if (held !== undefined && held?.hash !== hash) await client.invalidateQueries({ queryKey });
+  if (held !== undefined && held?.hash !== hash) await rereadMonth(client, month);
 }
 
 /**

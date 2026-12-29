@@ -1,6 +1,7 @@
 // Tells the browser about the fonts and page scripts it will need, in dist/index.html. Otherwise it
 // only finds out once the main scripts have downloaded and run. Run after `expo export -p web`:
 //   node scripts/preload-web.js [dist]
+const { execFileSync } = require('node:child_process');
 const { readdirSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
@@ -36,8 +37,16 @@ const askEarly = (projectId, timeZone) => {
     const stop = new AbortController();
     setTimeout(() => stop.abort(), 5000);
     const months = {};
+    let saved = '';
+    try {
+      saved = localStorage.getItem('isgl\\query-cache') ?? '';
+    } catch {
+      // Storage is blocked, so nothing is saved.
+    }
     for (const next of [0, 1]) {
       const month = new Date(Date.UTC(y, m - 1 + next, 1)).toISOString().slice(0, 7);
+      // A saved month is shown at once, and downloaded again only if it has changed.
+      if (new RegExp(`"schedule",\\d+,"${month}"`).test(saved)) continue;
       months[month] = fetch(
         `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/schedules/${month}`,
         { signal: stop.signal },
@@ -51,6 +60,18 @@ const askEarly = (projectId, timeZone) => {
   }
 };
 
+/** Which commit this was built from, kept out of the scripts so that they only change with the code. */
+function version() {
+  try {
+    const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+    return (
+      git('rev-parse', '--short=12', 'HEAD') + (git('status', '--porcelain') ? '-changed' : '')
+    );
+  } catch {
+    return 'unknown';
+  }
+}
+
 const tags = [
   // Where the prayer times are read from.
   '<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>',
@@ -58,8 +79,10 @@ const tags = [
   ...[...layouts, ...today].map((f) => `<link rel="preload" as="script" href="/${f}">`),
   // Fonts are always fetched as crossorigin, even from this site.
   ...fonts.map((f) => `<link rel="preload" as="font" type="font/woff2" href="/${f}" crossorigin>`),
+  // Read by scripts/check-live.js.
+  `<meta name="isgl-version" content="${version()}">`,
 ];
-if (html.includes(tags[2])) throw new Error('index.html already has its preloads');
+if (html.includes(tags[1])) throw new Error('index.html already has its preloads');
 writeFileSync(
   page,
   html.replace('</head>', () => `${tags.join('')}</head>`),

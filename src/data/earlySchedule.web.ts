@@ -2,7 +2,9 @@
 // downloading (scripts/preload-web.js writes that request into index.html). This hands the answer
 // to the app's first read. Anything unexpected gives null, and the app asks as usual.
 import { isEmulatorMode } from '../auth/emulator';
-import { STALE_TIME_MS } from './queryClient';
+
+/** An answer the page asked for longer ago than this is asked for again. */
+const MAX_AGE_MS = 30 * 1000;
 
 type RestValue = Record<string, unknown>;
 type RestFields = Record<string, RestValue>;
@@ -50,7 +52,7 @@ export async function takeEarlyMonth(
   const answer = early?.months[month];
   if (!early || !answer) return null;
   delete early.months[month];
-  if (early.project !== project || now - early.at > STALE_TIME_MS) return null;
+  if (early.project !== project || now - early.at > MAX_AGE_MS) return null;
   try {
     const doc = await answer;
     return doc?.fields ? decodeFields(doc.fields) : null;

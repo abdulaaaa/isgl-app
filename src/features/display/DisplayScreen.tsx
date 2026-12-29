@@ -11,9 +11,10 @@ import { Logo } from '../../ui/Logo';
 import { fontFamily, ThemeProvider, useTheme } from '../../ui/theme';
 import { timeLabel } from '../../ui/time';
 import { GREGORIAN_MONTHS, WEEKDAY_NAMES } from '../calendar/grid';
+import { useNightlyReload } from './nightlyReload';
 import { perPage, upcoming, type Upcoming } from './upcoming';
 
-const REFRESH_MS = 5 * 60_000;
+const REFRESH_MS = 15 * 60_000;
 const PAGE_MS = 12_000;
 
 const STATE = { now: 'Happening now', today: 'Today', later: null };
@@ -80,6 +81,7 @@ function Board({ now: fixed }: { now?: Date }) {
   const ticking = useNow(PAGE_MS);
   const now = fixed ?? ticking;
   const { status, events } = useIsglEvents(REFRESH_MS);
+  useNightlyReload();
 
   // Drawn for 1280 by 720 and scaled to the screen; a phone gets a readable minimum.
   const unit = Math.max(0.5, Math.min(width / 1280, height / 720));
