@@ -61,6 +61,19 @@ jobs:
       - run: npx jest --ci --selectProjects unit
       - run: npm run build
 
+  audit:
+    name: Known problems in what we install
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=high
+        if: always()
+        working-directory: functions
+
   rules:
     name: Firestore rules (emulator)
     runs-on: ubuntu-latest

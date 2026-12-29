@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 
 let env: RulesTestEnvironment;
 jest.setTimeout(30_000);
@@ -22,6 +22,7 @@ beforeAll(async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'schedules/2026-12'), { month: '2026-12' });
     await setDoc(doc(ctx.firestore(), 'meta/sync'), { ok: true });
+    await setDoc(doc(ctx.firestore(), 'meta/khateebs'), { ok: true });
     await setDoc(doc(ctx.firestore(), 'other/x'), { ok: true });
   });
 });
@@ -31,7 +32,17 @@ describe('firestore rules', () => {
   it('allows public reads of schedules and meta', async () => {
     const db = env.unauthenticatedContext().firestore();
     await assertSucceeds(getDoc(doc(db, 'schedules/2026-12')));
-    await assertSucceeds(getDoc(doc(db, 'meta/sync')));
+    for (const id of ['sync', 'content', 'events']) {
+      await assertSucceeds(getDoc(doc(db, `meta/${id}`)));
+    }
+    // A month that isn't stored yet is missing, not forbidden.
+    await assertSucceeds(getDoc(doc(db, 'schedules/2027-01')));
+  });
+  it('denies lists, and the documents only the server uses', async () => {
+    const db = env.unauthenticatedContext().firestore();
+    await assertFails(getDocs(collection(db, 'schedules')));
+    await assertFails(getDocs(collection(db, 'meta')));
+    await assertFails(getDoc(doc(db, 'meta/khateebs')));
   });
   it('denies unauthenticated writes', async () => {
     const db = env.unauthenticatedContext().firestore();

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 // Firebase Hosting header rules for the web app (site isgl-prayer).
 const hosting = JSON.parse(readFileSync(join(__dirname, '../../firebase.json'), 'utf8'))
   .hosting as {
+  ignore: string[];
   rewrites: { source: string; function?: { functionId: string; region: string } }[];
   headers: { source: string; headers: { key: string; value: string }[] }[];
 };
@@ -33,6 +34,24 @@ describe('hosting cache headers', () => {
 
   it('keeps the content-hashed bundles immutable', () => {
     expect(cacheFor('/_expo/static/**')).toBe('public, max-age=31536000, immutable');
+  });
+});
+
+describe('hosting safety headers', () => {
+  const everywhere = Object.fromEntries(
+    hosting.headers.find((h) => h.source === '**')!.headers.map((h) => [h.key, h.value]),
+  );
+
+  it('lets only ISGL sites show the app inside a page', () => {
+    expect(everywhere['Content-Security-Policy']).toMatch(/^frame-ancestors 'self' https:/);
+    expect(everywhere['Content-Security-Policy']).not.toMatch(/ \*|http:/);
+    // Google sign-in opens a window that has to be able to answer.
+    expect(everywhere).not.toHaveProperty('Cross-Origin-Opener-Policy');
+    expect(everywhere['X-Content-Type-Options']).toBe('nosniff');
+  });
+
+  it('never uploads source maps', () => {
+    expect(hosting.ignore).toContain('**/*.map');
   });
 });
 
