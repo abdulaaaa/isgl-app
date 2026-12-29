@@ -4,6 +4,7 @@
 import { z } from 'zod';
 
 import { DateStringSchema } from './schema';
+import { visible } from './text';
 
 export const CASE_KINDS = [
   'nikah',
@@ -303,7 +304,7 @@ export function wrongDates(
 
 /** Trims, and drops what was left empty. */
 export const AnswersSchema = z
-  .record(z.string().max(40), z.string().trim().max(LONG_MAX))
+  .record(z.string().max(40), z.string().overwrite(visible).trim().max(LONG_MAX))
   .transform((a): Answers => Object.fromEntries(Object.entries(a).filter(([, v]) => v !== '')));
 
 export const CaseStatusSchema = z.enum(['new', 'inProgress', 'approved', 'declined', 'closed']);

@@ -133,9 +133,23 @@ describe('a maintenance report', () => {
     await press('Send');
     expect(await screen.findByText(/That\u2019s a lot of requests/)).toBeOnTheScreen();
     expect(screen.getByDisplayValue('Broken light')).toBeOnTheScreen();
+    expect(screen.getByRole('link', { name: /Call the office/ })).toBeOnTheScreen();
     answer = () => ({ tracked: true });
     await press('Send');
     await sent();
+  });
+
+  it('says to leave the photo out when there have been enough for the day', async () => {
+    answer = () => {
+      throw refused('photo-limit');
+    };
+    await open('maintenance');
+    await screen.findByLabelText('Where is it?');
+    await type('Where is it?', 'Hall');
+    await type('What\u2019s wrong?', 'Broken light');
+    await press('Send');
+    expect((await screen.findAllByText(/send it without one/)).length).toBeGreaterThan(0);
+    expect(screen.getByDisplayValue('Broken light')).toBeOnTheScreen();
   });
 
   it('is sent once on a double tap', async () => {

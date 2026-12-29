@@ -51,6 +51,7 @@ describe('forms', () => {
       expect(ok(ServiceFormSchema, { ...form, ...extra })).toBe(false);
     }
     expect(ok(ServiceFormSchema, { ...form, details: '  ' })).toBe(false);
+    expect(ok(ServiceFormSchema, { ...form, details: '\u200B\u3164' })).toBe(false);
     expect(ok(ServiceFormSchema, { ...form, details: 'x'.repeat(2001) })).toBe(false);
   });
 
@@ -66,6 +67,8 @@ describe('forms', () => {
 
   it('refuses a booking that ends before it starts, or at an hour that does not exist', () => {
     expect(ok(ServiceFormSchema, { ...space, end: '18:00' })).toBe(false);
+    expect(ok(ServiceFormSchema, { ...space, start: '18:00', end: '18:14' })).toBe(false);
+    expect(ok(ServiceFormSchema, { ...space, start: '18:00', end: '18:15' })).toBe(true);
     expect(ok(ServiceFormSchema, { ...space, end: '24:00' })).toBe(false);
     expect(ok(ServiceFormSchema, { ...space, date: '2027-02-29' })).toBe(false);
     // The clocks go from 02:00 to 03:00 on 14 March 2027.
@@ -91,6 +94,8 @@ describe('times', () => {
     expect(isRealTime('2027-11-07', '01:30')).toBe(true); // happens twice
     expect(isRealTime('2027-07-01', '23:59')).toBe(true);
     expect(isRealTime('2027-01-01', '00:00')).toBe(true);
+    expect(isRealTime('', '10:00')).toBe(false);
+    expect(isRealTime('2027-01-01', '')).toBe(false);
   });
 
   it('finds overlaps, but not between back-to-back bookings', () => {

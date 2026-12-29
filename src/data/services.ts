@@ -1,7 +1,7 @@
 // Maintenance reports, space requests, volunteering and feedback. Everything goes through two
 // functions that check who is asking. As with fobs.ts, nothing here is saved on the device.
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { z } from 'zod';
 
 import type {
@@ -21,8 +21,8 @@ import { callFunction, onSignedOut, useAuth } from '../auth';
 import { ISGL_EVENTS } from './isglEvents';
 
 const ROOT = 'services';
-/** How often an open request is checked while its screen is showing. */
-const OPEN_SERVICE_POLL_MS = 60_000;
+/** How often an open request is checked while its screen is showing. Coming back checks at once. */
+const OPEN_SERVICE_POLL_MS = 5 * 60_000;
 
 /** Why a call was refused, or null when it simply failed. */
 export function serviceErrorReason(error: unknown): ServiceErrorCode | null {
@@ -36,12 +36,13 @@ const MESSAGES: Record<ServiceErrorCode, string> = {
   'wrong-status': 'This has changed since you opened it. Check it and try again.',
   'sign-in-needed': 'Please sign in to send this.',
   'unverified-email': 'Your Google email address isn\u2019t verified.',
-  'too-many': 'That\u2019s a lot of requests for now. Try again later or contact the office.',
+  'too-many': 'That\u2019s a lot of requests for now. Try again later, or call the office.',
   'date-passed': 'That date and time have passed.',
   'space-taken': 'That space is already booked at that time.',
   'portal-unreadable':
     'We couldn\u2019t check the older portal\u2019s bookings. Check them yourself, then approve.',
   'bad-photo': 'We couldn\u2019t use that photo. Try another one.',
+  'photo-limit': 'We can\u2019t take more photos today. Remove the photo and send it without one.',
 };
 
 /** What to tell the person, in plain words. */
@@ -81,15 +82,31 @@ function useUid(): string | null {
 const shared = { retry, networkMode: 'always' } as const;
 const once = { networkMode: 'always', gcTime: 0 } as const;
 
-/** Sends a form, signed in or not. */
+const newKey = () =>
+  [Date.now(), Math.random(), Math.random()]
+    .map((n) => n.toString(36).slice(-11))
+    .join('-')
+    .replace(/\./g, '_');
+
+/**
+ * Sends a form, signed in or not. Sending the same thing again, after a lost connection, carries the
+ * same key, so the server stores it once. Anything changed in between makes it a new request.
+ */
 export function useSubmitService() {
+  const last = useRef<{ form: string; key: string } | null>(null);
   const client = useQueryClient();
   const uid = useUid();
   return useMutation({
     ...once,
-    mutationFn: (form: z.input<typeof ServiceFormSchema>) => member({ action: 'submit', form }),
-    onSuccess: () =>
-      uid === null ? undefined : client.invalidateQueries({ queryKey: [ROOT, uid, 'mine'] }),
+    mutationFn: (form: z.input<typeof ServiceFormSchema>) => {
+      const text = JSON.stringify(form);
+      if (last.current?.form !== text) last.current = { form: text, key: newKey() };
+      return member({ action: 'submit', form, key: last.current.key });
+    },
+    onSuccess: () => {
+      last.current = null;
+      return uid === null ? undefined : client.invalidateQueries({ queryKey: [ROOT, uid, 'mine'] });
+    },
   });
 }
 

@@ -1,4 +1,5 @@
 import {
+  MAX_REQUESTS_PER_DAY,
   MAX_SAME_DAY_VISITS,
   localDate,
   memberActionSchema,
@@ -476,6 +477,19 @@ describe('requestVisit', () => {
     }
     const reply = await t.call(askVisit());
     expect(reply).toMatchObject({ needsApproval: true, request: { status: 'pending' } });
+  });
+
+  it('stops someone who asks and cancels over and over, until the next day', async () => {
+    const t = setup();
+    for (let i = 0; i < MAX_REQUESTS_PER_DAY; i++) {
+      const { request: r } = await t.call(i % 2 ? askFob : askVisit());
+      await t.call({ action: 'cancelRequest', requestId: r.id });
+    }
+    await expect(t.call(askVisit())).rejects.toMatchObject({ code: 'limit' });
+    await expect(t.call(askFob)).rejects.toMatchObject({ code: 'limit' });
+    await t.call({ ...askVisit(), name: 'Bilal Sample' }, bilal);
+    t.clock.now += DAY + 1;
+    await t.call(askFob);
   });
 
   it('forgets visits older than the window', async () => {

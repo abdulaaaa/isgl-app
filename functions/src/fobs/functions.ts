@@ -53,8 +53,13 @@ function callDeps(): CallDeps {
       },
       notify: (r, change) => queueEmail(pushEmail, r, change, now()),
     },
-    importPortal: () =>
-      importPortalFobs({ store, readPortal: () => readPortal('adminRequestsV41/keyFob'), now }),
+    importPortal: (maxAgeMs) =>
+      importPortalFobs({
+        store,
+        readPortal: () => readPortal('adminRequestsV41/keyFob'),
+        now,
+        maxAgeMs,
+      }),
     warn: (m) => logger.warn(`Key fobs: ${m}`),
   };
   return deps;

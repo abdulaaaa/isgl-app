@@ -1,6 +1,9 @@
 import { MAX_PHOTO_BYTES } from '../../../shared/services';
 import { ServiceError } from './store';
 
+/** The app sends at most 1600. A small file can claim to be huge, and freeze whoever opens it. */
+const MAX_SIDE = 4096;
+
 const bad = () => new ServiceError('bad-photo');
 
 /**
@@ -32,7 +35,12 @@ export function cleanJpeg(base64: string): Buffer {
     let end = at + 2 + length;
     if (length < 2 || end > file.length) throw bad();
     // C0 to CF describe the picture, apart from C4, C8 and CC.
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) frame = true;
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      if (length < 8) throw bad();
+      const [height, width] = [file.readUInt16BE(at + 5), file.readUInt16BE(at + 7)];
+      if (Math.min(height, width) < 1 || Math.max(height, width) > MAX_SIDE) throw bad();
+      frame = true;
+    }
     if (marker === 0xda) {
       scan = true;
       // The picture data runs to the next marker. FF 00 and FF D0 to D7 are part of it.

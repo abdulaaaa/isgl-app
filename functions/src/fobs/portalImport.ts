@@ -13,7 +13,17 @@ import {
 } from '../../../shared/fobs';
 import type { FobStore, FobTx } from './store';
 
-const SLOT_MS = 60_000;
+const MINUTE = 60_000;
+/**
+ * How old the last import may be before each caller sets off another. Every import downloads the
+ * portal's whole list, so this decides what the portal's database costs.
+ */
+export const IMPORT_AGE = {
+  /** A manager pressed Refresh. */
+  asked: MINUTE,
+  manager: 15 * MINUTE,
+  member: 60 * MINUTE,
+} as const;
 const CHUNK = 50;
 const STATE = 'portalImport';
 
@@ -385,19 +395,29 @@ export async function importPortalFobs(deps: {
   store: FobStore;
   readPortal: () => Promise<unknown>;
   now: () => number;
+  maxAgeMs: number;
 }): Promise<{ status: 'throttled' } | { status: 'done'; written: number; skipped: number }> {
   const { store } = deps;
   const now = deps.now();
   const seen = await store.run(async (tx) => {
     const state = await tx.state<ImportState>(STATE);
-    if (state && now - state.startedAt < SLOT_MS) return null;
+    if (state && now - state.startedAt < deps.maxAgeMs) return null;
     const hashes = state?.hashes ?? {};
     tx.putState(STATE, { startedAt: now, hashes });
     return hashes;
   });
   if (!seen) return { status: 'throttled' };
 
-  const { entries, unusable } = parsePortal(await deps.readPortal());
+  const data = await deps.readPortal().catch(async (e: unknown) => {
+    // Nothing came in, so the next manager may try again in a minute.
+    const startedAt = now - IMPORT_AGE.manager + MINUTE;
+    await store.run(async (tx) => {
+      const hashes = (await tx.state<ImportState>(STATE))?.hashes ?? {};
+      tx.putState(STATE, { startedAt, hashes });
+    });
+    throw e;
+  });
+  const { entries, unusable } = parsePortal(data);
   const changed = entries.filter(
     (e) => !Object.hasOwn(seen, e.portalId) || seen[e.portalId] !== e.hash,
   );

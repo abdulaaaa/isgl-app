@@ -41,18 +41,33 @@ function parseCsv(text: string): string[][] {
   return rows;
 }
 
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
+/** Month, day and year of a date written as 12/25/2026, 2026-12-25 or December 25, 2026. */
+function dateParts(cell: string): [string, string, string] | null {
+  const slashes = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:\s.*)?$/.exec(cell);
+  if (slashes) return [slashes[1]!, slashes[2]!, slashes[3]!];
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:\s.*)?$/.exec(cell);
+  if (iso) return [iso[2]!, iso[3]!, iso[1]!];
+  const words =
+    /^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?:\s.*)?$/i.exec(
+      cell,
+    );
+  const month = words ? MONTHS.indexOf(words[1]!.toLowerCase()) + 1 : 0;
+  return words && month > 0 ? [String(month), words[2]!, words[3]!] : null;
+}
+
 function parseDate(cell: string): string | null {
-  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4}|\d{2})(?:\s.*)?$/.exec(cell.trim());
+  const m = dateParts(cell.trim());
   if (!m) return null;
-  const month = Number(m[1]);
-  const day = Number(m[2]);
-  const yr = m[3] ?? '';
+  const month = Number(m[0]);
+  const day = Number(m[1]);
+  const yr = m[2];
   const year = yr.length === 2 ? 2000 + Number(yr) : Number(yr);
   const d = new Date(Date.UTC(year, month - 1, day));
   if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) {
     return null;
   }
-  if (d.getUTCDay() !== 5) return null;
   return d.toISOString().slice(0, 10);
 }
 
@@ -83,7 +98,13 @@ function findColumns(rows: string[][]): Columns | null {
   );
 }
 
-export function parseKhateebCsv(text: string): KhateebMap {
+const isFriday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay() === 5;
+
+/** `onOtherDay` hears of dated rows that aren't on a Friday, unless they say why, such as "Eid". */
+export function parseKhateebCsv(
+  text: string,
+  onOtherDay: (date: string) => void = () => undefined,
+): KhateebMap {
   const rows = parseCsv(text);
   const columns = findColumns(rows);
   if (!columns) throw new Error("Khutbah sheet header (1st/2nd Jumu'ah) not found");
@@ -93,21 +114,30 @@ export function parseKhateebCsv(text: string): KhateebMap {
     const date = parseDate(row[0] ?? '');
     if (!date) continue;
     const topic = clean(row[columns.topic], MAX_TOPIC);
-    out.set(date, {
-      first: clean(row[columns.first], MAX_NAME),
-      second: clean(row[columns.second], MAX_NAME),
-      ...(topic ? { topic } : {}),
-    });
+    const first = clean(row[columns.first], MAX_NAME);
+    const second = clean(row[columns.second], MAX_NAME);
+    const blank = !first && !second && !topic;
+    if (!isFriday(date)) {
+      if (!blank && !/\beid\b/i.test(row.join(' '))) onOtherDay(date);
+      continue;
+    }
+    // An empty copy of a row further down never hides the filled one.
+    if (blank && out.has(date)) continue;
+    out.set(date, { first, second, ...(topic ? { topic } : {}) });
   }
   return out;
 }
 
-export async function fetchKhateebs(url: string, fetchImpl: typeof fetch): Promise<KhateebMap> {
+export async function fetchKhateebs(
+  url: string,
+  fetchImpl: typeof fetch,
+  onOtherDay?: (date: string) => void,
+): Promise<KhateebMap> {
   const res = await fetchImpl(url);
   if (!res.ok) throw new Error(`Khutbah sheet fetch failed: HTTP ${res.status}`);
   const type = res.headers.get('content-type') ?? '';
   if (!type.toLowerCase().includes('text/csv')) {
     throw new Error(`Khutbah sheet is not CSV (content-type: ${type || 'none'})`);
   }
-  return parseKhateebCsv(await res.text());
+  return parseKhateebCsv(await res.text(), onOtherDay);
 }

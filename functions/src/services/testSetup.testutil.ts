@@ -32,7 +32,7 @@ export function jpeg(extra: Buffer[] = []): Buffer {
     part(0xfe, 'comment-SECRET'),
     part(0xdb, 'table'),
     ...extra,
-    part(0xc0, 'frame'),
+    part(0xc0, Buffer.concat([Buffer.from([8, 0, 120, 0, 160]), Buffer.from('frame')])),
     part(0xda, 'scan'),
     Buffer.from([1, 2, 0xff, 0, 3, 0xff, 0xd0, 4]),
     Buffer.from([0xff, 0xd9]),
@@ -73,6 +73,15 @@ export const friday = (over: Partial<FormOf<'friday'>> = {}): ServiceForm => ({
   name: 'Amina Example',
   email: 'amina@example.com',
   ...over,
+});
+
+export const janazah = (): ServiceForm => ({
+  kind: 'janazah',
+  name: 'Zayd Example',
+  email: '',
+  phone: '765-555-0102',
+  details: '',
+  answers: { relation: 'Son', deceased: 'Example', kafan: 'yes', imam: 'yes' },
 });
 
 export function setup(over: Partial<ServiceCallDeps> = {}) {

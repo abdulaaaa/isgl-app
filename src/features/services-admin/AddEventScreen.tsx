@@ -37,7 +37,7 @@ const MESSAGES: Record<string, string> = {
   space: 'Choose a space.',
   date: 'Choose a day.',
   start: 'Choose a start time.',
-  end: 'Choose an end time after the start.',
+  end: 'Choose an end time at least 15 minutes after the start.',
 };
 
 export default function AddEventScreen() {

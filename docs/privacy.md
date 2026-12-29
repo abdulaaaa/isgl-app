@@ -47,7 +47,7 @@ Also optional. Only asking for a space, a reimbursement or an announcement needs
 **What is stored**, in ISGL's Firebase project:
 
 - what you write and choose in the form, with your name and, if you give them, your email address and phone number
-- the photo, if you add one to a maintenance report or a reimbursement. The place and time your phone saved in it are removed first.
+- the photo, if you add one to a maintenance report or a reimbursement. The place and time your phone saved in it are removed first. A repair's photo is deleted about 90 days after the repair is finished.
 - a history of what happened to the request. It names the manager who acted but not you.
 
 **Feedback is anonymous** unless you turn on "Share my name". Without it, nothing stored with the feedback says who sent it, even if you are signed in. ISGL then can't reply.

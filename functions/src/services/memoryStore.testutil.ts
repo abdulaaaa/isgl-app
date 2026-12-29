@@ -79,7 +79,13 @@ export function memoryServiceStore() {
             expect(ServiceRequestSchema.parse(r)).toEqual(r);
             later(`serviceRequests/${r.id}`, copy(r));
           },
-          putPhoto: (id, jpeg) => later(`servicePhotos/${id}`, Buffer.from(jpeg)),
+          putPhoto: (id, jpeg) => later(`servicePhotos/${id}`, { jpeg: Buffer.from(jpeg) }),
+          setPhotoExpiry: (id, expiresAt) =>
+            void pending.push(() => {
+              const held = docs.get(`servicePhotos/${id}`);
+              if (!held) throw new Error('no photo to update');
+              put(`servicePhotos/${id}`, { ...(held.data as object), expiresAt });
+            }),
           deletePhoto: (id) => void pending.push(() => docs.delete(`servicePhotos/${id}`)),
           putLimit: (key, l) => later(`serviceLimits/${key}`, l),
           putListed: (events, updatedAt) => {
@@ -105,8 +111,8 @@ export function memoryServiceStore() {
       requests()
         .filter((r) => r.kind === kind)
         .sort((a, b) => b.createdAt - a.createdAt),
-    count: async (kind, status) =>
-      requests().filter((r) => r.kind === kind && r.status === status).length,
+    count: async (kind, statuses) =>
+      requests().filter((r) => r.kind === kind && statuses.includes(r.status)).length,
     spacesOn: async (date) => requests().filter((r) => r.kind === 'space' && r.date === date),
     spacesBetween: async (first, last) =>
       requests().filter((r) => r.kind === 'space' && r.date >= first && r.date <= last),
@@ -116,8 +122,14 @@ export function memoryServiceStore() {
         .sort((a, b) => b.at - a.at),
     photo: async (id) => {
       const d = docs.get(`servicePhotos/${id}`);
-      return d ? Buffer.from(d.data as Uint8Array) : null;
+      return d ? Buffer.from((d.data as { jpeg: Uint8Array }).jpeg) : null;
     },
+    expiredPhotos: async (now, max) =>
+      [...docs]
+        .filter(([k]) => k.startsWith('servicePhotos/'))
+        .filter(([, d]) => ((d.data as { expiresAt?: number | null }).expiresAt ?? now) < now)
+        .slice(0, max)
+        .map(([k]) => k.slice('servicePhotos/'.length)),
     allManagers: async () => all<FobManagerRecord>('fobManagers'),
     sweepLimits: async (now, max) => {
       [...docs]

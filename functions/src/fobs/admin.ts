@@ -428,10 +428,14 @@ async function readAll(deps: AdminDeps) {
 }
 
 async function overview(deps: AdminDeps, by: FobManager): Promise<OverviewReply> {
-  const { requests, fobs } = await readAll(deps);
   const now = new Date(deps.now());
+  const [requests, fobs, testIds] = await Promise.all([
+    deps.store.openRequests(),
+    deps.store.fobsToCheck(localDate(now)),
+    deps.store.testRequestIds(),
+  ]);
   const real = requests.filter((r) => !r.isTest);
-  const tests = new Set(requests.filter((r) => r.isTest).map((r) => r.id));
+  const tests = new Set(testIds);
   const count = (kind: RequestKind, status: RequestStatus) =>
     real.filter((r) => r.kind === kind && r.status === status).length;
   return {
@@ -439,8 +443,7 @@ async function overview(deps: AdminDeps, by: FobManager): Promise<OverviewReply>
     counts: {
       pending: count('permanent', 'pending'),
       ready: count('permanent', 'ready'),
-      doorUpdates: fobs.filter((f) => !tests.has(f.fob.requestId) && needsDoorUpdate(f.fob, now))
-        .length,
+      doorUpdates: fobs.filter((f) => !tests.has(f.requestId) && needsDoorUpdate(f, now)).length,
       visitsPending: count('visit', 'pending'),
     },
   };
@@ -481,25 +484,26 @@ async function detail(deps: AdminDeps, requestId: string): Promise<DetailReply> 
     const byEmail = r.email ? await tx.requestsByEmail(r.email) : [];
     const others = new Map([...byUid, ...byEmail].map((o) => [o.id, o]));
     others.delete(r.id);
+    const byKey = new Map<string, Fob>();
+    for (const key of new Set([r, ...others.values()].map((x) => x.fobKey))) {
+      const fob = key && (await tx.fob(key));
+      if (key && fob) byKey.set(key, fob);
+    }
     return {
       request: r,
       others: [...others.values()],
+      byKey,
       blocked: r.email ? (await tx.block(personKey(r.email))) !== null : false,
     };
   });
-  const { request } = found;
-  const fobs = await deps.store.allFobs();
-  const byKey = new Map(fobs.map((f) => [f.key, f.fob]));
+  const { request, byKey } = found;
+  // By account or email only: two people can share a name.
+  const theirs = await deps.store.fobsHeldBy(request.uid, normaliseEmail(request.email));
   const held = request.fobKey ? byKey.get(request.fobKey) : undefined;
   const repeats = held && belongs(held, request) ? held.otherRequestIds : [];
   const histories = await Promise.all([request.id, ...repeats].map((id) => deps.store.events(id)));
   const fobFor = (r: FobRequest) => (r.fobKey ? byKey.get(r.fobKey) : null);
   const now = new Date(deps.now());
-  const email = normaliseEmail(request.email);
-  // By account or email only: two people can share a name.
-  const samePerson = (f: Fob) =>
-    (request.uid !== null && f.uid === request.uid) ||
-    (email !== '' && normaliseEmail(f.holderEmail) === email);
   return {
     row: row(request, fobFor(request), now),
     events: histories
@@ -516,9 +520,9 @@ async function detail(deps: AdminDeps, requestId: string): Promise<DetailReply> 
       })),
     blocked: found.blocked,
     canLink: request.uid === null && !request.accountDeleted,
-    heldFobs: fobs
+    heldFobs: theirs
       .filter(({ fob }) => fob.status === 'ready' || fob.status === 'active')
-      .filter(({ fob }) => !belongs(fob, request) && samePerson(fob))
+      .filter(({ fob }) => !belongs(fob, request))
       .map(({ key, fob }) => ({ key, number: fob.number })),
   };
 }
@@ -527,14 +531,18 @@ export async function handleAdmin(
   deps: AdminDeps,
   caller: ManagerCaller,
   action: AdminAction,
+  /** Brings in what changed in the portal. Runs only once the caller is known to be a manager. */
+  freshen: () => Promise<void> = async () => {},
 ): Promise<AdminReply> {
   // Before anything else, reads included.
   const by = await deps.store.run((tx) => requireManager(tx, deps.portalAccess, caller, 'fobs'));
 
   switch (action.action) {
     case 'overview':
+      await freshen();
       return overview(deps, by);
     case 'list':
+      await freshen();
       return list(deps, action.view);
     case 'detail':
       return detail(deps, action.requestId);

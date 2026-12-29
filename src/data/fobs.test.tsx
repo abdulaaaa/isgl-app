@@ -7,6 +7,7 @@ import {
   useAdminAction,
   useAdminDetail,
   useAdminList,
+  useAdminRefresh,
   useMemberAction,
   useMemberHome,
   viewVisitorPin,
@@ -122,6 +123,25 @@ it('shows the reply of a manager change at once and re-reads only the lists', as
   await waitFor(() => expect(result.current.detail.data).toEqual(detail('ready')));
   await waitFor(() => expect(calls('list')).toBe(2));
   expect(calls('detail')).toBe(1);
+});
+
+it('refreshing a list asks for a new look in the portal and reads the other list again', async () => {
+  const reply = { requests: [], fobs: [], nextCursor: null };
+  mockCall.mockResolvedValue(reply);
+  const { result } = await render(() => ({
+    requests: useAdminList('requests'),
+    fobs: useAdminList('fobs'),
+    refresh: useAdminRefresh(),
+  }));
+  await waitFor(() =>
+    expect(result.current.requests.isSuccess && result.current.fobs.isSuccess).toBe(true),
+  );
+  mockCall.mockClear();
+  await act(() => result.current.refresh.mutateAsync('fobs'));
+  expect(mockCall.mock.calls.map(([, action]) => action)).toEqual([
+    { action: 'list', view: 'fobs', refresh: true },
+    expect.objectContaining({ action: 'list', view: 'requests' }),
+  ]);
 });
 
 it('has plain words for every refusal and for a lost connection', () => {

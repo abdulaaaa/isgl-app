@@ -79,8 +79,29 @@ it('sends a request without signing in', async () => {
   await act(async () => {
     await expect(result.current.mutateAsync(form)).resolves.toEqual({ tracked: false });
   });
-  expect(mockCall).toHaveBeenCalledWith('serviceMember', { action: 'submit', form });
+  expect(mockCall).toHaveBeenCalledWith('serviceMember', {
+    action: 'submit',
+    form,
+    key: expect.stringMatching(/^[A-Za-z0-9_-]{16,64}$/),
+  });
   expect(mockCall).toHaveBeenCalledTimes(1);
+});
+
+it('sends the same key when trying the same form again, and a new one otherwise', async () => {
+  const { result } = await render(useSubmitService);
+  const send = async (f: Omit<typeof form, 'details'> & { details: string }) => {
+    await act(async () => void (await result.current.mutateAsync(f).catch(() => {})));
+    return (mockCall.mock.lastCall![1] as { key: string }).key;
+  };
+  mockCall.mockRejectedValue(new Error('offline'));
+  const first = await send(form);
+  expect(await send(form)).toBe(first);
+  const changed = await send({ ...form, details: 'Something else' });
+  expect(changed).not.toBe(first);
+  mockCall.mockResolvedValue({ tracked: true });
+  expect(await send({ ...form, details: 'Something else' })).toBe(changed);
+  // It arrived, so the same words again are a new request.
+  expect(await send({ ...form, details: 'Something else' })).not.toBe(changed);
 });
 
 it('re-reads my requests after sending one', async () => {
@@ -110,12 +131,12 @@ describe('polling', () => {
     ['inProgress', 2],
     ['closed', 1],
     ['approved', 1],
-  ])('with a %s request reads %i times in a minute', async (status, times) => {
+  ])('with a %s request reads %i times in five minutes', async (status, times) => {
     jest.useFakeTimers();
     mockCall.mockResolvedValue(mine(status));
     const { result, unmount } = await render(useMyServices);
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    await act(() => jest.advanceTimersByTimeAsync(61_000));
+    await act(() => jest.advanceTimersByTimeAsync(5 * 60_000 + 1000));
     expect(calls('mine')).toBe(times);
     await unmount();
   });

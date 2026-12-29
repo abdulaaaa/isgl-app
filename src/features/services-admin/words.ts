@@ -237,7 +237,9 @@ export function eventSentence({ type, status, actorUid, actorName }: ServiceEven
     case 'note':
       return `${who} added a note`;
     case 'photoRemoved':
-      return `${who} removed the photo`;
+      return actorUid === null
+        ? 'The photo was deleted, because this was finished long ago'
+        : `${who} removed the photo`;
     case 'checkedByHand':
       return `${who} checked the older portal by hand`;
     case 'emailFailed':

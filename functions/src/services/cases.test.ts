@@ -2,7 +2,7 @@ import type { ManagerArea } from '../../../shared/fobs';
 import { KIND_AREA, type CaseRequest, type ServiceForm } from '../../../shared/services';
 import type { ServiceDetailReply } from '../../../shared/serviceReplies';
 import { forgetMember } from './member';
-import { amina, boss, jpeg, refusal, setup, yusuf } from './testSetup.testutil';
+import { amina, boss, janazah, jpeg, refusal, setup, yusuf } from './testSetup.testutil';
 
 const nikah = (over: object = {}) =>
   ({
@@ -55,13 +55,7 @@ describe('sending', () => {
     await expect(t.submit(undefined, nikah({ email: '' }))).rejects.toMatchObject(bad);
     const past = nikah({ answers: { ...(nikah() as CaseRequest).answers, date: '2026-09-30' } });
     await expect(t.submit(amina, past)).rejects.toMatchObject(bad);
-    const janazah = {
-      kind: 'janazah',
-      name: 'Zayd Example',
-      phone: '765-555-0102',
-      answers: { relation: 'Son', deceased: 'Example', kafan: 'yes', imam: 'yes' },
-    } as unknown as ServiceForm;
-    await expect(t.submit(undefined, janazah)).resolves.toBeTruthy();
+    await expect(t.submit(undefined, janazah())).resolves.toBeTruthy();
     expect(t.requests()).toHaveLength(1);
   });
 

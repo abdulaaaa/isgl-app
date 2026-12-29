@@ -5,11 +5,14 @@ import { defineSecret } from 'firebase-functions/params';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { createKhateebRefresh, refreshReply } from './khateebRefresh';
+import { keepMonths } from './cached';
 import { fetchKhateebs } from './khateebs';
 import { fetchTimings } from './masjidal';
 import { msaEventsReply } from './msaEvents';
 import { prayerCalendarReply } from './prayerCalendar';
+import { callDeps } from './services/functions';
 import { firestoreStore, syncSchedules } from './sync';
+import { alertLeads, upcoming, worthAlerting } from './syncAlert';
 
 initializeApp();
 
@@ -39,13 +42,27 @@ export const syncMasjidal = onSchedule(
   async () => {
     const apiKey = MASJIDAL_SERVER_KEY.value();
     const url = KHUTBAH_SHEET_CSV_URL.value().trim();
-    await syncSchedules({
-      now: new Date(),
-      fetchTimings: (range) => fetchTimings(range, { apiKey, fetch }),
-      fetchKhateebs: url ? () => fetchKhateebs(url, fetch) : undefined,
-      store: firestoreStore(getFirestore() as never),
-      log: { info: (m) => logger.info(m), warn: (m) => logger.warn(m) },
-    });
+    const now = new Date();
+    const store = firestoreStore(getFirestore() as never);
+    const otherDays: string[] = [];
+    try {
+      const { problems } = await syncSchedules({
+        now,
+        fetchTimings: (range) => fetchTimings(range, { apiKey, fetch }),
+        fetchKhateebs: url
+          ? () => fetchKhateebs(url, fetch, (date) => otherDays.push(date))
+          : undefined,
+        store,
+        log: { info: (m) => logger.info(m), warn: (m) => logger.warn(m) },
+      });
+      if (problems.length > 0) await alertLeads(callDeps(), 'days', problems);
+      const rows = upcoming(otherDays, now);
+      if (rows.length > 0) await alertLeads(callDeps(), 'fridays', rows);
+    } catch (e) {
+      const meta = await store.transaction((tx) => tx.getMeta()).catch(() => null);
+      if (worthAlerting(now, meta?.lastSyncedAt ?? null)) await alertLeads(callDeps(), 'failed');
+      throw e;
+    }
   },
 );
 
@@ -87,7 +104,8 @@ export const refreshKhateebs = onRequest(
 // Served at /api/prayer-times.ics by a Hosting rewrite: a calendar feed people subscribe to from
 // Google, Apple or Outlook Calendar. Built from Firestore only, never Masjidal; the CDN caches each
 // set of options for an hour, so calendar apps polling it cost almost nothing.
-const calendarStore = firestoreStore(getFirestore() as never);
+const { getMonth } = firestoreStore(getFirestore() as never);
+const calendarStore = { getMonth: keepMonths(getMonth) };
 export const prayerCalendar = onRequest(
   { region: 'us-central1', memory: '256MiB', timeoutSeconds: 20, maxInstances: 2 },
   async (req, res) => {

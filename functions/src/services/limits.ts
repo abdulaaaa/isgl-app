@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 
 import { localDate } from '../../../shared/fobs';
 import type { ManagerArea } from '../../../shared/fobs';
+import type { ServiceRequest } from '../../../shared/services';
 import { ServiceError, type ServiceTx } from './store';
 
 const HOUR = 3_600_000;
@@ -12,12 +13,29 @@ const DAY = 24 * HOUR;
 export const SIGNED_IN_PER_DAY = 10;
 const ADDRESS_PER_HOUR = 10;
 export const SIGNED_OUT_PER_DAY = 100;
-/** Manager alerts share the masjid's daily email allowance, so a flood of requests can't use it up. */
-const ALERTS_PER_DAY = 20;
+/**
+ * A Janazah or a safety concern can't wait for tomorrow, so each has an allowance of its own that
+ * nothing else can use up.
+ */
+export const URGENT_PER_DAY = 500;
+/** Photos take almost all the space, so there are fewer of them than of requests. */
+export const PHOTOS_SIGNED_OUT_PER_DAY = 20;
+const PHOTOS_PER_DAY = 100;
+/**
+ * Manager alerts share the masjid's daily email allowance, so a flood of requests can't use it up.
+ * After this many in a day an area gets at most one an hour, so it is never left without any.
+ */
+export const ALERTS_PER_DAY = 20;
+
+export type UrgentKind = 'janazah' | 'safety';
+export function urgentKind(r: Pick<ServiceRequest, 'kind'> & { urgency?: string }) {
+  if (r.kind === 'janazah') return 'janazah';
+  return r.kind === 'maintenance' && r.urgency === 'safety' ? 'safety' : null;
+}
 
 export type Sender = { uid: string } | { address: string };
 
-/** One home or phone gets a whole /64 of IPv6 addresses, so those count as one. */
+/** One customer often gets a /56 of IPv6 addresses to themselves, so those count as one. */
 export function network(address: string): string {
   const plain = address
     .trim()
@@ -28,17 +46,24 @@ export function network(address: string): string {
   const left = head ? head.split(':') : [];
   const right = tail ? tail.split(':') : [];
   const gap = tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length);
-  return [...left, ...Array<string>(gap).fill('0'), ...right]
-    .slice(0, 4)
-    .map((part) => part.replace(/^0+(?=.)/, ''))
+  const parts = [...left, ...Array<string>(gap).fill('0'), ...right].slice(0, 4);
+  // The last two digits of the fourth part are the customer's own to choose.
+  return parts
+    .map((part, i) => (i === 3 ? part.padStart(4, '0').slice(0, 2) : part.replace(/^0+(?=.)/, '')))
     .join(':');
 }
 
 type Counter = { key: string; max: number; expiresAt: number; count: number };
 
-async function read(tx: ServiceTx, key: string, max: number, expiresAt: number): Promise<Counter> {
+async function read(
+  tx: ServiceTx,
+  key: string,
+  max: number,
+  expiresAt: number,
+  reason: 'too-many' | 'photo-limit' = 'too-many',
+): Promise<Counter> {
   const count = (await tx.limit(key))?.count ?? 0;
-  if (count >= max) throw new ServiceError('too-many');
+  if (count >= max) throw new ServiceError(reason);
   return { key, max, expiresAt, count };
 }
 
@@ -51,6 +76,7 @@ export async function allow(
   sender: Sender,
   now: number,
   newSalt: () => string,
+  what: { urgent: UrgentKind | null; photo: boolean } = { urgent: null, photo: false },
 ): Promise<() => void> {
   const today = localDate(new Date(now));
   const saltKey = `salt-${today}`;
@@ -66,12 +92,22 @@ export async function allow(
       : [
           await read(
             tx,
-            hash(`address|${hour}|${network(sender.address)}`),
+            hash(`address|${what.urgent ?? ''}|${hour}|${network(sender.address)}`),
             ADDRESS_PER_HOUR,
             now + HOUR,
           ),
-          await read(tx, `all-${today}`, SIGNED_OUT_PER_DAY, now + DAY),
+          what.urgent
+            ? await read(tx, `${what.urgent}-${today}`, URGENT_PER_DAY, now + DAY)
+            : await read(tx, `all-${today}`, SIGNED_OUT_PER_DAY, now + DAY),
         ];
+  if (what.photo) {
+    const photos = (key: string, max: number) =>
+      read(tx, `${key}-${today}`, max, now + DAY, 'photo-limit');
+    counters.push(await photos('photos', PHOTOS_PER_DAY));
+    if (!('uid' in sender)) {
+      counters.push(await photos('photos-signed-out', PHOTOS_SIGNED_OUT_PER_DAY));
+    }
+  }
   return () => {
     if (!saved) tx.putLimit(saltKey, { count: 0, salt, expiresAt: now + 2 * DAY });
     for (const { key, count, expiresAt } of counters) {
@@ -80,11 +116,19 @@ export async function allow(
   };
 }
 
-/** Whether managers of this area may still be emailed about new requests today. */
-export async function allowAlert(tx: ServiceTx, area: ManagerArea, now: number): Promise<boolean> {
-  const key = `alerts-${area}-${localDate(new Date(now))}`;
-  const count = (await tx.limit(key))?.count ?? 0;
-  if (count >= ALERTS_PER_DAY) return false;
-  tx.putLimit(key, { count: count + 1, expiresAt: now + 2 * DAY });
+/**
+ * Whether managers of this area may be emailed about a request now. Urgent ones are counted apart,
+ * so that ordinary ones never hold them back.
+ */
+export async function allowAlert(
+  tx: ServiceTx,
+  area: ManagerArea,
+  urgent: UrgentKind | null,
+  now: number,
+): Promise<boolean> {
+  const key = `alerts-${area}${urgent ? `-${urgent}` : ''}-${localDate(new Date(now))}`;
+  const { count = 0, at = 0 } = (await tx.limit(key)) ?? {};
+  if (count >= ALERTS_PER_DAY && now - at < HOUR) return false;
+  tx.putLimit(key, { count: count + 1, at: now, expiresAt: now + 2 * DAY });
   return true;
 }

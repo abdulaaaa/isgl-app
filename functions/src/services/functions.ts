@@ -4,27 +4,35 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 
+import { cached } from '../cached';
 import { CallError } from '../fobs/calls';
 import { callableOptions, pushEmail, readPortal } from '../portal';
 import { clientAddress, serviceAdminCall, serviceMemberCall, type ServiceCallDeps } from './calls';
 import { firestoreServiceStore } from './store';
 
+const MINUTE = 60_000;
+
+/** Three whole lists, so they are kept a while. Approving reads them again first. */
+const portalBookings = cached(async () => {
+  const [reservations, ...requests] = await Promise.all([
+    readPortal('reservationDirectory'),
+    readPortal('adminRequestsV41/roomBooking'),
+    readPortal('adminRequestsV41/events'),
+  ]);
+  return { reservations, requests };
+}, 5 * MINUTE);
+/** Only to know whom to email. Who may do what is read anew on every call. */
+const portalManagers = cached(() => readPortal('managerAccess'), 10 * MINUTE);
+
 let deps: ServiceCallDeps | undefined;
-const callDeps = (): ServiceCallDeps =>
+export const callDeps = (): ServiceCallDeps =>
   (deps ??= {
     store: firestoreServiceStore(getFirestore()),
     now: () => Date.now(),
     newSalt: () => randomBytes(16).toString('hex'),
     portalAccess: (uid) => readPortal(`managerAccess/${uid}`),
-    allPortalAccess: () => readPortal('managerAccess'),
-    readPortalBookings: async () => {
-      const [reservations, ...requests] = await Promise.all([
-        readPortal('reservationDirectory'),
-        readPortal('adminRequestsV41/roomBooking'),
-        readPortal('adminRequestsV41/events'),
-      ]);
-      return { reservations, requests };
-    },
+    allPortalAccess: () => portalManagers(),
+    readPortalBookings: portalBookings,
     pushEmail,
     warn: (m) => logger.warn(`Services: ${m}`),
   });

@@ -6,7 +6,7 @@ import { adminActionSchema, memberActionSchema } from '../../../shared/fobs';
 import type { AdminReply, MemberReply } from '../../../shared/fobReplies';
 import { handleAdmin, type AdminDeps } from './admin';
 import { handleMember, type MemberDeps } from './member';
-import { requireManager } from './roles';
+import { IMPORT_AGE } from './portalImport';
 import { FobError } from './store';
 
 /** The verified token behind a call, as Firebase hands it over. */
@@ -31,7 +31,7 @@ export interface CallDeps {
   member: MemberDeps;
   admin: AdminDeps;
   /** Brings in what changed in the portal. Its failure must not stop anyone using the app. */
-  importPortal: () => Promise<{ status: string; skipped?: number }>;
+  importPortal: (maxAgeMs: number) => Promise<{ status: string; skipped?: number }>;
   /** Gets a short label only: errors can quote personal details. */
   warn: (label: string) => void;
 }
@@ -59,9 +59,9 @@ async function answer<T>(deps: CallDeps, what: string, work: () => Promise<T>): 
   }
 }
 
-async function freshen(deps: CallDeps) {
+async function freshen(deps: CallDeps, maxAgeMs: number) {
   try {
-    const { skipped } = await deps.importPortal();
+    const { skipped } = await deps.importPortal(maxAgeMs);
     // Most likely a status word this app doesn't know yet, so someone's record isn't showing.
     if (skipped) deps.warn(`portal import skipped ${skipped} records`);
   } catch (e) {
@@ -78,7 +78,9 @@ export function memberCall(
     if (!auth) throw new CallError('unauthenticated');
     const action = parse(memberActionSchema, data);
     const { email, email_verified, name } = auth.token;
-    if (action.action === 'home' && email_verified === true) await freshen(deps);
+    if (action.action === 'home' && email_verified === true) {
+      await freshen(deps, IMPORT_AGE.member);
+    }
     return handleMember(
       deps.member,
       {
@@ -102,13 +104,9 @@ export function adminCall(
     const action = parse(adminActionSchema, data);
     const { email, email_verified } = auth.token;
     const caller = { uid: auth.uid, email: email ?? '', emailVerified: email_verified === true };
-    if (action.action === 'overview' || action.action === 'list') {
-      // handleAdmin checks this again; here it stops anyone else from setting off an import.
-      await deps.admin.store.run((tx) =>
-        requireManager(tx, deps.admin.portalAccess, caller, 'fobs'),
-      );
-      await freshen(deps);
-    }
-    return handleAdmin(deps.admin, caller, action);
+    const asked = action.action === 'list' && action.refresh;
+    return handleAdmin(deps.admin, caller, action, () =>
+      freshen(deps, asked ? IMPORT_AGE.asked : IMPORT_AGE.manager),
+    );
   });
 }

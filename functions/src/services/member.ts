@@ -1,14 +1,17 @@
+import { createHash } from 'node:crypto';
+
 import {
   canMove,
   caseDateProblems,
   dateProblem,
   hasStarted,
+  isOpen,
   type ServiceForm,
   type ServiceMemberAction,
   type ServiceRequest,
 } from '../../../shared/services';
 import type { MyServiceRequest, ServiceMemberReplies } from '../../../shared/serviceReplies';
-import { allow } from './limits';
+import { allow, urgentKind } from './limits';
 import { alertManagers, type NotifyDeps } from './notify';
 import { CASE_FORMS } from '../../../shared/cases';
 import { cleanJpeg } from './photo';
@@ -135,7 +138,18 @@ function build(form: ServiceForm, member: Member | null, id: string, now: number
   }
 }
 
-async function submit(deps: MemberDeps, { member, address }: Caller, form: ServiceForm) {
+/** The same attempt by the same person always gets the same id. */
+const idFor = (key: string, member: Member | null) =>
+  `s${createHash('sha256')
+    .update(`${member?.uid ?? ''}|${key}`)
+    .digest('hex')
+    .slice(0, 24)}`;
+
+async function submit(
+  deps: MemberDeps,
+  { member, address }: Caller,
+  { form, key }: Extract<ServiceMemberAction, { action: 'submit' }>,
+) {
   if (form.kind === 'space') {
     if (!member) throw new ServiceError('sign-in-needed');
     if (!member.emailVerified || !member.email) throw new ServiceError('unverified-email');
@@ -154,10 +168,16 @@ async function submit(deps: MemberDeps, { member, address }: Caller, form: Servi
   if (form.kind === 'volunteer' && !member && !form.email) throw new BadInput('email');
   const jpeg = 'photo' in form && form.photo ? cleanJpeg(form.photo) : null;
 
-  const id = deps.store.newId();
-  const created = await deps.store.run(async (tx) => {
+  const id = key ? idFor(key, member) : deps.store.newId();
+  const { created, again } = await deps.store.run(async (tx) => {
     const now = deps.now();
-    const used = await allow(tx, member ? { uid: member.uid } : { address }, now, deps.newSalt);
+    // It arrived the first time and only the answer was lost.
+    const before = key ? await tx.request(id) : null;
+    if (before) return { created: before, again: true };
+    const used = await allow(tx, member ? { uid: member.uid } : { address }, now, deps.newSalt, {
+      urgent: urgentKind(form),
+      photo: jpeg !== null,
+    });
     if (form.kind === 'space') {
       const open = (await tx.requestsByUid(member!.uid)).filter(
         (r) => r.kind === 'space' && r.status === 'pending' && !hasStarted(r, new Date(now)),
@@ -169,11 +189,30 @@ async function submit(deps: MemberDeps, { member, address }: Caller, form: Servi
     tx.putRequest(r);
     if (jpeg) tx.putPhoto(id, jpeg);
     tx.addEvent(memberEvent(r, 'submitted', now));
-    return r;
+    return { created: r, again: false };
   });
-  await alertManagers(deps, created, 'new');
-  await deps.store.sweepLimits(deps.now(), 20).catch(() => deps.warn('limit clean-up failed'));
+  if (!again) {
+    await alertManagers(deps, created, 'new');
+    await deps.store.sweepLimits(deps.now(), 20).catch(() => deps.warn('limit clean-up failed'));
+    await expirePhotos(deps).catch(() => deps.warn('photo clean-up failed'));
+  }
   return { tracked: created.uid !== null };
+}
+
+/** Deletes a few photos of repairs that were finished long ago. */
+async function expirePhotos(deps: MemberDeps) {
+  for (const id of await deps.store.expiredPhotos(deps.now(), 5)) {
+    await deps.store.run(async (tx) => {
+      const r = await tx.request(id);
+      // Opened again since it was found.
+      if (r?.kind === 'maintenance' && isOpen(r.status)) return;
+      const now = deps.now();
+      tx.deletePhoto(id);
+      if (!r || !('hasPhoto' in r) || !r.hasPhoto) return;
+      tx.putRequest({ ...r, hasPhoto: false });
+      tx.addEvent({ ...memberEvent(r, 'photoRemoved', now), actorName: 'Automatic' });
+    });
+  }
 }
 
 async function cancelSpace(deps: MemberDeps, me: Member, id: string) {
@@ -202,7 +241,7 @@ export async function handleMember(
   caller: Caller,
   action: ServiceMemberAction,
 ): Promise<ServiceMemberReplies[ServiceMemberAction['action']]> {
-  if (action.action === 'submit') return submit(deps, caller, action.form);
+  if (action.action === 'submit') return submit(deps, caller, action);
   const me = caller.member;
   if (!me) throw new ServiceError('sign-in-needed');
   if (action.action === 'cancelSpace') return cancelSpace(deps, me, action.requestId);

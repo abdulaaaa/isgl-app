@@ -90,6 +90,31 @@ describe('syncSchedules', () => {
     );
     expect(store.months.get('2026-12')!.days).toHaveLength(31);
   });
+  it('keeps the stored times of a day Masjidal gets wrong, and says so', async () => {
+    const { store, run } = setup();
+    await run(NOW);
+    const before = store.months.get('2026-12')!.days;
+    const raw = loadFixture();
+    raw.data.timings[23]!.salah.fajr = '6:31 PM';
+    raw.data.timings[25]!.iqamah.isha = '9:00 PM';
+    const blank = raw.data.timings[24]!.iqamah;
+    for (const k of Object.keys(blank) as (keyof typeof blank)[]) blank[k] = '';
+    const { problems } = await run(new Date('2026-12-24T15:00:00Z'), async () => raw);
+    const after = store.months.get('2026-12')!.days;
+    expect(problems).toEqual([expect.stringContaining('Dec 24, 2026')]);
+    expect(after).toHaveLength(31);
+    expect(after[23]).toEqual(before[23]);
+    expect(after[24]).toEqual(before[24]);
+    expect(after[25]!.iqamah.isha).toBe('21:00');
+  });
+  it('an empty answer is a failure, not a successful sync', async () => {
+    const { store, run } = setup();
+    await run(NOW);
+    const raw = loadFixture();
+    raw.data.timings = [];
+    await expect(run(new Date('2026-12-24T15:00:00Z'), async () => raw)).rejects.toThrow();
+    expect(store.meta!.lastSyncedAt).toBe(NOW.toISOString());
+  });
   it('commit failure leaves the store unchanged', async () => {
     const { store, run } = setup();
     store.failNextCommit = true;

@@ -42,6 +42,29 @@ describe('parseKhateebCsv', () => {
     const r = parseKhateebCsv(`${HDR}\n5/29/26 Eid,Eid Person,,,,,,`);
     expect(r.get('2026-05-29')).toEqual({ first: 'Eid Person', second: null });
   });
+  it.each([
+    '2027-01-01',
+    'January 1, 2027',
+    'Fri, Jan 1st 2027',
+    'Friday, January 1, 2027',
+    '1-1-2027',
+    '1/1/27',
+  ])('reads a date written as %s', (date) => {
+    const r = parseKhateebCsv(`Date,1st Jumuah,2nd Jumuah\n"${date}",A,B`);
+    expect(r.get('2027-01-01')).toEqual({ first: 'A', second: 'B' });
+  });
+  it('an empty copy of a row never hides the filled one', () => {
+    const r = parseKhateebCsv(`Date,1st Jumuah,2nd Jumuah\n1/1/2027,A,B\n1/1/2027,,`);
+    expect(r.get('2027-01-01')).toEqual({ first: 'A', second: 'B' });
+  });
+  it('reports filled rows that fall on another day, but not Eid', () => {
+    const other = jest.fn();
+    parseKhateebCsv(
+      'Date,1st Jumuah,2nd Jumuah\n1/9/2027,A,\n1/10/2027,,\n5/27/26 Eid,B,\n1/8/2027,C,',
+      other,
+    );
+    expect(other.mock.calls).toEqual([['2027-01-09']]);
+  });
   it('later duplicate wins', () => {
     expect(m.get('2027-01-15')).toEqual({ first: 'Later Row', second: null });
   });
