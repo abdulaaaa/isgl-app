@@ -12,7 +12,7 @@
   "hosting": {
     "site": "isgl-prayer",
     "public": "dist",
-    "ignore": ["firebase.json", "**/.*"],
+    "ignore": ["firebase.json", "**/.*", "**/*.map"],
     "rewrites": [
       {
         "source": "/api/msa-events.json",
@@ -41,6 +41,23 @@
       }
     ],
     "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'self' https://isgl-prayer.web.app https://isgl-prayer.firebaseapp.com https://masjidisgl.org https://*.masjidisgl.org"
+          }
+        ]
+      },
       {
         "source": "/_expo/static/**",
         "headers": [

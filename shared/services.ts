@@ -16,6 +16,7 @@ import {
 } from './cases';
 import { FOB_TIME_ZONE, localDate } from './fobs';
 import { DateStringSchema } from './schema';
+import { visible } from './text';
 
 export const SERVICE_ERRORS = [
   'not-manager',
@@ -29,6 +30,8 @@ export const SERVICE_ERRORS = [
   /** The portal's bookings could not be checked, so a manager has to confirm they looked. */
   'portal-unreadable',
   'bad-photo',
+  /** Enough photos for today. The request can still be sent without one. */
+  'photo-limit',
 ] as const;
 export type ServiceErrorCode = (typeof SERVICE_ERRORS)[number];
 
@@ -192,9 +195,10 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
 });
 export const localTime = (now: Date) => timeFormat.format(now);
 
-/** False for the hour the clocks skip in spring. */
+/** False for the hour the clocks skip in spring, and for anything that isn't a date and time. */
 export function isRealTime(date: string, time: string): boolean {
   const asUtc = Date.parse(`${date}T${time}:00Z`);
+  if (Number.isNaN(asUtc)) return false;
   // Indiana is four or five hours behind UTC.
   return [4, 5].some((hours) => {
     const at = new Date(asUtc + hours * 3_600_000);
@@ -368,11 +372,12 @@ export type ServiceEvent = z.infer<typeof ServiceEventSchema>;
 
 // Actions sent by the app. Strict: the caller's identity never comes from the payload.
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-const maybe = (max: number) => z.string().trim().max(max).default('');
+const text = (max: number) => z.string().overwrite(visible).trim().min(1).max(max);
+const maybe = (max: number) => z.string().overwrite(visible).trim().max(max).default('');
 const RequestId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'bad request id');
 const Phone = z
   .string()
+  .overwrite(visible)
   .trim()
   .max(20)
   .refine((s) => s === '' || s.replace(/\D/g, '').length >= 7, 'expected at least 7 digits')
@@ -397,13 +402,17 @@ const contact = { name: text(100), email: MaybeEmail };
 /** Feedback carries a name and email only when they choose to share them. */
 const optionalContact = { share: z.boolean(), name: maybe(100), email: MaybeEmail };
 
+/** A shorter booking is a slip, such as an end typed as the start. */
+const MIN_BOOKING_MINUTES = 15;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
 const slotProblems = (
   v: { date: string; start: string; end: string },
   ctx: z.core.$RefinementCtx,
 ) => {
   const bad = (field: string, message: string) =>
     ctx.addIssue({ code: 'custom', path: [field], message });
-  if (v.end <= v.start) bad('end', 'ends before it starts');
+  if (minutes(v.end) - minutes(v.start) < MIN_BOOKING_MINUTES) bad('end', 'too short');
   for (const field of ['start', 'end'] as const) {
     if (!isRealTime(v.date, v[field])) bad(field, 'the clocks skip this time');
   }
@@ -499,14 +508,21 @@ const act = <A extends string, S extends z.ZodRawShape>(action: A, shape: S) =>
 const onRequest = <A extends string>(action: A) => act(action, { requestId: RequestId });
 
 export const serviceMemberActionSchema = z.discriminatedUnion('action', [
-  act('submit', { form: ServiceFormSchema }),
+  act('submit', {
+    form: ServiceFormSchema,
+    /** The same for every attempt at one form, so that trying again never sends it twice. */
+    key: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{16,64}$/)
+      .optional(),
+  }),
   act('mine', {}),
   onRequest('cancelSpace'),
 ]);
 export type ServiceMemberAction = z.infer<typeof serviceMemberActionSchema>;
 
-const Message = z.string().trim().max(500).optional();
-const Reason = z.string().trim().min(3).max(500);
+const Message = z.string().overwrite(visible).trim().max(500).optional();
+const Reason = z.string().overwrite(visible).trim().min(3).max(500);
 
 export const serviceAdminActionSchema = z.discriminatedUnion('action', [
   act('overview', {}),

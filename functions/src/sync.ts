@@ -190,6 +190,20 @@ function carryOverKhateebs(days: DayScheduleDoc[], existing: MonthScheduleDoc | 
   });
 }
 
+/** A day whose iqamah times are all blank keeps the ones already stored. */
+function carryOverIqamah(days: DayScheduleDoc[], existing: MonthScheduleDoc | null) {
+  const old = new Map((existing?.days ?? []).map((d) => [d.date, d]));
+  return days.map((day) => {
+    const prev = old.get(day.date);
+    if (!prev || Object.values(day.iqamah).some((t) => t !== null)) return day;
+    return {
+      ...day,
+      iqamah: prev.iqamah,
+      jumuah: day.jumuah.length > 0 ? day.jumuah : prev.jumuah,
+    };
+  });
+}
+
 export async function syncSchedules(deps: {
   now: Date;
   fetchTimings: (range: { start: string; end: string }) => Promise<RawTimingsResponse>;
@@ -197,7 +211,7 @@ export async function syncSchedules(deps: {
   log: Logger;
   fetchKhateebs?: () => Promise<KhateebMap>;
   clock?: () => Date;
-}): Promise<{ changedMonths: string[] }> {
+}): Promise<{ changedMonths: string[]; problems: string[] }> {
   const { now, store, log, clock = () => new Date() } = deps;
   const nowIso = now.toISOString();
   const range = await chooseRange(now, store);
@@ -205,7 +219,9 @@ export async function syncSchedules(deps: {
   if (raw.data.timezone !== MASJID_TIME_ZONE) {
     log.warn(`Masjidal timezone ${raw.data.timezone} differs from expected ${MASJID_TIME_ZONE}`);
   }
-  const { timezone, months } = normalize(raw, nowIso, (m) => log.warn(m));
+  const { timezone, months, problems } = normalize(raw, nowIso, (m) => log.warn(m));
+  problems.forEach((p) => log.warn(`Masjidal day left out: ${p}`));
+  if (months.size === 0) throw new Error('Masjidal gave no usable days');
   let khateebs: KhateebMap | null = null;
   let sheetReadAt: string | null = null;
   if (deps.fetchKhateebs) {
@@ -228,7 +244,7 @@ export async function syncSchedules(deps: {
     const changed: MonthScheduleDoc[] = [];
     fetched.forEach(([month, days], i) => {
       const existing = stored[i]!;
-      let incoming = days;
+      let incoming = carryOverIqamah(days, existing);
       if (deps.fetchKhateebs) {
         if (khateebs) incoming = attachKhateebs(incoming, khateebs);
         if (!khateebs || outdated) incoming = carryOverKhateebs(incoming, existing);
@@ -255,7 +271,7 @@ export async function syncSchedules(deps: {
   log.info(
     `Sync ok: range ${range.start}..${range.end}, changed months: ${changedMonths.join(',') || 'none'}`,
   );
-  return { changedMonths };
+  return { changedMonths, problems };
 }
 
 /** Minimal structural type of the firebase-admin Firestore bits we use. */

@@ -1,4 +1,5 @@
 import { MonthStringSchema } from '../../shared/schema';
+import { addMonths } from '../../src/domain/time';
 import { msaEventsUrl, publicMsaRows } from '../../src/data/msaEventsSource';
 
 export interface MsaEventsReply {
@@ -16,10 +17,16 @@ export async function msaEventsReply(
   month: unknown,
   fetchFn: (url: string, init?: RequestInit) => Promise<Response>,
   onError: (message: string) => void = () => undefined,
+  now: Date = new Date(),
 ): Promise<MsaEventsReply> {
   const parsed = MonthStringSchema.safeParse(month);
   if (!parsed.success) {
     return { status: 400, cacheControl: 'no-store', body: { error: 'month must be YYYY-MM' } };
+  }
+  // Nothing is listed so far away, and asking month after month would only load BoilerLink.
+  const thisMonth = now.toISOString().slice(0, 7);
+  if (parsed.data < addMonths(thisMonth, -24) || parsed.data > addMonths(thisMonth, 12)) {
+    return { status: 200, cacheControl: 'public, max-age=86400', body: { value: [] } };
   }
   try {
     const res = await fetchFn(msaEventsUrl(parsed.data), {

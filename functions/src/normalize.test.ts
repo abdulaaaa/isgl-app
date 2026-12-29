@@ -62,6 +62,28 @@ describe('normalize', () => {
     expect(parseHijri('5, 1448', 'Dhu al-Hijjah')?.month).toBe(12);
     expect(parseHijri('5, 1448', "SHA'BAN")?.month).toBe(8);
   });
+  it('leaves out a bad day and says why, and keeps the rest', () => {
+    const raw = loadFixture();
+    const at = raw.data.timings;
+    at[1]!.salah.asr = '3:99 oops';
+    at[2]!.salah.zuhr = '12:37 AM';
+    at[3]!.iqamah.asr = '4:00 AM';
+    at[4]!.salah = { fajr: '', sunrise: '', zuhr: '', asr: '', maghrib: '', isha: 'N/A' };
+    at[5]!.date = 'soon';
+    // Isha after midnight is late, not wrong.
+    at[6]!.salah.isha = '12:10 AM';
+    const { months: kept, problems } = normalize(raw, 'x', () => {});
+    expect(kept.get('2026-12')).toHaveLength(26);
+    expect(kept.get('2026-12')!.some((d) => d.date === '2026-12-07')).toBe(true);
+    expect(problems.map((p) => p.replace(/^.*?: /, ''))).toEqual([
+      'Unparseable time: 3:99 oops',
+      'adhan times out of order',
+      'iqamah times out of order',
+      'no times',
+      'Unparseable date: soon',
+    ]);
+    expect(problems[1]).toContain('Dec 3, 2026');
+  });
   it('N/A daily prayer becomes null and unknown month does not fail the day', () => {
     const raw = loadFixture('masjidal-2026-12-23.json');
     raw.data.timings[0]!.salah.fajr = 'N/A';

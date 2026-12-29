@@ -21,7 +21,13 @@ export class ServiceError extends Error {
 export type NewEvent = Omit<ServiceEvent, 'id'>;
 
 /** A counter or a day's salt. Deleted some time after `expiresAt`. */
-export type Limit = { count: number; salt?: string; expiresAt: number };
+export type Limit = {
+  count: number;
+  salt?: string;
+  /** When it was last used, for alerts. */
+  at?: number;
+  expiresAt: number;
+};
 
 /** One atomic change. Firestore needs every read to come before the first write. */
 export interface ServiceTx {
@@ -46,6 +52,8 @@ export interface ServiceTx {
   putRequest(r: ServiceRequest): void;
   putPhoto(requestId: string, jpeg: Buffer): void;
   deletePhoto(requestId: string): void;
+  /** When the photo may be deleted, or null to keep it. */
+  setPhotoExpiry(requestId: string, at: number | null): void;
   putLimit(key: string, l: Limit): void;
   putListed(events: PublicEvent[], at: number): void;
   /** The one change an event can have: what was written in it may be about the person. */
@@ -59,13 +67,15 @@ export interface ServiceStore {
   run<T>(fn: (tx: ServiceTx) => Promise<T>): Promise<T>;
   /** Newest first: all that still matter, and those finished lately. */
   byKind(kind: ServiceKind): Promise<ServiceRequest[]>;
-  count(kind: ServiceKind, status: ServiceStatus): Promise<number>;
+  count(kind: ServiceKind, statuses: ServiceStatus[]): Promise<number>;
   spacesOn(date: string): Promise<ServiceRequest[]>;
   /** Both days included. */
   spacesBetween(first: string, last: string): Promise<ServiceRequest[]>;
   /** Newest first. */
   events(requestId: string): Promise<ServiceEvent[]>;
   photo(requestId: string): Promise<Buffer | null>;
+  /** The requests whose photos may be deleted by now. */
+  expiredPhotos(now: number, max: number): Promise<string[]>;
   allManagers(): Promise<FobManagerRecord[]>;
   /** Deletes a few counters that have expired. */
   sweepLimits(now: number, max: number): Promise<void>;
@@ -117,6 +127,7 @@ export function firestoreServiceStore(db: Firestore): ServiceStore {
       putRequest: (r) => void t.set(requests().doc(r.id), r),
       putPhoto: (id, jpeg) => void t.set(col('servicePhotos').doc(id), { jpeg }),
       deletePhoto: (id) => void t.delete(col('servicePhotos').doc(id)),
+      setPhotoExpiry: (id, at) => void t.update(col('servicePhotos').doc(id), { expiresAt: at }),
       putLimit: (key, l) => void t.set(col('serviceLimits').doc(key), l),
       putListed: (events, updatedAt) =>
         void t.set(db.doc('meta/events'), { schemaVersion: 1, updatedAt, events }),
@@ -143,9 +154,9 @@ export function firestoreServiceStore(db: Firestore): ServiceStore {
         .filter((r) => r.kind === kind)
         .sort((a, b) => b.createdAt - a.createdAt);
     },
-    count: async (kind, status) =>
+    count: async (kind, statuses) =>
       (
-        await requests().where('kind', '==', kind).where('status', '==', status).count().get()
+        await requests().where('kind', '==', kind).where('status', 'in', statuses).count().get()
       ).data().count,
     spacesOn: async (date) =>
       (await onDate(date).get()).docs.map((d) => d.data() as ServiceRequest),
@@ -163,6 +174,10 @@ export function firestoreServiceStore(db: Firestore): ServiceStore {
         Uint8Array | undefined;
       return jpeg ? Buffer.from(jpeg) : null;
     },
+    expiredPhotos: async (now, max) =>
+      (await col('servicePhotos').where('expiresAt', '<', now).limit(max).select().get()).docs.map(
+        (d) => d.id,
+      ),
     allManagers: async () =>
       (await col('fobManagers').limit(LIST_LIMIT).get()).docs.map(
         (d) => d.data() as FobManagerRecord,

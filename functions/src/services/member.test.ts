@@ -1,11 +1,18 @@
 import { clientAddress } from './calls';
-import { network, SIGNED_IN_PER_DAY, SIGNED_OUT_PER_DAY } from './limits';
+import {
+  ALERTS_PER_DAY,
+  network,
+  PHOTOS_SIGNED_OUT_PER_DAY,
+  SIGNED_IN_PER_DAY,
+  SIGNED_OUT_PER_DAY,
+} from './limits';
 import { forgetMember } from './member';
 import {
   amina,
   boss,
   friday,
   HOUR,
+  janazah,
   jpeg,
   maintenance,
   refusal,
@@ -130,6 +137,51 @@ describe('limits', () => {
     await t.submit(amina, maintenance());
   });
 
+  it('still takes a Janazah and a safety concern once ordinary requests are used up', async () => {
+    const t = setup();
+    for (let i = 0; i < SIGNED_OUT_PER_DAY; i++) {
+      await t.submit(undefined, maintenance(), `198.51.100.${i % 10}`).catch(() => {});
+      await t.submit(undefined, maintenance(), `198.51.101.${i}`).catch(() => {});
+    }
+    const busy = '198.51.100.1';
+    await expect(t.submit(undefined, maintenance(), busy)).rejects.toMatchObject(
+      refusal('too-many'),
+    );
+    expect(await t.submit(undefined, janazah(), busy)).toMatchObject({ kind: 'janazah' });
+    expect(await t.submit(undefined, maintenance({ urgency: 'safety' }), busy)).toMatchObject({
+      urgency: 'safety',
+    });
+  });
+
+  it('takes fewer photos than requests from people signed out', async () => {
+    const t = setup();
+    const photo = jpeg().toString('base64');
+    for (let i = 0; i < PHOTOS_SIGNED_OUT_PER_DAY; i++) {
+      await t.submit(undefined, maintenance({ photo }), `198.51.100.${i}`);
+    }
+    await expect(t.submit(undefined, maintenance({ photo }))).rejects.toMatchObject(
+      refusal('photo-limit'),
+    );
+    await t.submit(undefined, maintenance());
+    await t.submit(amina, maintenance({ photo }));
+  });
+
+  it('stores a form once when it is sent again with the same key', async () => {
+    const t = setup();
+    const send = (who: typeof amina | undefined, key: string) =>
+      t.member(who, { action: 'submit', form: maintenance(), key });
+    const key = 'abcdefghij-0123456789';
+    expect(await send(amina, key)).toEqual(await send(amina, key));
+    expect(t.requests()).toHaveLength(1);
+    expect(t.events()).toHaveLength(1);
+    expect(t.pushEmail).toHaveBeenCalledTimes(1);
+    // Someone else's key means nothing here.
+    await send(yusuf, key);
+    await send(amina, `${key}x`);
+    expect(t.requests()).toHaveLength(3);
+    await expect(send(amina, 'short')).rejects.toMatchObject({ code: 'invalid-argument' });
+  });
+
   it('stops one member after their day total', async () => {
     const t = setup();
     for (let i = 0; i < SIGNED_IN_PER_DAY; i++) await t.submit(amina, maintenance());
@@ -164,7 +216,10 @@ describe('limits', () => {
 
   it('treats one home network as one address', () => {
     expect(network('2001:db8:1:2:aaaa::1')).toBe(network('2001:0db8:1:2:bbbb:cccc:0:9'));
-    expect(network('2001:db8:1:3::1')).not.toBe(network('2001:db8:1:2::1'));
+    // The usual size of what one customer is given.
+    expect(network('2001:db8:1:3::1')).toBe(network('2001:db8:1:ff::1'));
+    expect(network('2001:db8:1:100::1')).not.toBe(network('2001:db8:1:ff::1'));
+    expect(network('2001:db8:2:3::1')).not.toBe(network('2001:db8:1:3::1'));
     expect(network('::ffff:203.0.113.7')).toBe('203.0.113.7');
   });
 
@@ -204,11 +259,20 @@ describe('telling managers', () => {
     expect(t.warn.mock.calls).toEqual([['manager alert failed']]);
   });
 
-  it('stops after 20 alerts a day', async () => {
+  it('slows to one alert an hour after a busy day, but never holds back a safety concern', async () => {
     const t = setup();
-    for (let i = 0; i < 25; i++) await t.submit(undefined, maintenance(), `198.51.100.${i}`);
-    expect(t.pushEmail).toHaveBeenCalledTimes(20);
-    expect(t.requests()).toHaveLength(25);
+    const send = (i: number, urgency: 'normal' | 'safety' = 'normal') =>
+      t.submit(undefined, maintenance({ urgency }), `198.51.100.${i}`);
+    for (let i = 0; i < ALERTS_PER_DAY + 5; i++) await send(i);
+    expect(t.pushEmail).toHaveBeenCalledTimes(ALERTS_PER_DAY);
+    expect(t.requests()).toHaveLength(ALERTS_PER_DAY + 5);
+    await send(50, 'safety');
+    expect(t.pushEmail.mock.lastCall![0].subject).toMatch(/^Safety concern/);
+    expect(t.pushEmail).toHaveBeenCalledTimes(ALERTS_PER_DAY + 1);
+    t.clock.now += HOUR;
+    await send(51);
+    await send(52);
+    expect(t.pushEmail).toHaveBeenCalledTimes(ALERTS_PER_DAY + 2);
   });
 });
 

@@ -20,6 +20,24 @@ it('gives the same file when cleaned twice', () => {
   expect(clean(clean(jpeg()))).toEqual(clean(jpeg()));
 });
 
+it('refuses a small file that claims to be a huge picture', () => {
+  const sized = (height: number, width: number) => {
+    const file = jpeg();
+    const at = file.indexOf(Buffer.from([0xff, 0xc0]));
+    file.writeUInt16BE(height, at + 5);
+    file.writeUInt16BE(width, at + 7);
+    return file;
+  };
+  expect(() => clean(sized(1600, 1200))).not.toThrow();
+  for (const [h, w] of [
+    [65500, 65500],
+    [10, 5000],
+    [0, 100],
+  ] as const) {
+    expect(() => clean(sized(h, w))).toThrow(bad);
+  }
+});
+
 it.each([
   ['a PNG', Buffer.from('89504e470d0a1a0a', 'hex')],
   ['a page', Buffer.from('<script>alert(1)</script>')],

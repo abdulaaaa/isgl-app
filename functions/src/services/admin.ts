@@ -36,7 +36,8 @@ import { ServiceError, type NewEvent, type ServiceTx } from './store';
 
 export type AdminDeps = NotifyDeps & {
   portalAccess: PortalAccess;
-  readPortalBookings: () => Promise<PortalData>;
+  /** May be a few minutes old, unless a fresh copy is asked for. */
+  readPortalBookings: (fresh?: boolean) => Promise<PortalData>;
 };
 
 type Action<A extends ServiceAdminAction['action']> = Extract<ServiceAdminAction, { action: A }>;
@@ -74,9 +75,9 @@ const row = (r: ServiceRequest): ServiceRow => {
 };
 
 /** The portal's bookings that day. Not being able to read them is an answer too. */
-async function portalOn(deps: AdminDeps, date: string): Promise<PortalDay> {
+async function portalOn(deps: AdminDeps, date: string, fresh = false): Promise<PortalDay> {
   try {
-    return portalDay(await deps.readPortalBookings(), date);
+    return portalDay(await deps.readPortalBookings(fresh), date);
   } catch {
     deps.warn('portal bookings could not be read');
     return { bookings: [], readable: false };
@@ -187,6 +188,9 @@ async function tellThem(deps: AdminDeps, by: FobManager, r: ServiceRequest) {
   }
 }
 
+/** How long a repair's photo is kept once the repair is finished. */
+const PHOTO_KEPT_MS = 90 * 86_400_000;
+
 type Move = { by: FobManager; r: ServiceRequest };
 
 function moved(
@@ -201,6 +205,10 @@ function moved(
   const next = { ...r, status, message: text ?? r.message, updatedAt: now } as ServiceRequest;
   tx.putRequest(next);
   tx.addEvent(event(by, next, 'moved', now, { status, note: text }));
+  // Receipts are ISGL's records, so only a manager removes those.
+  if (next.kind === 'maintenance' && next.hasPhoto) {
+    tx.setPhotoExpiry(next.id, isOpen(next.status) ? null : now + PHOTO_KEPT_MS);
+  }
   return { by, r: next };
 }
 
@@ -246,7 +254,7 @@ async function addEvent(deps: AdminDeps, caller: ManagerCaller, action: Action<'
     return by;
   };
   await deps.store.run(allowed);
-  const portal = await portalOn(deps, e.date);
+  const portal = await portalOn(deps, e.date, true);
   const id = deps.store.newId();
   return deps.store.run(async (tx) => {
     const by = await allowed(tx);
@@ -291,7 +299,7 @@ async function approveSpace(
   // The portal is read before the change, because it can't be part of it.
   const { r: first } = await deps.store.run((tx) => load(deps, tx, caller, action.requestId));
   if (first.kind !== 'space') throw new ServiceError('wrong-status');
-  const portal = await portalOn(deps, first.date);
+  const portal = await portalOn(deps, first.date, true);
 
   return deps.store.run(async (tx) => {
     const found = await load(deps, tx, caller, action.requestId);
@@ -381,10 +389,10 @@ export async function handleAdmin(
   switch (action.action) {
     case 'overview': {
       const by = await deps.store.run((tx) => manager(deps, tx, caller));
-      const kinds = KINDS.filter((kind) => looksAfter(by, kind)).map(async (kind) => {
-        const counts = await Promise.all(OPEN.map((s) => deps.store.count(kind, s)));
-        return { kind, open: counts.reduce((a, b) => a + b, 0) };
-      });
+      const kinds = KINDS.filter((kind) => looksAfter(by, kind)).map(async (kind) => ({
+        kind,
+        open: await deps.store.count(kind, OPEN),
+      }));
       return { kinds: await Promise.all(kinds) };
     }
     case 'list': {

@@ -11,7 +11,13 @@ import { QueryProvider } from './QueryProvider';
 import { FocusedOnly } from '../ui/FocusedOnly';
 import { fakeSource, makeMonth, SYNC_META, wrapper } from './testUtils';
 import { useDaySchedule } from './useDaySchedule';
-import { monthKey, monthQueryOptions, SYNC_META_KEY, useMonthSchedule } from './useMonthSchedule';
+import {
+  monthKey,
+  rereadMonth,
+  monthQueryOptions,
+  SYNC_META_KEY,
+  useMonthSchedule,
+} from './useMonthSchedule';
 import { ScheduleValidationError } from './scheduleSource';
 
 jest.mock('@react-native-community/netinfo', () =>
@@ -247,9 +253,10 @@ describe('fresh data on every open', () => {
       buster: PERSIST_BUSTER,
       dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
     });
-    await advance(31_000);
+    await advance(5 * 60_000 + 1000);
     await unmount();
     const source = fakeSource({ [MONTH]: NEWER });
+    source.getSyncMeta.mockResolvedValue(META_NEWER);
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     source.getMonth.mockImplementation(async () => {
@@ -276,15 +283,17 @@ describe('fresh data on every open', () => {
       buster: PERSIST_BUSTER,
       dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
     });
-    await advance(31_000);
+    await advance(5 * 60_000 + 1000);
     await unmount();
     const source = fakeSource({ [MONTH]: { ...DEC } });
     const { W } = wrapper(source);
     const { result } = await renderHook(() => useMonthSchedule(MONTH, { prefetchNext: false }), {
       wrapper: W,
     });
-    await waitFor(() => expect(reads(source)).toBe(1));
     await waitFor(() => expect(ready(result.current).isFromCache).toBe(false));
+    // The list of versions was enough to know that.
+    expect(source.getSyncMeta).toHaveBeenCalledTimes(1);
+    expect(reads(source)).toBe(0);
   });
 
   it('several hooks on one screen cause one read', async () => {
@@ -302,20 +311,21 @@ describe('fresh data on every open', () => {
   it.each([
     ['foreground', foreground],
     ['reconnect', reconnect],
-  ])('re-reads on %s, but not within 30 s', async (_name, trigger) => {
+  ])('re-reads on %s, but not within five minutes', async (_name, trigger) => {
     const { source } = await setup();
-    await advance(29_000);
+    await advance(5 * 60_000 - 1000);
     await trigger();
     await advance(10);
-    expect(reads(source)).toBe(1);
+    expect(source.getSyncMeta).toHaveBeenCalledTimes(1);
     await advance(1_000);
     await trigger();
     await advance(10);
-    expect(reads(source)).toBe(2);
+    // Nothing changed, so the month itself is not downloaded again.
     expect(source.getSyncMeta).toHaveBeenCalledTimes(2);
+    expect(reads(source)).toBe(1);
   });
 
-  it('re-reads when a mounted tab regains focus, but not within 30 s', async () => {
+  it('re-reads when a mounted tab regains focus, but not within five minutes', async () => {
     const source = fakeSource({ [MONTH]: DEC });
     const { W } = wrapper(source);
     function Page() {
@@ -338,12 +348,13 @@ describe('fresh data on every open', () => {
       await advance(10);
     };
     await advance(100);
-    expect(reads(source)).toBe(1);
+    expect(source.getSyncMeta).toHaveBeenCalledTimes(1);
     await revisit();
-    expect(reads(source)).toBe(1);
-    await advance(31_000);
+    expect(source.getSyncMeta).toHaveBeenCalledTimes(1);
+    await advance(5 * 60_000 + 1000);
     await revisit();
-    expect(reads(source)).toBe(2);
+    expect(source.getSyncMeta).toHaveBeenCalledTimes(2);
+    expect(reads(source)).toBe(1);
   });
 
   it('keeps times and checkedAt when a re-check fails, and keeps them saved', async () => {
@@ -351,7 +362,8 @@ describe('fresh data on every open', () => {
     const checkedAt = ready(result.current).checkedAt;
     expect(checkedAt).toBe(client.getQueryState(monthKey(MONTH))!.dataUpdatedAt);
     source.getMonth.mockRejectedValue(new Error('unavailable'));
-    await advance(31_000);
+    source.getSyncMeta.mockRejectedValue(new Error('unavailable'));
+    await advance(5 * 60_000 + 1000);
     await foreground();
     await advance(100);
     await waitFor(() => expect(client.getQueryState(monthKey(MONTH))!.status).toBe('error'));
@@ -367,10 +379,19 @@ describe('fresh data on every open', () => {
     expect(month?.state.dataUpdatedAt).toBe(checkedAt);
   });
 
+  it('downloads the month when the list of versions has no entry for it', async () => {
+    const { source } = await setup();
+    source.getSyncMeta.mockResolvedValue(null);
+    await advance(5 * 60_000 + 1000);
+    await foreground();
+    await advance(10);
+    expect(reads(source)).toBe(2);
+  });
+
   it('moves checkedAt forward after a successful re-read', async () => {
     const { result } = await setup();
     const before = ready(result.current).checkedAt!;
-    await advance(31_000);
+    await advance(5 * 60_000 + 1000);
     await foreground();
     await advance(10);
     expect(ready(result.current).checkedAt).toBeGreaterThan(before);
@@ -389,12 +410,12 @@ describe('fresh data on every open', () => {
       { wrapper: W },
     );
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    await advance(31_000);
+    await advance(5 * 60_000 + 1000);
     const month = ready(result.current).month;
     const count = renders;
     await foreground();
     await advance(10);
-    expect(reads(source)).toBe(2);
+    expect(source.getSyncMeta).toHaveBeenCalledTimes(2);
     expect(ready(result.current).month).toBe(month);
     expect(renders).toBe(count);
   });
@@ -404,14 +425,14 @@ describe('fresh data on every open', () => {
     // Someone else's refresh changed the month; the month copy here is still the old one.
     source.getSyncMeta.mockResolvedValue(META_NEWER);
     source.getMonth.mockResolvedValue(NEWER);
-    await advance(31_000);
+    await advance(5 * 60_000 + 1000);
     await foreground();
     await advance(100);
     expect(ready(result.current).month.hash).toBe('h-newer');
 
     // A lasting mismatch must not loop.
     source.getSyncMeta.mockResolvedValue({ ...SYNC_META, months: { [MONTH]: { hash: 'odd' } } });
-    await advance(31_000);
+    await advance(5 * 60_000 + 1000);
     const before = reads(source);
     await foreground();
     await advance(10_000);
@@ -435,7 +456,7 @@ describe('fresh data on every open', () => {
       .mockResolvedValue(NEWER);
     source.getSyncMeta.mockResolvedValue(META_NEWER);
     await act(async () => {
-      void client.invalidateQueries({ queryKey: monthKey(MONTH) });
+      void rereadMonth(client, MONTH);
       await client.refetchQueries({ queryKey: SYNC_META_KEY });
     });
     await act(async () => finishOldRead());

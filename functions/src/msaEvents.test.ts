@@ -10,12 +10,15 @@ const row = (over: Record<string, unknown> = {}) => ({
   description: 'not needed',
   ...over,
 });
+const NOW = new Date('2027-01-15T12:00:00Z');
+const reply = (month: unknown, fetch: Parameters<typeof msaEventsReply>[1]) =>
+  msaEventsReply(month, fetch, undefined, NOW);
 const ok = (json: unknown) => jest.fn(async () => new Response(JSON.stringify(json)));
 
 describe('msaEventsReply', () => {
   it('returns only public events and only the fields the calendar uses, cacheable', async () => {
     const fetch = ok({ value: [row(), row({ id: '2', visibility: 'Institution' })] });
-    const r = await msaEventsReply('2027-02', fetch);
+    const r = await reply('2027-02', fetch);
     const { description: _drop, ...kept } = row();
     expect(r).toEqual({
       status: 200,
@@ -32,8 +35,17 @@ describe('msaEventsReply', () => {
     'rejects month %p without calling BoilerLink',
     async (month) => {
       const fetch = ok({ value: [] });
-      const r = await msaEventsReply(month, fetch);
+      const r = await reply(month, fetch);
       expect(r).toMatchObject({ status: 400, cacheControl: 'no-store' });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['2028-02', '9999-12', '2020-01'])(
+    'lists nothing for %s, without asking',
+    async (month) => {
+      const fetch = ok({ value: [row()] });
+      expect(await reply(month, fetch)).toMatchObject({ status: 200, body: { value: [] } });
       expect(fetch).not.toHaveBeenCalled();
     },
   );
@@ -48,7 +60,7 @@ describe('msaEventsReply', () => {
       },
     ],
   ])('answers 502, uncached, on %s', async (_n, fetch) => {
-    expect(await msaEventsReply('2027-02', fetch)).toMatchObject({
+    expect(await reply('2027-02', fetch)).toMatchObject({
       status: 502,
       cacheControl: 'no-store',
     });

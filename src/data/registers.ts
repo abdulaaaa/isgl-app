@@ -76,7 +76,9 @@ export function useRegisterChange(register: Register) {
         return old && { ...old, records: 'record' in reply ? [reply.record, ...others] : others };
       });
     },
-    // After a refusal the list shown may be old; after a success others may have changed it too.
-    onSettled: () => void client.invalidateQueries({ queryKey: key }),
+    // After a refusal the list shown may be old. After a success it is right as it stands, so the
+    // whole list is read again only the next time it is opened.
+    onSettled: (_reply, error) =>
+      void client.invalidateQueries({ queryKey: key, refetchType: error ? 'active' : 'none' }),
   });
 }

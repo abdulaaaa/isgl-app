@@ -98,6 +98,24 @@ export function memoryFobStore() {
     allRequests: async () => all<FobRequest>('fobRequests').map(([, d]) => copy(d.data)),
     allFobs: async () =>
       all<Fob>('fobs').map(([k, d]) => ({ key: k.slice('fobs/'.length), fob: copy(d.data) })),
+    openRequests: async () =>
+      (await store.allRequests()).filter((r) => r.status === 'pending' || r.status === 'ready'),
+    testRequestIds: async () =>
+      (await store.allRequests()).filter((r) => r.isTest).map((r) => r.id),
+    fobsToCheck: async (today) =>
+      (await store.allFobs())
+        .map((f) => f.fob)
+        .filter(
+          (f) =>
+            f.status === 'lost' ||
+            f.status === 'revoked' ||
+            (f.expiresAt !== null && f.expiresAt < today),
+        ),
+    fobsHeldBy: async (uid, email) =>
+      (await store.allFobs()).filter(
+        ({ fob }) =>
+          (uid !== null && fob.uid === uid) || (email !== '' && fob.holderEmail === email),
+      ),
     allManagers: async () =>
       all<FobManagerRecord>('fobManagers').map(([k, d]) => ({
         key: k.slice('fobManagers/'.length),

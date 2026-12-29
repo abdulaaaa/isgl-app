@@ -170,6 +170,19 @@ describe.each(SCREENS)('access to the %s screen', (_, ui) => {
 });
 
 describe('list', () => {
+  it('has a button that looks in the older portal now', async () => {
+    await show(<ListScreen />);
+    expect(await found('Amina Example')).toBeTruthy();
+    server({ requests: [row({ name: 'Just Added' })] });
+    await press('Refresh');
+    expect(await found('Just Added')).toBeTruthy();
+    expect(mockCall).toHaveBeenCalledWith('fobAdmin', {
+      action: 'list',
+      view: 'requests',
+      refresh: true,
+    });
+  });
+
   const requests = [
     row(),
     row({ id: 'r2', name: 'Bilal Example', status: 'ready', fobKey: '7', email: 'b@example.org' }),

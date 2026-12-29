@@ -19,8 +19,8 @@ import type { AdminAction, FobErrorCode, MemberAction } from '../../shared/fobs'
 import { callFunction, onSignedOut, useAuth } from '../auth';
 
 const ROOT = 'fobs';
-/** How often an open request is checked while its screen is showing. */
-const OPEN_REQUEST_POLL_MS = 60_000;
+/** How often an open request is checked while its screen is showing. Coming back checks at once. */
+const OPEN_REQUEST_POLL_MS = 5 * 60_000;
 
 const OPEN = ['pending', 'ready'];
 
@@ -136,6 +136,25 @@ export function useAdminList(view: AdminView) {
     queryKey: [ROOT, uid, 'admin', 'list', view],
     queryFn: () => admin<ListReply>({ action: 'list', view }),
     enabled: uid !== null,
+  });
+}
+
+/** Reads the lists again, looking in the older portal now instead of when it is next due. */
+export function useAdminRefresh() {
+  const client = useQueryClient();
+  const uid = useUid();
+  return useMutation({
+    networkMode: 'always',
+    gcTime: 0,
+    mutationFn: (view: AdminView) => admin<ListReply>({ action: 'list', view, refresh: true }),
+    onSuccess: (reply, view) => {
+      client.setQueryData([ROOT, uid, 'admin', 'list', view], reply);
+      void client.invalidateQueries({ queryKey: [ROOT, uid, 'admin', 'overview'] });
+      return client.invalidateQueries({
+        queryKey: [ROOT, uid, 'admin', 'list'],
+        predicate: (q) => q.queryKey.at(-1) !== view,
+      });
+    },
   });
 }
 

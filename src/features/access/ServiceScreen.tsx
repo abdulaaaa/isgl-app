@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../auth';
 import { useMemberHome } from '../../data/fobs';
 import { serviceErrorMessage, serviceErrorReason, useSubmitService } from '../../data/services';
+import { MASJID } from '../../config/masjid';
 import { BackBar } from '../../ui/BackBar';
 import { ChoiceField } from '../../ui/ChoiceField';
 import { Button, Notice } from '../../ui/form';
@@ -23,7 +24,7 @@ import { ScreenHeader } from '../../ui/ScreenHeader';
 import { Loading } from './AccessScreen';
 import { CaseFields, caseMessage, caseOrder } from './CaseFields';
 import type { Focusable } from './fields';
-import { useOnce } from './parts';
+import { TextLink, useOnce } from './parts';
 import { SERVICES } from './rows';
 import { FeedbackForm, MaintenanceForm, SpaceForm, VolunteerForm } from './serviceForms';
 import { SignInCard } from './SignedOut';
@@ -43,7 +44,7 @@ const MESSAGES: Record<string, string> = {
   use: 'Choose what it\u2019s for.',
   date: 'Choose a date.',
   start: 'Choose a start time.',
-  end: 'Choose an end time after the start.',
+  end: 'Choose an end time at least 15 minutes after the start.',
   people: 'Enter a number from 1 to 2000.',
   session: 'Choose which Jumu\u2019ah.',
 };
@@ -103,7 +104,9 @@ function useServiceForm(kind: ServiceKind, order: readonly string[], onSent: () 
         await submit.mutateAsync(checked.data);
         onSent();
       } catch (e) {
-        if (serviceErrorReason(e) === 'bad-photo') show(new Map([['photo', MESSAGES.photo!]]));
+        const reason = serviceErrorReason(e);
+        if (reason === 'bad-photo') show(new Map([['photo', MESSAGES.photo!]]));
+        else if (reason === 'photo-limit') show(new Map([['photo', serviceErrorMessage(e)]]));
         else setRefusal(serviceErrorMessage(e));
       }
     });
@@ -139,7 +142,17 @@ function Form({ kind, sender, onSent }: { kind: ServiceKind; sender: Sender; onS
       <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
         <Button label="Send" onPress={() => values.current()} busy={form.busy} />
       </View>
-      {form.refusal ? <Notice tone="bad" title={form.refusal} /> : null}
+      {form.refusal ? (
+        <>
+          <Notice tone="bad" title={form.refusal} />
+          <View style={{ paddingHorizontal: 16 }}>
+            <TextLink
+              label={`Call the office: ${MASJID.contact.phoneDisplay}`}
+              url={`tel:${MASJID.contact.phoneE164}`}
+            />
+          </View>
+        </>
+      ) : null}
     </>
   );
 }

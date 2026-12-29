@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import type { PublicEvent } from '../../shared/services';
+import { STALE_TIME_MS } from './queryClient';
 import { useScheduleSource } from './scheduleSource';
 
 export const ISGL_EVENTS = ['isglEvents'] as const;
@@ -17,7 +18,7 @@ export function useIsglEvents(refreshMs?: number): {
   const q = useQuery({
     queryKey: ISGL_EVENTS,
     queryFn: async () => (await source.getEvents?.()) ?? NONE,
-    staleTime: 60_000,
+    staleTime: STALE_TIME_MS,
     refetchInterval: refreshMs ?? false,
   });
   if (q.data) return { status: 'ready', events: q.data };

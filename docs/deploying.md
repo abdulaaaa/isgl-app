@@ -9,14 +9,15 @@ Live at **https://isgl-prayer.web.app**, a separate site from ISGL's older porta
 Before you start:
 
 1. Be on an up-to-date `main` with nothing uncommitted, and with its checks passing on GitHub.
-2. Have a complete `.env.local`. A site built without it can't load any prayer times.
+2. Have a complete `.env.local`. A site built without it can't be relied on to load prayer times, and nobody can sign in.
 3. Run `npm install` here and in `functions/`.
+
+Both commands below check the first two for you and stop if something is missing (`scripts/check-deploy.js`). Afterwards they look at the live site and say whether it opens, is the new version, and has this month's times (`npm run check:live` does the same at any time).
 
 Then, if only the app changed:
 
 ```bash
-npm run build:web
-npx --prefix functions firebase deploy --only hosting --project isgl-community-portal
+npm run deploy:site
 ```
 
 If anything in `functions/` or `shared/` changed too, this builds and deploys the site together with the functions it uses:
@@ -27,7 +28,9 @@ npm run deploy:web
 
 It leaves out `syncMasjidal`, the nightly sync. Deploy that as described below.
 
-Afterwards, open the site and check that Today shows times and that each tab opens.
+Afterwards, open the site too, and check that Today shows times and that each tab opens. Try signing in after a change to `firebase.json`.
+
+**While testing**, use `npm run web:demo` or the emulators, not the live site. Nothing they load counts towards Firebase's download allowance.
 
 **To undo it:** Firebase console, Hosting, `isgl-prayer`, Release history, then "Roll back" on the release before. This restores the site only, not the functions.
 
@@ -36,6 +39,8 @@ Afterwards, open the site and check that Today shows times and that each tab ope
 ```bash
 cd functions && npm run deploy     # every function, including the nightly sync
 ```
+
+The Firebase project is shared with other ISGL services. If this asks whether to delete functions that aren't in this repo, answer **No**.
 
 ### Secrets
 
@@ -52,9 +57,13 @@ cd functions && npx firebase functions:secrets:set MASJIDAL_SERVER_KEY
 
 Deploy the functions again after changing one.
 
+### When the nightly sync fails
+
+Leads get an email when prayer times haven't updated for two nights, when next month's are still missing as the month ends, or when Masjidal sends a day whose times are blank or out of order. Such a day is left out, and the times already stored for it stay. They are also told about rows in the khutbah sheet that aren't on a Friday. Each kind of email comes at most once every three days.
+
 ### Firestore rules
 
-The Firebase project is shared with other ISGL services. `firestore.rules` lets anyone read `schedules` and `meta`, and denies everything else.
+The Firebase project is shared with other ISGL services. `firestore.rules` lets anyone read one month of `schedules` at a time and three documents in `meta` (`sync`, `content` and `events`), and denies everything else.
 
 **Before deploying rules, look at the live ones in the Firebase console.** If another service has added rules, merge this file's `schedules` and `meta` blocks into them instead of replacing them. Test first with `npm --prefix functions run test:rules`.
 

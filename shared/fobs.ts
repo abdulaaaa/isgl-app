@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 import { DateStringSchema } from './schema';
+import { visible } from './text';
 
 export const FOB_TIME_ZONE = 'America/Indiana/Indianapolis';
 
@@ -11,6 +12,9 @@ export const MAX_SAME_DAY_VISITS = 3;
 export const SAME_DAY_WINDOW_DAYS = 30;
 
 const MAX_VISIT_DAYS = 30;
+
+/** Fob and visit requests one account may make in 24 hours, cancelled ones included. */
+export const MAX_REQUESTS_PER_DAY = 5;
 
 export const FOB_ERRORS = [
   'not-manager',
@@ -314,12 +318,13 @@ export type FobEvent = z.infer<typeof FobEventSchema>;
 
 // Actions sent by the app. Strict: the caller's identity never comes from the payload.
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-const optionalText = (max: number) => z.string().trim().max(max).optional();
+const text = (max: number) => z.string().overwrite(visible).trim().min(1).max(max);
+const optionalText = (max: number) => z.string().overwrite(visible).trim().max(max).optional();
 const RequestId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'bad request id');
 const Name = text(100);
 const Phone = z
   .string()
+  .overwrite(visible)
   .trim()
   .min(7)
   .max(20)
@@ -375,7 +380,11 @@ export type MemberAction = z.infer<typeof memberActionSchema>;
 
 export const adminActionSchema = z.discriminatedUnion('action', [
   act('overview', {}),
-  act('list', { view: z.enum(['requests', 'fobs', 'visitors']) }),
+  act('list', {
+    view: z.enum(['requests', 'fobs', 'visitors']),
+    /** Look for changes in the older portal now, instead of when they are next due. */
+    refresh: z.literal(true).optional(),
+  }),
   onRequest('detail'),
   act('approve', {
     requestId: RequestId,
@@ -384,7 +393,10 @@ export const adminActionSchema = z.discriminatedUnion('action', [
     expiresAt: DateStringSchema.optional(),
     message: optionalText(500),
   }),
-  act('reject', { requestId: RequestId, message: z.string().trim().min(3).max(500) }),
+  act('reject', {
+    requestId: RequestId,
+    message: z.string().overwrite(visible).trim().min(3).max(500),
+  }),
   onRequest('handOver'),
   onRequest('undoAssign'),
   act('createForPerson', {

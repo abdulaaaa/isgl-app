@@ -5,6 +5,7 @@ import {
   boss,
   DATE,
   friday,
+  HOUR,
   jpeg,
   maintenance,
   refusal,
@@ -202,6 +203,32 @@ describe('other requests', () => {
     const d = await set('inProgress');
     expect(d.events).toHaveLength(4);
     expect(d.request).not.toHaveProperty('uid');
+  });
+
+  it("deletes a repair's photo 90 days after it is finished, unless it was opened again", async () => {
+    const t = setup();
+    const photo = jpeg().toString('base64');
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push((await t.submit(amina, maintenance({ photo }))).id);
+    const [done, reopened, open] = ids as [string, string, string];
+    const set = (requestId: string, status: string) =>
+      t.manage(boss, { action: 'setStatus', requestId, status, emailThem: false });
+    await set(done, 'fixed');
+    await set(reopened, 'fixed');
+    await set(reopened, 'inProgress');
+    t.clock.now += 89 * 24 * HOUR;
+    await t.submit(amina, maintenance());
+    expect(await t.store.photo(done)).not.toBeNull();
+    t.clock.now += 2 * 24 * HOUR;
+    await t.submit(amina, maintenance());
+    expect(await t.store.photo(done)).toBeNull();
+    expect(t.requests().find((r) => r.id === done)).toMatchObject({ hasPhoto: false });
+    for (const kept of [reopened, open]) expect(await t.store.photo(kept)).not.toBeNull();
+    const { events } = await t.manage<ServiceDetailReply>(boss, {
+      action: 'detail',
+      requestId: done,
+    });
+    expect(events[0]).toMatchObject({ type: 'photoRemoved', actorUid: null });
   });
 
   it('has no "fixed" for feedback, and no steps at all for spaces', async () => {

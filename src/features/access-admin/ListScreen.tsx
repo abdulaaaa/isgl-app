@@ -5,7 +5,7 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../../auth';
-import { useAdminList } from '../../data/fobs';
+import { useAdminList, useAdminRefresh } from '../../data/fobs';
 import { BackBar } from '../../ui/BackBar';
 import { Button, Notice, StatusPill, TextField } from '../../ui/form';
 import { ScreenBackground } from '../../ui/ScreenBackground';
@@ -77,19 +77,22 @@ export default function ListScreen() {
   const also = useAdminList(ALSO[view]);
   const [chosen, setChosen] = useState<Partial<Record<ViewKey, string>>>({});
   const [query, setQuery] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useAdminRefresh();
 
   const instead = gate(auth, main.error ?? also.error);
   if (instead) return instead;
 
   const data = { ...also.data, ...main.data };
   const loaded = main.data !== undefined && (view === 'visitors' || also.data !== undefined);
-  const failed = main.isError || also.isError;
+  const failed = main.isError || also.isError || refresh.isError;
   const filter = chosen[view] ?? FILTERS[view][0]!.key;
   const searched = itemsFor(view, data, new Date()).filter((item) => matches(item, query));
   const shown = loaded ? searched.filter((item) => item.filters.includes(filter)) : [];
   const doors = view === 'visitors' ? 0 : (data.fobs?.filter((f) => f.doorUpdate).length ?? 0);
-  const retry = () => Promise.all([main.refetch(), also.refetch()]);
+  const retry = () => {
+    refresh.reset();
+    return Promise.all([main.refetch(), also.refetch()]);
+  };
 
   const showDoors = () => {
     setQuery('');
@@ -120,6 +123,13 @@ export default function ListScreen() {
             icon="group"
             label="Managers"
             onPress={() => router.push('/access/manage/managers')}
+            style={{ flexGrow: 1 }}
+          />
+          <Button
+            kind="secondary"
+            label="Refresh"
+            busy={refresh.isPending}
+            onPress={() => refresh.mutate(view)}
             style={{ flexGrow: 1 }}
           />
         </View>
@@ -198,11 +208,8 @@ export default function ListScreen() {
         ListEmptyComponent={empty}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-        refreshing={refreshing}
-        onRefresh={() => {
-          setRefreshing(true);
-          void retry().finally(() => setRefreshing(false));
-        }}
+        refreshing={refresh.isPending}
+        onRefresh={() => refresh.mutate(view)}
         contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
       />
     </ScreenBackground>

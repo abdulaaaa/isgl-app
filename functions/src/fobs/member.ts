@@ -5,6 +5,7 @@ import {
   displayStatus,
   isExpired,
   localDate,
+  MAX_REQUESTS_PER_DAY,
   MAX_SAME_DAY_VISITS,
   normaliseEmail,
   SAME_DAY_WINDOW_DAYS,
@@ -85,6 +86,12 @@ async function unlinked(tx: FobTx, email: string): Promise<FobRequest[]> {
 async function allMine(tx: FobTx, me: Caller): Promise<FobRequest[]> {
   const own = await tx.requestsByUid(me.uid);
   return [...own, ...(await unlinked(tx, me.email)).filter((r) => !r.isTest)];
+}
+
+/** Stops one account from filling the managers' list by asking and cancelling over and over. */
+function checkAllowance(mine: FobRequest[], now: number) {
+  const recent = mine.filter((r) => r.source === 'app' && r.createdAt > now - DAY);
+  if (recent.length >= MAX_REQUESTS_PER_DAY) throw new FobError('limit');
 }
 
 /** Someone else's request is indistinguishable from a missing one. */
@@ -241,10 +248,12 @@ function requestFob(
   const id = deps.store.newId();
   return deps.store.run(async (tx) => {
     const now = deps.now();
-    const permanent = (await allMine(tx, me)).filter((r) => r.kind === 'permanent');
+    const mine = await allMine(tx, me);
+    const permanent = mine.filter((r) => r.kind === 'permanent');
     if (permanent.some((r) => r.status === 'pending' || r.status === 'ready')) {
       throw new FobError('already-open');
     }
+    checkAllowance(mine, now);
     const active: { r: FobRequest; held: { key: string; fob: Fob } | null; expired: boolean }[] =
       [];
     for (const r of permanent.filter((p) => p.status === 'active')) {
@@ -308,7 +317,8 @@ function requestVisit(
     // an account is deleted.
     const allowanceKey = `visits-${personKey(me.email)}`;
     const allowance = await tx.state<{ dates: string[] }>(allowanceKey);
-    const visits = (await allMine(tx, me)).filter((r) => r.kind === 'visit');
+    const mine = await allMine(tx, me);
+    const visits = mine.filter((r) => r.kind === 'visit');
     const clashes = (r: FobRequest) =>
       r.status === 'pending' ||
       (r.status === 'approved' &&
@@ -316,6 +326,7 @@ function requestVisit(
         r.visitStart! <= visitEnd &&
         visitStart <= r.visitEnd!);
     if (visits.some(clashes)) throw new FobError('already-open');
+    checkAllowance(mine, now);
 
     const sameDay = visitStart === today && visitEnd === today;
     const windowStart = addDays(today, 1 - SAME_DAY_WINDOW_DAYS);

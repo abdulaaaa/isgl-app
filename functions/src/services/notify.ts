@@ -3,7 +3,7 @@ import { KIND_AREA, type ServiceRequest } from '../../../shared/services';
 import type { QueuedEmail } from '../fobs/email';
 import { portalManager } from '../fobs/roles';
 import { emailForManager, type AlertReason } from './email';
-import { allowAlert } from './limits';
+import { allowAlert, urgentKind } from './limits';
 import type { ServiceStore } from './store';
 
 export type NotifyDeps = {
@@ -36,7 +36,7 @@ async function managersOf(deps: NotifyDeps, area: ManagerArea): Promise<string[]
 export async function alertManagers(deps: NotifyDeps, r: ServiceRequest, reason: AlertReason) {
   try {
     const area = KIND_AREA[r.kind];
-    if (!(await deps.store.run((tx) => allowAlert(tx, area, deps.now())))) return;
+    if (!(await deps.store.run((tx) => allowAlert(tx, area, urgentKind(r), deps.now())))) return;
     const emails = (await managersOf(deps, area))
       .map((to) => emailForManager(to, r, reason, deps.now()))
       .filter((e) => e !== null);

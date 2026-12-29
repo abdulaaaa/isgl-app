@@ -4,9 +4,11 @@ import { memoryFobStore } from './memoryStore.testutil';
 function setup(over: Partial<CallDeps> = {}) {
   const { store, writes } = memoryFobStore();
   const now = () => 1_800_000_000_000;
-  const importPortal = jest.fn(async (): Promise<{ status: string; skipped?: number }> => ({
-    status: 'done',
-  }));
+  const importPortal = jest.fn(
+    async (_maxAgeMs: number): Promise<{ status: string; skipped?: number }> => ({
+      status: 'done',
+    }),
+  );
   const warn = jest.fn();
   const portalAccess = async (uid: string) =>
     uid === 'boss' ? { active: true, keyFob: true, name: 'Bilal Example' } : null;
@@ -72,6 +74,17 @@ it('turns a non-manager away before importing or writing anything', async () => 
   });
   expect(t.importPortal).not.toHaveBeenCalled();
   expect(t.writes()).toBe(0);
+});
+
+it('downloads the portal list less often for members than for managers', async () => {
+  const t = setup();
+  const boss = { ...amina, uid: 'boss' };
+  await memberCall(t.deps, amina, { action: 'home' });
+  await adminCall(t.deps, boss, { action: 'overview' });
+  await adminCall(t.deps, boss, { action: 'list', view: 'fobs' });
+  await adminCall(t.deps, boss, { action: 'list', view: 'fobs', refresh: true });
+  const minutes = t.importPortal.mock.calls.map(([age]) => age / 60_000);
+  expect(minutes).toEqual([60, 15, 15, 1]);
 });
 
 it('says how many portal records it could not read, without naming anyone', async () => {

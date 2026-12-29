@@ -1,3 +1,5 @@
+import { ZodError } from 'zod';
+
 import { DayScheduleDocSchema, type DayScheduleDoc, type Hijri } from '../../shared/schema';
 import type { RawTimingsResponse } from './masjidal';
 
@@ -96,48 +98,92 @@ export function parseHijri(
   return { day: Number(m[1]), month, monthName: HIJRI_MONTHS[month - 1]!.name, year: Number(m[2]) };
 }
 
+type Times = Record<string, string | null>;
+
+/** Whether the times that are there come one after the other. Isha may fall after midnight. */
+function inOrder(times: Times, keys: string[]): boolean {
+  const there = keys.flatMap((key) => {
+    const time = times[key];
+    if (!time) return [];
+    return [
+      key === 'isha' && time < '03:00' ? `${24 + Number(time.slice(0, 2))}${time.slice(2)}` : time,
+    ];
+  });
+  return there.every((time, i) => i === 0 || there[i - 1]! < time);
+}
+
+/** What is wrong with a day, or null. A wrong time is worse than yesterday's copy of it. */
+function dayProblem({ athan, iqamah }: DayScheduleDoc): string | null {
+  if (Object.values(athan).every((t) => t === null)) return 'no times';
+  if (!inOrder(athan, ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'])) {
+    return 'adhan times out of order';
+  }
+  if (!inOrder(iqamah, ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'])) {
+    return 'iqamah times out of order';
+  }
+  return null;
+}
+
 const JUMUAH_LABELS = ["1st Jumu'ah", "2nd Jumu'ah", "3rd Jumu'ah"];
 
+function normalizeDay(
+  t: RawTimingsResponse['data']['timings'][number],
+  warn: (msg: string) => void,
+): DayScheduleDoc {
+  const date = parseDate(t.date);
+  // Masjidal repeats the current Jumu'ah schedule on every day; it only applies on Fridays.
+  const isFriday = new Date(`${date}T12:00:00Z`).getUTCDay() === 5;
+  const jumuah: { label: string; time: string }[] = [];
+  (isFriday ? [t.iqamah.jummah1, t.iqamah.jummah2, t.iqamah.jummah3] : []).forEach((v, i) => {
+    const time = parseTime(v);
+    if (time) jumuah.push({ label: JUMUAH_LABELS[i]!, time });
+  });
+  return DayScheduleDocSchema.parse({
+    date,
+    hijri: parseHijri(t.hijri_date, t.hijri_month, warn),
+    athan: {
+      fajr: parseTime(t.salah.fajr),
+      sunrise: parseTime(t.salah.sunrise),
+      dhuhr: parseTime(t.salah.zuhr),
+      asr: parseTime(t.salah.asr),
+      maghrib: parseTime(t.salah.maghrib),
+      isha: parseTime(t.salah.isha),
+    },
+    iqamah: {
+      fajr: parseTime(t.iqamah.fajr),
+      dhuhr: parseTime(t.iqamah.zuhr),
+      asr: parseTime(t.iqamah.asr),
+      maghrib: parseTime(t.iqamah.maghrib),
+      isha: parseTime(t.iqamah.isha),
+    },
+    jumuah,
+  });
+}
+
+/** `problems` says which days were left out, so that one bad day never costs the whole month. */
 export function normalize(
   raw: RawTimingsResponse,
   _fetchedAt: string,
   warn: (msg: string) => void = console.warn,
-): { timezone: string; months: Map<string, DayScheduleDoc[]> } {
+): { timezone: string; months: Map<string, DayScheduleDoc[]>; problems: string[] } {
   const months = new Map<string, DayScheduleDoc[]>();
+  const problems: string[] = [];
   for (const t of raw.data.timings) {
-    const date = parseDate(t.date);
-    // Masjidal repeats the current Jumu'ah schedule on every day; it only applies on Fridays.
-    const isFriday = new Date(`${date}T12:00:00Z`).getUTCDay() === 5;
-    const jumuah: { label: string; time: string }[] = [];
-    (isFriday ? [t.iqamah.jummah1, t.iqamah.jummah2, t.iqamah.jummah3] : []).forEach((v, i) => {
-      const time = parseTime(v);
-      if (time) jumuah.push({ label: JUMUAH_LABELS[i]!, time });
-    });
-    const day: DayScheduleDoc = DayScheduleDocSchema.parse({
-      date,
-      hijri: parseHijri(t.hijri_date, t.hijri_month, warn),
-      athan: {
-        fajr: parseTime(t.salah.fajr),
-        sunrise: parseTime(t.salah.sunrise),
-        dhuhr: parseTime(t.salah.zuhr),
-        asr: parseTime(t.salah.asr),
-        maghrib: parseTime(t.salah.maghrib),
-        isha: parseTime(t.salah.isha),
-      },
-      iqamah: {
-        fajr: parseTime(t.iqamah.fajr),
-        dhuhr: parseTime(t.iqamah.zuhr),
-        asr: parseTime(t.iqamah.asr),
-        maghrib: parseTime(t.iqamah.maghrib),
-        isha: parseTime(t.iqamah.isha),
-      },
-      jumuah,
-    });
-    const key = date.slice(0, 7);
+    let day: DayScheduleDoc;
+    try {
+      day = normalizeDay(t, warn);
+      const problem = dayProblem(day);
+      if (problem) throw new Error(problem);
+    } catch (e) {
+      const why = e instanceof ZodError ? 'unreadable' : (e as Error).message;
+      problems.push(`${t.date.slice(0, 40)}: ${why.slice(0, 100)}`);
+      continue;
+    }
+    const key = day.date.slice(0, 7);
     const list = months.get(key) ?? [];
     list.push(day);
     months.set(key, list);
   }
   for (const list of months.values()) list.sort((a, b) => a.date.localeCompare(b.date));
-  return { timezone: raw.data.timezone, months };
+  return { timezone: raw.data.timezone, months, problems };
 }

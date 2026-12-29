@@ -1,6 +1,6 @@
 import type { Fob, FobEvent, FobRequest } from '../../../shared/fobs';
 import { memoryFobStore } from './memoryStore.testutil';
-import { importPortalFobs } from './portalImport';
+import { IMPORT_AGE, importPortalFobs } from './portalImport';
 import type { FobStore } from './store';
 
 const T0 = 1_700_000_000_000;
@@ -61,7 +61,12 @@ function setup() {
       data = next;
       time += 61_000;
       reads = [];
-      return importPortalFobs({ store, readPortal: async () => data, now: () => time });
+      return importPortalFobs({
+        store,
+        readPortal: async () => data,
+        now: () => time,
+        maxAgeMs: 60_000,
+      });
     },
     req: (id: string) => m.get<FobRequest>(`fobRequests/portal-${id}`),
     fob: (key = '42') => m.get<Fob>(`fobs/${key}`),
@@ -72,11 +77,12 @@ function setup() {
 }
 
 describe('throttle', () => {
-  it('does not read the portal again within 60 s', async () => {
+  it('does not read the portal again until the last import is old enough', async () => {
+    const maxAgeMs = 60_000;
     const t = setup();
     const readPortal = jest.fn(async () => null);
     let time = T0;
-    const go = () => importPortalFobs({ store: t.m.store, readPortal, now: () => time });
+    const go = () => importPortalFobs({ store: t.m.store, readPortal, now: () => time, maxAgeMs });
     await expect(go()).resolves.toEqual({ status: 'done', written: 0, skipped: 0 });
     time += 59_999;
     await expect(go()).resolves.toEqual({ status: 'throttled' });
@@ -89,21 +95,27 @@ describe('throttle', () => {
   it('lets only one of two simultaneous calls read', async () => {
     const t = setup();
     const readPortal = jest.fn(async () => null);
-    const go = () => importPortalFobs({ store: t.m.store, readPortal, now: () => T0 });
+    const go = () =>
+      importPortalFobs({ store: t.m.store, readPortal, now: () => T0, maxAgeMs: 60_000 });
     const results = await Promise.all([go(), go()]);
     expect(results.map((r) => r.status).sort()).toEqual(['done', 'throttled']);
     expect(readPortal).toHaveBeenCalledTimes(1);
   });
 
-  it('propagates a portal failure and keeps the slot claimed', async () => {
+  it('propagates a portal failure, and lets a manager try again after a minute', async () => {
     const t = setup();
     const readPortal = jest.fn(async () => {
       throw new Error('portal down');
     });
-    const go = () => importPortalFobs({ store: t.m.store, readPortal, now: () => T0 });
-    await expect(go()).rejects.toThrow('portal down');
-    await expect(go()).resolves.toEqual({ status: 'throttled' });
+    let time = T0;
+    const go = (maxAgeMs: number) =>
+      importPortalFobs({ store: t.m.store, readPortal, now: () => time, maxAgeMs });
+    await expect(go(IMPORT_AGE.manager)).rejects.toThrow('portal down');
+    await expect(go(IMPORT_AGE.manager)).resolves.toEqual({ status: 'throttled' });
+    time += 60_000;
+    await expect(go(IMPORT_AGE.member)).resolves.toEqual({ status: 'throttled' });
     expect(readPortal).toHaveBeenCalledTimes(1);
+    await expect(go(IMPORT_AGE.manager)).rejects.toThrow('portal down');
   });
 });
 
@@ -334,7 +346,7 @@ describe('only changes cost anything', () => {
       t.m.seed('fobState/portalImport', { startedAt: 5, hashes: { elsewhere: 'h' } });
       return portal(row('a1'));
     };
-    await importPortalFobs({ store: t.m.store, readPortal, now: () => T0 });
+    await importPortalFobs({ store: t.m.store, readPortal, now: () => T0, maxAgeMs: 60_000 });
     expect(t.state()!.startedAt).toBe(5);
     expect(Object.keys(t.state()!.hashes).sort()).toEqual(['a1', 'elsewhere']);
   });
@@ -577,6 +589,7 @@ describe('records that should not be flagged or imported', () => {
       store: m.store,
       readPortal: async () => portal,
       now: () => 1_800_000_000_000,
+      maxAgeMs: 60_000,
     });
     return { m, result };
   };

@@ -62,6 +62,13 @@ export interface FobStore {
   run<T>(fn: (tx: FobTx) => Promise<T>): Promise<T>;
   allRequests(): Promise<FobRequest[]>;
   allFobs(): Promise<{ key: string; fob: Fob }[]>;
+  /** Pending and ready, test records included. */
+  openRequests(): Promise<FobRequest[]>;
+  testRequestIds(): Promise<string[]>;
+  /** Lost, revoked and out-of-date fobs: the ones that may still open the door. */
+  fobsToCheck(today: string): Promise<Fob[]>;
+  /** By account, or by email unless it is empty. */
+  fobsHeldBy(uid: string | null, email: string): Promise<{ key: string; fob: Fob }[]>;
   allManagers(): Promise<{ key: string; manager: FobManagerRecord }[]>;
   /** Oldest first. */
   events(requestId: string): Promise<FobEvent[]>;
@@ -98,6 +105,11 @@ export function firestoreFobStore(db: Firestore): FobStore {
       },
     };
   };
+  const fobsIn = async (...queries: Query[]) => {
+    const found = await Promise.all(queries.map((q) => q.limit(LIST_LIMIT).get()));
+    const byKey = new Map(found.flatMap((s) => s.docs).map((d) => [d.id, d.data() as Fob]));
+    return [...byKey].map(([key, fob]) => ({ key, fob }));
+  };
   return {
     newId: () => col('fobRequests').doc().id,
     run: (fn) => db.runTransaction((t) => fn(wrap(t))),
@@ -108,6 +120,22 @@ export function firestoreFobStore(db: Firestore): FobStore {
         key: d.id,
         fob: d.data() as Fob,
       })),
+    openRequests: async () =>
+      (
+        await col('fobRequests').where('status', 'in', ['pending', 'ready']).limit(LIST_LIMIT).get()
+      ).docs.map((d) => d.data() as FobRequest),
+    testRequestIds: async () =>
+      (await col('fobRequests').where('isTest', '==', true).get()).docs.map((d) => d.id),
+    fobsToCheck: async (today) =>
+      fobsIn(
+        col('fobs').where('status', 'in', ['lost', 'revoked']),
+        col('fobs').where('expiresAt', '<', today),
+      ).then((found) => found.map((f) => f.fob)),
+    fobsHeldBy: (uid, email) =>
+      fobsIn(
+        ...(uid === null ? [] : [col('fobs').where('uid', '==', uid)]),
+        ...(email === '' ? [] : [col('fobs').where('holderEmail', '==', email)]),
+      ),
     allManagers: async () =>
       (await col('fobManagers').limit(LIST_LIMIT).get()).docs.map((d) => ({
         key: d.id,
