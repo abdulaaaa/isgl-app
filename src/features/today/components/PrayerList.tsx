@@ -222,6 +222,7 @@ export function PrayerList({ rows, night, hideCongregations = false, bare = fals
   const { palette, type, tokens } = useTheme();
   const [showNight, setShowNight] = useState(false);
   const rail = railPieces(rows);
+  const noIqamah = rows.length > 0 && rows.every((r) => !r.iqamah && !r.congregations);
   const Card = bare ? View : Glass;
   const divider = (
     <View
@@ -266,6 +267,20 @@ export function PrayerList({ rows, night, hideCongregations = false, bare = fals
           <PrayerRow row={row} hideCongregations={hideCongregations} rail={rail?.[i] ?? null} />
         </View>
       ))}
+      {noIqamah ? (
+        <Text
+          style={[
+            type.caption,
+            {
+              color: palette.inkMuted,
+              paddingHorizontal: tokens.spacing[5],
+              paddingVertical: tokens.spacing[2],
+            },
+          ]}
+        >
+          {'Iqamah times aren\u2019t out yet'}
+        </Text>
+      ) : null}
       {night.length > 0 ? (
         <View>
           {divider}

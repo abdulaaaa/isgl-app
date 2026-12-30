@@ -8,6 +8,7 @@ import {
   type MonthScheduleDoc,
   type SyncMetaDoc,
 } from '../../shared/schema';
+import { addMonths } from '../../src/domain/time';
 import type { RawTimingsResponse } from './masjidal';
 import { normalize } from './normalize';
 import type { KhateebMap } from './khateebs';
@@ -56,6 +57,9 @@ export function localDate(now: Date, timeZone: string = MASJID_TIME_ZONE) {
   return { y: get('year'), m: get('month'), d: get('day') };
 }
 
+/** How many months after this one get their Athan times early. */
+const MONTHS_AHEAD = 3;
+
 const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /** Nights left in the month, and the month after it. */
@@ -68,17 +72,22 @@ function monthEnd(now: Date) {
 /**
  * One request per run, always inside one month: Masjidal answered HTTP 400 to 2026-12-25 →
  * 2027-01-31. Normally today → month end. `backfillMonth` starts at the 1st instead, used once,
- * when the current month has never been stored. `nextMonth` asks for the whole next month.
+ * when the current month has never been stored. `nextMonth` asks for the whole next month,
+ * and `month` for any other whole month.
  */
 export function computeRange(
   now: Date,
-  opts: { backfillMonth?: boolean; nextMonth?: boolean } = {},
+  opts: { backfillMonth?: boolean; nextMonth?: boolean; month?: string } = {},
 ): { start: string; end: string } {
   const { y, m, d } = localDate(now);
   const range = (ry: number, rm: number, from: number) => ({
     start: `${ry}-${pad(rm)}-${pad(from)}`,
     end: `${ry}-${pad(rm)}-${pad(daysInMonth(ry, rm))}`,
   });
+  if (opts.month) {
+    const [ry, rm] = opts.month.split('-').map(Number) as [number, number];
+    return range(ry, rm, 1);
+  }
   if (opts.nextMonth) {
     const { next } = monthEnd(now);
     return range(next.y, next.m, 1);
@@ -90,16 +99,50 @@ export function computeRange(
  * What tonight's one request should cover. In the last 7 days the next month goes first, until it
  * is stored. It only gets every other night, so when it can't be fetched the current month is
  * still kept up to date.
+ *
+ * Before that, one night a week asks for the first later month that isn't stored, for its Athan
+ * times only. Its Iqamah times may still change, so they wait for the last 7 days as before.
  */
 async function chooseRange(now: Date, store: ScheduleStore) {
-  const { y, m } = localDate(now);
-  if ((await store.getMonth(`${y}-${pad(m)}`)) === null) {
-    return computeRange(now, { backfillMonth: true });
+  const { y, m, d } = localDate(now);
+  const complete = async (month: string) => {
+    const stored = await store.getMonth(month);
+    return stored !== null && !stored.athanOnly;
+  };
+  const thisMonth = `${y}-${pad(m)}`;
+  if (!(await complete(thisMonth))) {
+    return { range: computeRange(now, { backfillMonth: true }), athanOnly: false };
   }
   const { daysLeft, next } = monthEnd(now);
   const itsNight = daysLeft < 7 && daysLeft % 2 === 0;
-  const nextMonth = itsNight && (await store.getMonth(`${next.y}-${pad(next.m)}`)) === null;
-  return computeRange(now, { nextMonth });
+  const nextMonth = itsNight && !(await complete(`${next.y}-${pad(next.m)}`));
+  if (daysLeft >= 7 && d % 7 === 0) {
+    for (let ahead = 1; ahead <= MONTHS_AHEAD; ahead++) {
+      const month = addMonths(thisMonth, ahead);
+      if ((await store.getMonth(month)) === null) {
+        return { range: computeRange(now, { month }), athanOnly: true };
+      }
+    }
+  }
+  return { range: computeRange(now, { nextMonth }), athanOnly: false };
+}
+
+/** The answer without its Iqamah and Jumu'ah times. */
+function withoutIqamah(raw: RawTimingsResponse): RawTimingsResponse {
+  const none = {
+    fajr: '',
+    zuhr: '',
+    asr: '',
+    maghrib: '',
+    isha: '',
+    jummah1: '',
+    jummah2: '',
+    jummah3: '',
+  };
+  return {
+    ...raw,
+    data: { ...raw.data, timings: raw.data.timings.map((t) => ({ ...t, iqamah: none })) },
+  };
 }
 
 function canonical(v: unknown): unknown {
@@ -114,22 +157,22 @@ function canonical(v: unknown): unknown {
   return v;
 }
 
-export function hashMonth(timezone: string, days: DayScheduleDoc[]): string {
+export function hashMonth(timezone: string, days: DayScheduleDoc[], athanOnly?: true): string {
   return createHash('sha256')
-    .update(JSON.stringify(canonical({ timezone, days })))
+    .update(JSON.stringify(canonical({ timezone, days, ...(athanOnly ? { athanOnly } : {}) })))
     .digest('hex');
 }
 
 export function mergeMonth(
   existing: MonthScheduleDoc | null,
   incoming: DayScheduleDoc[],
-  meta: { month: string; timezone: string; fetchedAt: string },
+  meta: { month: string; timezone: string; fetchedAt: string; athanOnly?: true },
 ): MonthScheduleDoc {
   const byDate = new Map<string, DayScheduleDoc>();
   for (const d of existing?.days ?? []) byDate.set(d.date, d);
   for (const d of incoming) byDate.set(d.date, d);
   const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  const hash = hashMonth(meta.timezone, days);
+  const hash = hashMonth(meta.timezone, days, meta.athanOnly);
   const unchanged = existing?.hash === hash;
   return {
     month: meta.month,
@@ -137,6 +180,7 @@ export function mergeMonth(
     days,
     hash,
     fetchedAt: unchanged ? existing!.fetchedAt : meta.fetchedAt,
+    ...(meta.athanOnly ? { athanOnly: meta.athanOnly } : {}),
     schemaVersion: SCHEMA_VERSION,
   };
 }
@@ -214,8 +258,9 @@ export async function syncSchedules(deps: {
 }): Promise<{ changedMonths: string[]; problems: string[] }> {
   const { now, store, log, clock = () => new Date() } = deps;
   const nowIso = now.toISOString();
-  const range = await chooseRange(now, store);
-  const raw = await deps.fetchTimings(range);
+  const { range, athanOnly } = await chooseRange(now, store);
+  const answer = await deps.fetchTimings(range);
+  const raw = athanOnly ? withoutIqamah(answer) : answer;
   if (raw.data.timezone !== MASJID_TIME_ZONE) {
     log.warn(`Masjidal timezone ${raw.data.timezone} differs from expected ${MASJID_TIME_ZONE}`);
   }
@@ -250,7 +295,12 @@ export async function syncSchedules(deps: {
         if (!khateebs || outdated) incoming = carryOverKhateebs(incoming, existing);
       }
       const merged = MonthScheduleDocSchema.parse(
-        mergeMonth(existing, incoming, { month, timezone, fetchedAt: nowIso }),
+        mergeMonth(existing, incoming, {
+          month,
+          timezone,
+          fetchedAt: nowIso,
+          ...(athanOnly ? { athanOnly } : {}),
+        }),
       );
       if (existing?.hash !== merged.hash) {
         changed.push(merged);
@@ -271,7 +321,8 @@ export async function syncSchedules(deps: {
   log.info(
     `Sync ok: range ${range.start}..${range.end}, changed months: ${changedMonths.join(',') || 'none'}`,
   );
-  return { changedMonths, problems };
+  // Leads needn't fix a month this far ahead; it is read again before it starts.
+  return { changedMonths, problems: athanOnly ? [] : problems };
 }
 
 /** Minimal structural type of the firebase-admin Firestore bits we use. */

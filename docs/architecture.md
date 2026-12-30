@@ -2,7 +2,7 @@
 
 ## Data flow
 
-1. **`functions/src/index.ts` (`syncMasjidal`)** runs daily at 02:00 masjid time. It makes **one** Masjidal request (`GET /timings`) with the key from Secret Manager (`MASJIDAL_SERVER_KEY`). The range covers today to the end of the month, and never crosses into another month. When the current month isn't stored yet, the range starts on the 1st. In the last 7 days, every other night asks for the whole next month instead, until it is stored; if that fails, the nights between still update the current month.
+1. **`functions/src/index.ts` (`syncMasjidal`)** runs daily at 02:00 masjid time. It makes **one** Masjidal request (`GET /timings`) with the key from Secret Manager (`MASJIDAL_SERVER_KEY`). The range covers today to the end of the month, and never crosses into another month. When the current month isn't stored yet, the range starts on the 1st. In the last 7 days, every other night asks for the whole next month instead, until it is stored; if that fails, the nights between still update the current month. Before those last 7 days, the nights of the 7th, 14th and 21st ask for the first of the next three months that isn't stored yet. Only its Athan times are kept (`athanOnly`), because ISGL may still change the Iqamah; the whole month replaces it in the last 7 days.
 2. **`normalize.ts`** converts the response into `shared/schema.ts` documents:
    - times as `HH:mm` wall-clock strings
    - "N/A" becomes `null`
@@ -118,7 +118,7 @@ All of these are labelled "calculated" in the UI.
 
 ## Offline and staleness
 
-The query cache is persisted, and gc is set to Infinity for schedules. If data comes from the cache, the device is offline, or the last sync is over 36 h old, screens show "Showing saved times · updated …". A month that isn't published shows a message, never invented times.
+The query cache is persisted, and gc is set to Infinity for schedules. If data comes from the cache, the device is offline, or the last sync is over 36 h old, screens show "Showing saved times · updated …". A month that isn't published shows a message, never invented times. One with only its Athan times says that the Iqamah times aren't out yet, and stays out of the calendar feed.
 
 ## Notifications
 

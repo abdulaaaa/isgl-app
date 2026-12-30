@@ -65,12 +65,13 @@ export function createKhateebRefresh(deps: {
       const stored = await Promise.all([`${y}-${pad(m)}`, next].map((month) => tx.getMonth(month)));
       const changed = stored.flatMap((existing) => {
         if (!existing) return [];
-        const { month, timezone, fetchedAt } = existing;
+        const { month, timezone, fetchedAt, athanOnly } = existing;
         // fetchedAt stays: the prayer times were not fetched again.
         const merged = mergeMonth(existing, withSheetNames(existing.days, map, today), {
           month,
           timezone,
           fetchedAt,
+          athanOnly,
         });
         return merged.hash === existing.hash ? [] : [MonthScheduleDocSchema.parse(merged)];
       });

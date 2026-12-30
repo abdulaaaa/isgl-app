@@ -25,7 +25,8 @@ export async function prayerCalendarReply(
     const thisMonth = `${y}-${pad(m)}`;
     const wanted = [addMonths(thisMonth, -1), thisMonth, addMonths(thisMonth, 1)];
     const months = (await Promise.all(wanted.map((k) => store.getMonth(k)))).filter(
-      (d): d is MonthScheduleDoc => d !== null,
+      // Without its Iqamah times, a month would put events at the wrong time.
+      (d): d is MonthScheduleDoc => d !== null && !d.athanOnly,
     );
     if (months.length === 0) throw new Error('no stored months');
     return {

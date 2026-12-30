@@ -133,6 +133,24 @@ describe('MonthScreen', () => {
     expect(screen.getByRole('tab', { name: 'Both' })).toBeSelected();
   });
 
+  it('shows the Athan of a month whose Iqamah is not out yet, and says so', async () => {
+    const none = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null };
+    const february = makeMonth('2027-02', days(28));
+    february.days = february.days.map((d) => ({ ...d, iqamah: none, jumuah: [] }));
+    await setup({ '2027-02': february }, NOON('2027-02-10'));
+    expect(await screen.findByTestId('cell-2027-02-01-fajr-athan')).toHaveTextContent('6:08');
+    expect(screen.queryByText(/aren\u2019t out yet/)).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Both' }));
+    expect(screen.getByText(/^Iqamah times for February aren\u2019t out yet/)).toBeTruthy();
+    expect(rowCount()).toBe(28);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Iqamah' }));
+    expect(screen.getByText('Iqamah times for February aren\u2019t out yet')).toBeTruthy();
+    expect(rowCount()).toBe(0);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Athan' }));
+    await fireEvent.press(screen.getByLabelText(/^Tuesday, February 2\./));
+    expect(await screen.findByText('Iqamah times aren\u2019t out yet')).toBeTruthy();
+  });
+
   it('shows the Jumu\u2019ah times under Fridays', async () => {
     await setup({ '2026-12': DEC() });
     expect(await screen.findByText('Jumu\u2019ah \u00b7 12:45 \u00b7 1:30')).toBeTruthy();

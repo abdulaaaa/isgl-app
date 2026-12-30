@@ -265,7 +265,11 @@ export function upcomingJumuah(
   const dateLabel = formatShortDate(date);
   if (state.status === 'error') return { status: 'error', date, dateLabel };
   if (state.status !== 'ready' || !state.day) return { status: 'unpublished', date, dateLabel };
-  if (state.day.jumuah.length === 0) return { status: 'none', date, dateLabel };
+  if (state.day.jumuah.length === 0) {
+    // A later month has only its Athan times at first, so its Jumu'ah isn't known either.
+    const iqamahKnown = Object.values(state.day.iqamah).some((t) => t !== null);
+    return { status: iqamahKnown ? 'none' : 'unpublished', date, dateLabel };
+  }
   return {
     status: 'ready',
     date,
