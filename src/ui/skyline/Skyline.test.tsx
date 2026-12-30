@@ -5,6 +5,7 @@ import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
 import { moonTerminator } from '../sky/geometry';
 import { ThemeProvider } from '../theme';
+import { COLORS } from './colors';
 import { MOON_RADIUS } from './drawing';
 import { Skyline } from './Skyline';
 
@@ -54,7 +55,11 @@ const weather = (condition: Weather['condition'], cloudCover: number): Weather =
 });
 const moonPath = moonTerminator(0.3, true, MOON_RADIUS).path;
 
-async function drawn(state: SkyState, w: Weather | null = null) {
+async function drawn(
+  state: SkyState,
+  w: Weather | null = null,
+  appearance: 'auto' | 'light' | 'dark' = 'dark',
+) {
   mockDrawn.mockClear();
   await render(
     <SafeAreaProvider
@@ -63,7 +68,7 @@ async function drawn(state: SkyState, w: Weather | null = null) {
         insets: { top: 0, bottom: 0, left: 0, right: 0 },
       }}
     >
-      <ThemeProvider appearance="dark" skyPhase={state.phase}>
+      <ThemeProvider appearance={appearance} skyPhase={state.phase}>
         <Skyline sky={state} weather={w} crowd="full" />
       </ThemeProvider>
     </SafeAreaProvider>,
@@ -88,6 +93,15 @@ it('hides the moon when it is down, by day, or behind thick cloud', async () => 
 it('never shows a second moon on a wide window, where the sky already has one', async () => {
   mockWidth = 1440;
   expect(await drawn(sky())).not.toContain(moonPath);
+});
+
+it('draws a road that the tab bar can be read on, whatever the hour', async () => {
+  const [day, night] = [sky({ day: true }), sky()];
+  expect(await drawn(day, null, 'dark')).toContain(COLORS.night.road);
+  expect(await drawn(night, null, 'dark')).toContain(COLORS.night.road);
+  expect(await drawn(night, null, 'light')).toContain(COLORS.day.road);
+  expect(await drawn(day, null, 'auto')).toContain(COLORS.day.road);
+  expect(await drawn(night, null, 'auto')).toContain(COLORS.night.road);
 });
 
 it('is decoration only: hidden from screen readers', async () => {

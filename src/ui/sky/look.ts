@@ -55,7 +55,8 @@ export const sameLook = (a: Look, b: Look) =>
 
 export const CLOUD_TONES = {
   day: { light: '#FFFFFF', grey: '#9AA3B2', dark: '#4A5163' },
-  night: { light: '#8E9AB8', grey: '#4B5470', dark: '#262C40' },
+  // Dark enough that light text still reads over a cloud.
+  night: { light: '#414C6C', grey: '#4B5470', dark: '#262C40' },
 } as const;
 export const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6' } as const;
 export const SNOW_COLOR = { day: '#FFFFFF', night: '#E8EEFA' } as const;
@@ -75,7 +76,10 @@ export function sceneFor(
   width: number,
   height: number,
 ): Scene {
-  const wl = lookForWeather(weather, phase);
+  // The dark appearance by day is plain dark: a bright sun would shine through the cards and hide
+  // the times on them.
+  const darkByDay = palette.scheme === 'dark' && sun.aboveHorizon;
+  const wl = lookForWeather(weather, darkByDay ? 'night' : phase);
   const moonUp = moon.aboveHorizon && !sun.aboveHorizon;
   // Under heavy cloud the moon glows faintly through instead of vanishing, so its phase still shows.
   const clouded = wl.cloudCover > 0.85 ? MOON_THROUGH_CLOUD : 1;
@@ -84,8 +88,8 @@ export function sceneFor(
   return {
     look: {
       palette,
-      stars: STAR_LEVEL[phase] * wl.dimStars,
-      sun: sun.aboveHorizon && !wl.hideSun ? 1 : 0,
+      stars: darkByDay ? 0 : STAR_LEVEL[phase] * wl.dimStars,
+      sun: sun.aboveHorizon && !darkByDay && !wl.hideSun ? 1 : 0,
       moon: moonUp && moonPos.where === 'beside' ? clouded : 0,
       cover: wl.cloudCover,
       tone: wl.cloudTone,

@@ -8,6 +8,7 @@ import { moonTerminator, placeMoon, skyMoonRadius } from '../sky/geometry';
 import { lookForWeather } from '../sky/weatherLook';
 import { MAX_CONTENT_WIDTH, useTabBarClearance } from '../tabs';
 import { useTheme } from '../theme';
+import { LOOKS } from './colors';
 import { MOON_RADIUS, skylineHeight, skylineLayers } from './drawing';
 import { SkylineImage } from './SkylineImage';
 
@@ -46,10 +47,14 @@ export function Skyline({
       ? moonTerminator(moon.illumination, moon.waxing, MOON_RADIUS).path
       : '';
   const snow = weather?.condition === 'snow';
+  // The tab bar is see-through and floats over the road, so the road has to suit its text.
+  const atNight = LOOKS[phase] === 'night';
+  const dark = palette.scheme === 'dark';
+  const drawnPhase = dark === atNight ? phase : dark ? 'night' : 'midday';
   const layers = useMemo(
     () =>
       skylineLayers({
-        phase,
+        phase: drawnPhase,
         snow,
         moon: lit ? { path: lit, color: palette.moon } : null,
         width,
@@ -57,7 +62,7 @@ export function Skyline({
         cars: CARS,
         crowd,
       }),
-    [phase, snow, lit, palette.moon, width, below, crowd],
+    [drawnPhase, snow, lit, palette.moon, width, below, crowd],
   );
   const height = skylineHeight(width, below);
   return (
