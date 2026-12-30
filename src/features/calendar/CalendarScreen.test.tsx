@@ -2,6 +2,8 @@ import { Linking, StyleSheet } from 'react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { DEFAULT_CONTENT } from '../../../shared/content';
+import { withSchoolDhuhr } from '../../../shared/school';
 import type { PublicEvent } from '../../../shared/services';
 import { appStorage } from '../../state/storage';
 import { fakeSource, makeMonth, wrapper } from '../../data/testUtils';
@@ -346,7 +348,42 @@ describe('ISGL events', () => {
   });
 
   it('say when there are none', async () => {
-    await setup();
+    await setup({}, '2026-07-15');
     expect(screen.getByText('No ISGL events this month')).toBeTruthy();
+  });
+});
+
+describe('Sunday School', () => {
+  it('is on each Sunday of the term, with its times, and stops for the break', async () => {
+    const m = makeMonth('2026-12', days(31));
+    m.days = m.days.map((d) => withSchoolDhuhr(d, DEFAULT_CONTENT.school));
+    await setup({ '2026-12': m });
+    const list = within(screen.getByTestId('isgl-list'));
+    expect(list.getAllByText('Sunday School')).toHaveLength(2); // Dec 6 and 13
+    expect(list.getAllByText('Sundays 10:45 AM \u2013 2:00 PM')).toHaveLength(2);
+    expect(list.getByText(/can change in Ramadan/)).toBeTruthy();
+    expect(screen.getByTestId('dot-isgl-2026-12-13')).toBeTruthy();
+    expect(screen.queryByTestId('dot-isgl-2026-12-20')).toBeNull();
+    await fireEvent.press(screen.getByLabelText(/13 December 2026.*ISGL: Sunday School/));
+    const panel = within(screen.getByTestId('day-panel'));
+    expect(panel.getByText('Sunday School')).toBeTruthy();
+    expect(await panel.findByText('2:10 PM')).toBeTruthy();
+    expect(panel.getByText('Iqamah due to Sunday School')).toBeTruthy();
+  });
+
+  it('sits among ISGL\u2019s events in date order', async () => {
+    const event: PublicEvent = {
+      id: 'x',
+      title: 'Dinner',
+      organization: '',
+      place: 'Hall',
+      date: '2026-12-09',
+      start: '18:00',
+      end: '20:00',
+    };
+    await setup({}, '2026-12-23', async () => [event]);
+    const list = within(screen.getByTestId('isgl-list'));
+    const titles = list.getAllByText(/^(Sunday School|Dinner)$/).map((t) => t.props.children);
+    expect(titles).toEqual(['Sunday School', 'Dinner', 'Sunday School']);
   });
 });

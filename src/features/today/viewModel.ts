@@ -1,4 +1,5 @@
 // Pure view-model for the Today screen. No Date.now(): callers pass `now`.
+import { DUE_TO_SCHOOL } from '../../../shared/school';
 import { MASJID } from '../../config/masjid';
 import { addLocalDays, weekdayOf } from '../../domain/time';
 import type { ResolvedDay } from '../../domain/types';
@@ -35,6 +36,8 @@ export interface TodayRow {
   athan: string | null;
   /** Formatted iqamah; null when the row has none (sunrise, duha, Jumu'ah) or it is not published. */
   iqamah: string | null;
+  /** Why the iqamah is not at its usual time. */
+  note?: string;
   congregations?: Congregation[];
   /** True for times the masjid does not publish. */
   calculated?: boolean;
@@ -126,14 +129,16 @@ export function buildTodayRows(
   const prayer = (id: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', label: string): void => {
     const athan = day.athan[id];
     const iqamah = day.iqamah[id];
+    const forSchool = id === 'dhuhr' && day.dhuhrForSchool === true;
     drafts.push({
       id,
       label,
       athan: athan ? fmt(athan) : null,
       iqamah: iqamah ? fmt(iqamah) : null,
+      ...(forSchool ? { note: `Iqamah ${DUE_TO_SCHOOL}` } : {}),
       start: athan,
       isPrayer: true,
-      spoken: `${label}. Athan ${fmt(athan)}, Iqamah ${fmt(iqamah)}.`,
+      spoken: `${label}. Athan ${fmt(athan)}, Iqamah ${fmt(iqamah)}${forSchool ? `, ${DUE_TO_SCHOOL}` : ''}.`,
     });
   };
 

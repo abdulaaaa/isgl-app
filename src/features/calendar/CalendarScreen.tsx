@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { isSchoolDay } from '../../../shared/school';
 import type { PublicEvent } from '../../../shared/services';
 import { MASJID } from '../../config/masjid';
 import {
@@ -16,6 +17,7 @@ import {
   purdueEventsBetween,
   type AcademicEvent,
 } from '../../config/purdueCalendar';
+import { usePublicContent } from '../../data/content';
 import { useIsglEvents } from '../../data/isglEvents';
 import { MSA, type MsaEvent } from '../../data/msaEventsSource';
 import { useMonthSchedule } from '../../data/useMonthSchedule';
@@ -183,6 +185,17 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   const isglOn = (date: string) => isglEvents.filter((e) => e.date === date);
   const iColor = isglColor(palette.scheme);
 
+  const { school } = usePublicContent().content;
+  const schoolDates = useMemo(
+    () => cells.map((c) => c.date).filter((date) => isSchoolDay(date, school)),
+    [cells, school],
+  );
+  // One list in date order; a day's classes come before its evening events.
+  const isglAgenda = [
+    ...schoolDates.map((date) => ({ date, event: null })),
+    ...isglEvents.map((event) => ({ date: event.date, event })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+
   const title =
     mode === 'gregorian' ? gregorianMonthTitle(gMonth) : hijriMonthTitle(hMonth.year, hMonth.month);
   const subtitle = mode === 'gregorian' ? hijriSpanOf(weeks) : gregorianSpanOf(weeks);
@@ -270,6 +283,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   const selectedOccasions = selected ? (byDate.get(selected) ?? []) : [];
   const selectedPurdue = selected ? purdueOn(selected) : [];
   const selectedMsa = selected ? msaOn(selected) : [];
+  const selectedSchool = selected !== null && schoolDates.includes(selected);
   const selectedIsgl = selected ? isglOn(selected) : [];
 
   // Reading surfaces are solid: on glass, clouds and stars show through the numbers.
@@ -406,6 +420,30 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
             {e.title}
           </Text>
           <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
+        </View>
+      </View>
+    );
+  };
+
+  const schoolRow = (date: string, showDate: boolean) => {
+    const past = showDate && date < todayDate;
+    const details = [showDate ? null : MASJID.shortName, school?.timing]
+      .filter(Boolean)
+      .join(' \u00B7 ');
+    return (
+      <View
+        key={`school-${date}`}
+        testID={showDate ? `school-row-${date}${past ? '-past' : ''}` : `school-day-row-${date}`}
+        style={{ flexDirection: 'row', paddingVertical: 4 }}
+      >
+        {showDate ? dateColumn(shortRangeLabel(date, date), past) : null}
+        <View style={{ flex: 1 }}>
+          <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
+            Sunday School
+          </Text>
+          {details ? (
+            <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
+          ) : null}
         </View>
       </View>
     );
@@ -555,7 +593,9 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                   const purdue = purdueOn(cell.date);
                   const msa = msaOn(cell.date);
                   const ours = isglOn(cell.date);
+                  const hasSchool = schoolDates.includes(cell.date);
                   const extras = [
+                    ...(hasSchool ? ['ISGL: Sunday School'] : []),
                     ...ours.map((e) => `ISGL: ${e.title}`),
                     ...purdue.map((e) => `Purdue: ${e.name}`),
                     ...msa.map((e) => `MSA: ${e.name}`),
@@ -616,7 +656,11 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                       >
                         {small}
                       </Text>
-                      {occ.length > 0 || purdue.length > 0 || msa.length > 0 || ours.length > 0 ? (
+                      {occ.length > 0 ||
+                      purdue.length > 0 ||
+                      msa.length > 0 ||
+                      ours.length > 0 ||
+                      hasSchool ? (
                         <View
                           style={{
                             position: 'absolute',
@@ -629,7 +673,9 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                           }}
                         >
                           {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
-                          {ours.length > 0 ? dot(`dot-isgl-${cell.date}`, iColor) : null}
+                          {ours.length > 0 || hasSchool
+                            ? dot(`dot-isgl-${cell.date}`, iColor)
+                            : null}
                           {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
                           {msa.length > 0 ? dot(`dot-msa-${cell.date}`, mColor) : null}
                         </View>
@@ -677,13 +723,15 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                   goToDay(addLocalDays(selectedCell.date, 1)),
                 )}
               </View>
-              {selectedOccasions.length +
+              {selectedSchool ||
+              selectedOccasions.length +
                 selectedPurdue.length +
                 selectedIsgl.length +
                 selectedMsa.length >
-              0 ? (
+                0 ? (
                 <View style={{ marginTop: 8 }}>
                   {selectedOccasions.map((o) => occasionRow(o, false))}
+                  {selectedSchool ? schoolRow(selectedCell.date, false) : null}
                   {selectedIsgl.map((e) => isglRow(e, false))}
                   {selectedPurdue.map((e) => purdueRow(e, false))}
                   {selectedMsa.map((e) => msaRow(e, false))}
@@ -704,15 +752,19 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
 
           <View testID="isgl-list" style={divided}>
             {sectionHeader('ISGL events', iColor)}
-            {isglEvents.length > 0
-              ? isglEvents.map((e) => isglRow(e, true))
-              : note(
-                  isgl.status === 'ready'
-                    ? 'No ISGL events this month'
-                    : isgl.status === 'loading'
-                      ? 'Loading ISGL events\u2026'
-                      : 'ISGL events could not be loaded.',
-                )}
+            {isglAgenda.map(({ date, event }) =>
+              event ? isglRow(event, true) : schoolRow(date, true),
+            )}
+            {schoolDates.length > 0
+              ? note('Sunday School times can change in Ramadan and when the clocks change.')
+              : null}
+            {isgl.status === 'loading'
+              ? note('Loading ISGL events\u2026')
+              : isgl.status === 'unavailable'
+                ? note('ISGL events could not be loaded.')
+                : isglAgenda.length === 0
+                  ? note('No ISGL events this month')
+                  : null}
           </View>
 
           <View testID="msa-list" style={divided}>

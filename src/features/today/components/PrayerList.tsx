@@ -194,6 +194,11 @@ function PrayerRow({
           {row.iqamah ?? ''}
         </Text>
       </View>
+      {row.note ? (
+        <Text style={[type.caption, { color: palette.inkMuted, textAlign: 'right' }]}>
+          {row.note}
+        </Text>
+      ) : null}
       {!hideCongregations && row.congregations
         ? row.congregations.map((c) => (
             <View key={c.label} style={{ paddingTop: tokens.spacing[2] }}>

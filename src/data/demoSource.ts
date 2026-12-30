@@ -2,12 +2,14 @@
 // Masjidal API (functions/test/fixtures/masjidal-2026-12.json), so the UI can be previewed
 // before Firestore has data. Enabled only when __DEV__ AND EXPO_PUBLIC_DEMO_SCHEDULE=1.
 // Every other month is reported as unpublished — nothing is invented.
+import { DEFAULT_CONTENT } from '../../shared/content';
 import {
   MonthScheduleDocSchema,
   SCHEMA_VERSION,
   type DayScheduleDoc,
   type MonthScheduleDoc,
 } from '../../shared/schema';
+import { withSchoolDhuhr } from '../../shared/school';
 import type { ScheduleSource } from './scheduleSource';
 
 interface RawDay {
@@ -92,7 +94,7 @@ export function demoScheduleSource(): ScheduleSource {
   const dec: MonthScheduleDoc = MonthScheduleDocSchema.parse({
     month: '2026-12',
     timezone: raw.data.timezone,
-    days: raw.data.timings.map(toDoc),
+    days: raw.data.timings.map((r, i) => withSchoolDhuhr(toDoc(r, i), DEFAULT_CONTENT.school)),
     hash: 'demo',
     fetchedAt: FETCHED_AT,
     schemaVersion: SCHEMA_VERSION,
