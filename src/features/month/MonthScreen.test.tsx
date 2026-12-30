@@ -72,6 +72,21 @@ describe('MonthScreen', () => {
     spy.mockRestore();
   });
 
+  it('starts each other month at the top, and goes back to today', async () => {
+    const spy = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
+    await setup({ '2026-12': DEC(), '2027-01': makeMonth('2027-01', days(31)) });
+    await waitFor(() => expect(rowCount()).toBe(31));
+    const december = screen.getByTestId('month-list');
+    await fireEvent.press(screen.getByLabelText('Next month'));
+    await waitFor(() => expect(screen.queryByTestId('row-2027-01-05')).toBeTruthy());
+    expect(screen.getByTestId('month-list')).not.toBe(december);
+    spy.mockClear();
+    await fireEvent.press(screen.getByLabelText('Go to current month'));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(spy.mock.calls[0]![0]).toMatchObject({ index: 22 });
+    spy.mockRestore();
+  });
+
   it('scrolls to today again once the list has laid out, and only once', async () => {
     const spy = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
     await setup({ '2026-12': DEC() });

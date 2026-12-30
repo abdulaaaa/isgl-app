@@ -258,6 +258,8 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   } else {
     body = (
       <FlatList<MonthRow>
+        // A new list for each month, so that one starts at the 1st, not where the last was left.
+        key={month}
         ref={listRef}
         testID="month-list"
         // On the web a scrollbar takes width from the rows but not from the column headings.
