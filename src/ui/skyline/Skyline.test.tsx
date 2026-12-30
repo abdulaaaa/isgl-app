@@ -95,11 +95,10 @@ it('never shows a second moon on a wide window, where the sky already has one', 
   expect(await drawn(sky())).not.toContain(moonPath);
 });
 
-it('draws a road that the tab bar can be read on, whatever the hour', async () => {
+it('draws the dark road in the dark appearance, even by day', async () => {
   const [day, night] = [sky({ day: true }), sky()];
   expect(await drawn(day, null, 'dark')).toContain(COLORS.night.road);
   expect(await drawn(night, null, 'dark')).toContain(COLORS.night.road);
-  expect(await drawn(night, null, 'light')).toContain(COLORS.day.road);
   expect(await drawn(day, null, 'auto')).toContain(COLORS.day.road);
   expect(await drawn(night, null, 'auto')).toContain(COLORS.night.road);
 });

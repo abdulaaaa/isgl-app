@@ -47,10 +47,9 @@ export function Skyline({
       ? moonTerminator(moon.illumination, moon.waxing, MOON_RADIUS).path
       : '';
   const snow = weather?.condition === 'snow';
-  // The tab bar is see-through and floats over the road, so the road has to suit its text.
-  const atNight = LOOKS[phase] === 'night';
-  const dark = palette.scheme === 'dark';
-  const drawnPhase = dark === atNight ? phase : dark ? 'night' : 'midday';
+  // The tab bar is see-through and floats over the road, so the dark
+  // appearance needs the dark road, even by day.
+  const drawnPhase = palette.scheme === 'dark' && LOOKS[phase] !== 'night' ? 'night' : phase;
   const layers = useMemo(
     () =>
       skylineLayers({

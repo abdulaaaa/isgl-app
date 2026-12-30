@@ -55,8 +55,7 @@ export const sameLook = (a: Look, b: Look) =>
 
 export const CLOUD_TONES = {
   day: { light: '#FFFFFF', grey: '#9AA3B2', dark: '#4A5163' },
-  // Dark enough that light text still reads over a cloud.
-  night: { light: '#414C6C', grey: '#4B5470', dark: '#262C40' },
+  night: { light: '#8E9AB8', grey: '#4B5470', dark: '#262C40' },
 } as const;
 export const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6' } as const;
 export const SNOW_COLOR = { day: '#FFFFFF', night: '#E8EEFA' } as const;
@@ -88,11 +87,12 @@ export function sceneFor(
   return {
     look: {
       palette,
-      stars: darkByDay ? 0 : STAR_LEVEL[phase] * wl.dimStars,
+      stars: STAR_LEVEL[phase] * wl.dimStars,
       sun: sun.aboveHorizon && !darkByDay && !wl.hideSun ? 1 : 0,
       moon: moonUp && moonPos.where === 'beside' ? clouded : 0,
       cover: wl.cloudCover,
-      tone: wl.cloudTone,
+      // The pale clouds would hide the times too.
+      tone: darkByDay && wl.cloudTone === 'light' ? 'grey' : wl.cloudTone,
       rain: wl.rain,
       snow: wl.snow,
       fog: wl.fog,
