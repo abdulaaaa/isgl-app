@@ -217,9 +217,8 @@ export function park(seed: number, crowd: Crowd, left: number, right: number): P
 
   const free = SPOTS.filter((spot) => spot !== RESERVED.spot);
   const lot: Parked['lot'] = shuffle(free).flatMap((spot, i) => {
-    const y = Math.round((spot.y + roll()) * 10) / 10;
     const { car, here } = cars[i]!;
-    return here ? [{ ...spot, car, y }] : [];
+    return here ? [{ ...spot, car }] : [];
   });
   lot.push({ ...RESERVED.spot, car: RESERVED.car });
   lot.sort((a, b) => a.x - b.x || (b.back ?? 0) - (a.back ?? 0) || a.y - b.y);
@@ -510,7 +509,8 @@ export const drawCars = (
         `<g transform="translate(${x} ${y}) scale(${-LOT_SIZE} ${LOT_SIZE})">${carFromSide(car, look)}</g>`
       : way === 'beside'
         ? carFromBehind(car, look, [x, y], SIDE_VANISH, back, SLANT)
-        : carFromBehind(car, look, [x, y], vanish),
+        : // Nearly straight: a true view from here would fan the cars out.
+          carFromBehind(car, look, [x, y], { x: x + (vanish.x - x) * 0.15, y: vanish.y }),
   ),
   ...street.map(
     ({ car, x }) =>

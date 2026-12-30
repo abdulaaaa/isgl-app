@@ -189,6 +189,17 @@ describe('drawing the cars', () => {
     }
   });
 
+  it('stands the cars facing the masjid straight and level', () => {
+    const lot = SPOTS.filter((s) => !s.way).map((s) => ({ ...s, car: COMMUNITY[4]! }));
+    expect(new Set(lot.map((p) => p.y)).size).toBe(1);
+    drawCars({ lot, street: [] }, LOOK, VANISH).forEach((svg, i) => {
+      const xs = [...svg.matchAll(/[ML]([\d.]+) [\d.]+/g)].map((m) => Number(m[1]));
+      // Its nose doesn't reach out past its own back on either side, but for the shadow.
+      expect(Math.min(...xs)).toBeGreaterThan(lot[i]!.x - 8.5);
+      expect(Math.max(...xs)).toBeLessThan(lot[i]!.x + 10.5);
+    });
+  });
+
   it('darkens the paint at night and puts snow on the roofs', () => {
     const night = draw({ tint: '#000040', amount: 0.5 }).join('');
     expect(night).toContain('#4e1238'); // the red X5, halfway to the tint

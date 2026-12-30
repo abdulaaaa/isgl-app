@@ -43,12 +43,22 @@ describe('skylineLayers', () => {
     expect(draw({ phase: 'night' })).not.toContain(moon.path);
   });
 
-  it('leaves out neighbours a phone has no room for, and stays small with all of them', () => {
+  it('leaves out neighbours a phone has no room for', () => {
     const shapes = (svg: string) => svg.match(/<(path|circle)/g)!.length;
     const wide = draw({ phase: 'night', width: 1440 });
     expect(shapes(draw({ phase: 'night' }))).toBeLessThan(shapes(wide) - 20);
-    expect(shapes(wide)).toBeLessThan(400);
-    expect(wide.length).toBeLessThan(55_000);
+  });
+
+  // The cars differ every time, so one layout says little: this holds for the fullest of many.
+  it.each([
+    ['a phone', 390, 310, 45_000],
+    ['a wide window', 1440, 460, 63_000],
+  ])('stays small on %s wherever the cars are', (_, width, shapes, length) => {
+    for (let cars = 0; cars < 150; cars++) {
+      const svg = draw({ phase: 'night', snow: cars % 2 === 0, width, cars });
+      expect(svg.match(/<(path|circle)/g)!.length).toBeLessThan(shapes);
+      expect(svg.length).toBeLessThan(length);
+    }
   });
 
   it('shades the building in every light, with every gradient it uses defined', () => {
