@@ -102,6 +102,10 @@ Giving links, Sunday School, documents, the magazine, announcements and the team
 - Documents and magazine issues are links to files kept elsewhere, such as Google Drive. There is no file storage.
 - The history keeps no copy of the team section, so removing a person really removes them.
 
+## Checking the Iqamah times
+
+`src/domain/iqamahCheck.ts` looks through the published times from today to the end of next month for an Iqamah that is at or before its Athan, less than 10 minutes after it (5 for Maghrib), or, for Fajr, less than 30 minutes before sunrise. Leads see what it finds under Services, "Iqamah times", with the nearest round time that works. For Dhuhr and Asr it also gives the next half past, because Purdue's 50-minute classes end at twenty past. These are only suggestions: the app never changes a time, and nobody else sees them.
+
 ## Time handling
 
 - Times are stored as local wall-clock `HH:mm` and resolved per day into instants in `America/Indiana/Indianapolis`.

@@ -13,6 +13,7 @@ import { useTabBarClearance } from '../../ui/tabs';
 import { listsDetail } from '../lists/words';
 import { AskedInfo, InfoRows } from '../info/InfoRows';
 import type { InfoPage } from '../info/words';
+import { useIqamahIssues } from '../times-admin/useIqamahIssues';
 import { Account } from './Account';
 import { Earlier, RequestCard } from './cards';
 import { actionsFor, splitRequests } from './items';
@@ -33,6 +34,24 @@ export function Loading() {
   );
 }
 
+/** Says so here when an Iqamah needs changing, so that a lead doesn't have to go looking. */
+function TimesRow() {
+  const { issues } = useIqamahIssues();
+  const n = issues?.length ?? 0;
+  return (
+    <NavRow
+      icon={n > 0 ? 'warning' : 'today'}
+      label="Iqamah times"
+      detail={
+        n > 0
+          ? `${n} ${n === 1 ? 'time needs' : 'times need'} changing`
+          : 'Check them against the Athan and sunrise'
+      }
+      href="/access/manage-times"
+    />
+  );
+}
+
 /** The ways in for managers: only those they have. */
 function ManageRows({ areas, isLead }: { areas: HomeReply['managerAreas']; isLead: boolean }) {
   // Parking has a list, but nobody sends requests about it.
@@ -40,6 +59,7 @@ function ManageRows({ areas, isLead }: { areas: HomeReply['managerAreas']; isLea
   if (areas.length === 0) return null;
   return (
     <RowGroup title="For managers">
+      {isLead ? <TimesRow /> : null}
       {areas.includes('fobs') ? (
         <NavRow
           icon="key"
