@@ -2,9 +2,9 @@ import type { Crowd } from '../../domain/crowd';
 
 /**
  * The cars at ISGL: the community's own and a few passers-by, more or fewer with the prayers.
- * Where they parked is different every time the app is opened. In the lot they face the masjid, so
- * we see them from behind; along 1st Street they face west, the way traffic runs on the masjid's
- * side. This ships to every browser, so it holds shapes and colours only: no plates, models or names.
+ * Where they parked is different every time the app is opened. In front of the masjid two spots face
+ * its wall and two lie along it, and more run up its east side; along 1st Street cars face west, the
+ * way traffic runs on the masjid's side. This ships to every browser, so it holds shapes and colours only: no plates, models or names.
  */
 export type Car = {
   color: string;
@@ -100,7 +100,7 @@ export const CHANCE: Record<Crowd, { community: number; other: number }> = {
   few: { community: 0.15, other: 0.08 },
   night: { community: 0.03, other: 0.08 },
 };
-const PASSERS_BY = 3;
+const PASSERS_BY = 2;
 
 /** Anybody's cars, in the colours most cars have. */
 const SHAPES: Omit<Car, 'color'>[] = [
@@ -141,19 +141,38 @@ const SHAPES: Omit<Car, 'color'>[] = [
 ];
 const PAINTS = ['#EEF0F2', '#2A2D33', '#B9BDC2', '#4A6FA5', '#A79B86', '#3E5A4B'];
 
+/** The middle of the back bumper, and its height in the picture. */
+type Spot = {
+  x: number;
+  y: number;
+  /** Along the wall and seen from the side, with `x` at the front bumper; or beside the building. */
+  way?: 'across' | 'beside';
+  /** Tenths of a metre further back than `y`. */
+  back?: number;
+};
+
 export type Parked = {
-  /** The middle of the back bumper, and its height in the picture. */
-  lot: { car: Car; x: number; y: number }[];
+  lot: (Spot & { car: Car })[];
   /** The front bumper. */
   street: { car: Car; x: number }[];
 };
 
-/** The middles of the stalls that can be seen whole. */
-const STALLS = [228, 257, 285, 314];
-/** The way into the lot, past its last stall. Nobody parks across it. */
-export const DRIVEWAY = { from: 333, to: 385 };
-/** The curb a phone shows west of it; the community's cars always park within it. */
-const CURB = { from: 2, to: DRIVEWAY.from - 4 };
+/** Two spots facing the wall, two along it, and two up the side of the building. */
+export const SPOTS: readonly Spot[] = [
+  { x: 221, y: 195 },
+  { x: 248, y: 195 },
+  { x: 309, y: 191.5, way: 'across' },
+  { x: 353, y: 191.5, way: 'across' },
+  { x: 395, y: 197, way: 'beside', back: 56 },
+  { x: 395, y: 197, way: 'beside' },
+];
+/** The ways in from 1st Street: the front lot's, and the alley's. Nobody parks across them. */
+export const FRONT_WAY = { from: 206, to: 322 };
+export const SIDE_WAY = { from: 382, to: 428 };
+/** The yellow curb on both sides of each. */
+export const YELLOW = 15;
+/** The curb a phone shows west of them; the community's cars always park within it. */
+const CURB = { from: 2, to: FRONT_WAY.from - YELLOW };
 /** Russell Street joins just west of here. */
 const CORNER = -84;
 const MIN_GAP = 5;
@@ -192,14 +211,14 @@ export function park(seed: number, crowd: Crowd, left: number, right: number): P
     ...Array.from({ length: PASSERS_BY }, () => ({ car: stranger(), here: roll() < chance.other })),
   ]);
 
-  const lot = shuffle(STALLS).flatMap((x, i) => {
-    const y = Math.round((194.5 + roll() * 2) * 10) / 10;
+  const lot = shuffle(SPOTS).flatMap((spot, i) => {
+    const y = Math.round((spot.y + roll()) * 10) / 10;
     const { car, here } = cars[i]!;
-    return here ? [{ car, x, y }] : [];
+    return here ? [{ ...spot, car, y }] : [];
   });
-  lot.sort((a, b) => a.x - b.x);
+  lot.sort((a, b) => a.x - b.x || (b.back ?? 0) - (a.back ?? 0));
 
-  const row = cars.slice(STALLS.length);
+  const row = cars.slice(SPOTS.length);
   const taken = row.reduce((sum, { car }) => sum + car.length * STREET_SIZE + MIN_GAP, 0);
   // Share the free curb out unevenly, including before the first car and after the last.
   const shares = [...row, null].map(() => roll() ** 2 + 0.05);
@@ -224,7 +243,7 @@ export function park(seed: number, crowd: Crowd, left: number, right: number): P
     }
   };
   fillCurb(Math.max(left, CORNER), CURB.from - MIN_GAP);
-  fillCurb(DRIVEWAY.to + 4, right);
+  fillCurb(SIDE_WAY.to + YELLOW, right);
   return { lot, street };
 }
 
@@ -232,6 +251,8 @@ const CURB_Y = 218.5;
 /** The size of a tenth of a metre: the lot is a little further away than the street. */
 const LOT_SIZE = 0.79;
 export const STREET_SIZE = 0.93;
+/** Where the alley and the cars along it run to. */
+const SIDE_VANISH = { x: 388, y: 146 };
 
 export type CarLook = {
   /** Mixed into the paint, so that evening and night fall on the cars too. */
@@ -343,6 +364,7 @@ function carFromBehind(
   look: CarLook,
   [cx, ground]: [number, number],
   vanish: { x: number; y: number },
+  start = 0,
 ): string {
   const { length: l, height: h, cowl, roof, deck, wheels, tall } = car;
   const color = mix(car.color, look.tint, look.amount);
@@ -351,7 +373,7 @@ function carFromBehind(
   const belt = deck[1];
   /** Across from the middle, back from the rear bumper, and up from the ground. */
   const at = (across: number, back: number, up: number) => {
-    const k = 1 / (1 + back * 0.0048);
+    const k = 1 / (1 + (start + back) * 0.0048);
     const px = vanish.x + (cx + across * LOT_SIZE - vanish.x) * k;
     const py = vanish.y + (ground - up * LOT_SIZE - vanish.y) * k;
     return `${Math.round(px * 100) / 100} ${Math.round(py * 100) / 100}`;
@@ -461,7 +483,12 @@ export const drawCars = (
   look: CarLook,
   vanish: { x: number; y: number },
 ): string[] => [
-  ...lot.map(({ car, x, y }) => carFromBehind(car, look, [x, y], vanish)),
+  ...lot.map(({ car, x, y, way, back }) =>
+    way === 'across'
+      ? // Facing east.
+        `<g transform="translate(${x} ${y}) scale(${-LOT_SIZE} ${LOT_SIZE})">${carFromSide(car, look)}</g>`
+      : carFromBehind(car, look, [x, y], way === 'beside' ? SIDE_VANISH : vanish, back),
+  ),
   ...street.map(
     ({ car, x }) =>
       `<g transform="translate(${x} ${CURB_Y}) scale(${STREET_SIZE})">${carFromSide(car, look)}</g>`,

@@ -4,9 +4,11 @@ import {
   CHANCE,
   COMMUNITY,
   drawCars,
-  DRIVEWAY,
+  FRONT_WAY,
   park,
   type Parked,
+  SIDE_WAY,
+  SPOTS,
   STREET_SIZE,
 } from './cars';
 import type { Crowd } from '../../domain/crowd';
@@ -60,6 +62,20 @@ describe('who is parked', () => {
     expect(night).toBeLessThan(2.6);
   });
 
+  it('has two spots facing the masjid, two along its wall and two beside it', () => {
+    expect(SPOTS.map((s) => s.way ?? 'facing')).toEqual([
+      'facing',
+      'facing',
+      'across',
+      'across',
+      'beside',
+      'beside',
+    ]);
+    // Even the longest cars along the wall don't touch.
+    const [, , a, b] = SPOTS;
+    expect(b!.x - a!.x).toBeGreaterThan(50.5 * 0.79 + 2);
+  });
+
   it('keeps cars in their places while others come and go', () => {
     for (let seed = 0; seed < 200; seed++) {
       const busy = park(seed, 'full', 0, 390);
@@ -83,15 +99,17 @@ describe('who is parked', () => {
   ])('never overlaps two cars or runs off the curb on %s', (_, left, right) => {
     for (let seed = 0; seed < 1000; seed++) {
       const { lot, street } = park(seed, 'full', left, right);
-      expect(new Set(lot.map((p) => p.x)).size).toBe(lot.length);
+      expect(new Set(lot.map((p) => `${p.x} ${p.back}`)).size).toBe(lot.length);
       const row = [...street].sort((a, b) => a.x - b.x);
       let free = Math.max(left, -84);
       for (const { car, x } of row) {
         expect(x).toBeGreaterThanOrEqual(free);
         const end = x + car.length * STREET_SIZE;
         free = end + 4.5;
-        // The way into the lot stays open.
-        expect(end < DRIVEWAY.from || x > DRIVEWAY.to).toBe(true);
+        // The ways in, and the yellow curbs beside them, stay open.
+        for (const { from, to } of [FRONT_WAY, SIDE_WAY]) {
+          expect(end < from - 14 || x > to + 14).toBe(true);
+        }
         // The community's cars stay where a phone can see them.
         if (known.has(car)) {
           expect(x).toBeGreaterThanOrEqual(0);
@@ -114,9 +132,10 @@ describe('drawing the cars', () => {
 
   it('points the cars in the lot at the masjid, clear of its wall', () => {
     for (const v of visits.slice(0, 200)) {
-      drawCars({ ...v, street: [] }, LOOK, VANISH).forEach((svg, i) => {
+      const lot = v.lot.filter((p) => !p.way);
+      drawCars({ lot, street: [] }, LOOK, VANISH).forEach((svg, i) => {
         const ys = [...svg.matchAll(/[ML][\d.]+ ([\d.]+)/g)].map((m) => Number(m[1]));
-        expect(Math.max(...ys)).toBeCloseTo(v.lot[i]!.y, 1); // the back bumper is nearest
+        expect(Math.max(...ys)).toBeCloseTo(lot[i]!.y, 1); // the back bumper is nearest
         expect(Math.min(...ys)).toBeGreaterThan(174);
       });
     }

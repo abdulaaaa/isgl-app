@@ -31,6 +31,8 @@ type Colors = {
   porch: string;
   iron: string;
   notice: string;
+  stop: string;
+  parking: string;
   yellow: string;
   pink: string;
   /** Neighbours are paler and have no outlines, so the masjid stands out. */
@@ -78,6 +80,8 @@ export const COLORS: Record<Look, Colors> = {
     porch: '#C9A874',
     iron: '#1F2937',
     notice: '#BFDCEB',
+    stop: '#C62F35',
+    parking: '#3F9E57',
     yellow: '#E8B93A',
     pink: '#C45FA5',
     hall: '#C29A8C',
@@ -120,6 +124,8 @@ export const COLORS: Record<Look, Colors> = {
     porch: '#B98457',
     iron: '#2B2136',
     notice: '#D9C6BE',
+    stop: '#B23A36',
+    parking: '#568A4E',
     yellow: '#D99A35',
     pink: '#A84F7E',
     hall: '#B97C6B',
@@ -162,6 +168,8 @@ export const COLORS: Record<Look, Colors> = {
     porch: '#5C4A50',
     iron: '#0A1022',
     notice: '#50648C',
+    stop: '#8A3348',
+    parking: '#2C6155',
     yellow: '#7D6A48',
     pink: '#5F4468',
     hall: '#2D2B4E',

@@ -1,4 +1,5 @@
 import { skyPalettes, type SkyPhase } from '../theme';
+import { COLORS, LOOKS } from './colors';
 import { skylineHeight, skylineLayers, type SkylineOptions } from './drawing';
 
 const layersOf = (o: Partial<SkylineOptions> = {}) =>
@@ -80,6 +81,25 @@ describe('skylineLayers', () => {
     expect(far(1440)).toContain('M642 75L648 62');
   });
 
+  it('has yellow curbs, parking signs and a stop sign in every light, on phones and wide windows', () => {
+    for (const phase of ['midday', 'sunset', 'night'] as const) {
+      for (const width of [390, 1440]) {
+        const svg = layersOf({ phase, width }).find((l) => l.key === 'front')!.svg;
+        const { stop, parking, lane } = COLORS[LOOKS[phase]];
+        expect(svg.split(`fill="${stop}"`)).toHaveLength(2);
+        expect(svg.split(`fill="${parking}"`)).toHaveLength(3);
+        // Both sides of both ways in.
+        const curb = new RegExp(`<path d="([^"]+)" fill="${lane}" stroke=`);
+        expect(curb.exec(svg)![1]!.match(/M/g)).toHaveLength(4);
+      }
+    }
+  });
+
+  it('stands the stop sign on the real corner when the window shows it', () => {
+    expect(draw()).toContain('translate(9 172)');
+    expect(draw({ width: 1440 })).toContain('translate(-80 172)');
+  });
+
   it('changes when it snows', () => {
     expect(draw({ snow: true })).not.toBe(draw());
   });
@@ -92,7 +112,7 @@ describe('skylineLayers', () => {
       for (const l of layers) {
         const [lx, ly, lw, lh] = box(l.svg);
         // Every layer lines up with the others, at the same scale.
-        expect(lx! + lw! / 2).toBeCloseTo(195, 5);
+        expect(lx! + lw! / 2).toBeCloseTo(215, 5);
         expect(lw! / lh!).toBeCloseTo(width / l.height, 5);
         expect(l.top / l.height).toBeCloseTo(ly! / lh!, 5);
         expect(l.top + l.height).toBeLessThanOrEqual(height + 0.001);
@@ -100,10 +120,10 @@ describe('skylineLayers', () => {
       const [x, y, w, h] = box(layers.find((l) => l.key === 'masjid')!.svg);
       expect(y).toBe(0);
       expect(w! / h!).toBeCloseTo(width / height, 5);
-      // The building (4 to 381 across) is always inside the picture, and centred.
+      // The building and both ways in (4 to 428 across) are always inside the picture, and centred.
       expect(x!).toBeLessThanOrEqual(0);
-      expect(x! + w!).toBeGreaterThanOrEqual(390 - 0.001);
-      expect(x! + w! / 2).toBeCloseTo(195, 5);
+      expect(x! + w!).toBeGreaterThanOrEqual(430 - 0.001);
+      expect(x! + w! / 2).toBeCloseTo(215, 5);
     },
   );
 });

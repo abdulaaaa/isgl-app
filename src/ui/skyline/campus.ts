@@ -88,7 +88,7 @@ export function drawHonors(brush: Brush, left: number): string[] {
 /** The small neighbours east of the masjid, on windows wide enough to show them. */
 export function drawNeighbours(brush: Brush, right: number): string[] {
   const { c, fill, stroke, shade, rect, windowRow, roofOf } = brush;
-  if (right < 396) return [];
+  if (right < 450) return [];
   return [
     fill('M500 170V128H612V170z', c.house),
     fill('M490 128L516 110H596L622 128z', roofOf(c.houseRoof)),
@@ -96,11 +96,11 @@ export function drawNeighbours(brush: Brush, right: number): string[] {
     shade(`M512 128H612V170H512z${rect(500, 128, 112, 3)}`, 0.45),
     shade('M516 110H596L622 128H512z', 0.4),
     windowRow(522, 606, 144, 9, 14),
-    fill('M398 174V150H470V174z', c.house),
-    fill('M394 150L404 140H464L474 150z', roofOf(c.houseRoof)),
-    shade(`M406 150H470V174H406z${rect(398, 150, 72, 2.5)}`, 0.45),
-    shade('M404 140H464L474 150H406z', 0.4),
-    stroke('M412 160H462M412 166H462', c.pane, 0.8),
+    fill('M446 174V150H518V174z', c.house),
+    fill('M442 150L452 140H512L522 150z', roofOf(c.houseRoof)),
+    shade(`M454 150H518V174H454z${rect(446, 150, 72, 2.5)}`, 0.45),
+    shade('M452 140H512L522 150H454z', 0.4),
+    stroke('M460 160H510M460 166H510', c.pane, 0.8),
   ];
 }
 
@@ -234,7 +234,7 @@ export function drawFarCampus(brush: Brush, left: number, right: number): string
     shade(`${rect(649, 104, 4, 74)}M648 62L654 75H649z${rect(649.5, 90, 3, 12.5)}`, 1.1),
   ];
 
-  const wideEast = right >= 396;
+  const wideEast = right >= 450;
   return [
     fill(
       `M${left} 182V148H-40Q-10 138 20 146T80 140T140 148T220 142T300 146T360 138T430 146Q520 136 610 145T${n(Math.max(right, 640))} 146V182z`,
