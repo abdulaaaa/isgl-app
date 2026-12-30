@@ -124,19 +124,19 @@ describe('skylineLayers', () => {
     }
   });
 
-  it('never cuts a crown off at the top of its layer', () => {
+  it('draws every tree as a few puffs, none cut off by its layer', () => {
     const { tree, blossom } = COLORS.day;
     const crowns = layersOf().flatMap(({ svg }) =>
-      [...svg.matchAll(new RegExp(`<path d="([^"]+A[^"]+)" fill="(${tree}|${blossom})"`, 'g'))].map(
-        ([, d]) => {
-          const ys = [...d!.matchAll(/ ([\d.]+)(?=[Az])/g)].map((m) => Number(m[1]));
-          return Math.min(...ys) - box(svg)[1]!;
-        },
+      [...svg.matchAll(new RegExp(`<path d="([^"]+)" fill="(?:${tree}|${blossom})"`, 'g'))].map(
+        ([, d]) =>
+          [...d!.matchAll(/M[-\d.]+ ([\d.]+)a[\d.]+ [\d.]+ 0 0 1 [\d.]+ -([\d.]+)a([\d.]+)/g)].map(
+            // The middle bump rises about 0.6 of its radius above that.
+            ([, y, up, bump]) => Number(y) - Number(up) - 0.6 * Number(bump) - box(svg)[1]!,
+          ),
       ),
     );
-    expect(crowns).toHaveLength(3);
-    // Room for the bumps between those points, and the outline.
-    for (const room of crowns) expect(room).toBeGreaterThan(5);
+    expect(crowns.map((puffs) => puffs.length).sort()).toEqual([3, 5, 6]);
+    for (const room of crowns.flat()) expect(room).toBeGreaterThan(1);
   });
 
   it('changes when it snows', () => {

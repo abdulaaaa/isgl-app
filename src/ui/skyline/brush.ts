@@ -58,29 +58,24 @@ export function makeBrush(look: Look, snow: boolean) {
           color,
           Number(n(size * 0.8)),
         ));
-  /** A leafy crown with a scalloped edge, lit from the upper left. */
-  const crown = (x: number, y: number, rx: number, ry: number, bumps: number, color: string) => {
-    /** A point on the edge, clockwise from the left; every other one sits a little further in. */
-    const at = (i: number, k = 1) => {
-      const angle = Math.PI + (i * 2 * Math.PI) / bumps;
-      const reach = k * (i % 2 ? 0.93 : 1);
-      return `${n(x + rx * reach * Math.cos(angle))} ${n(y + ry * reach * Math.sin(angle))}`;
-    };
-    const r = n((Math.PI * (rx + ry)) / bumps / 1.7);
-    const edge = (from: number, to: number) =>
-      every(from + 1, to, 1)
-        .map((i) => `A${r} ${r} 0 0 1 ${at(i)}`)
-        .join('');
-    const [start, end] = [Math.round(bumps * 0.36), Math.round(bumps * 0.88)];
+  /** A storybook crown: a few cloud-shaped puffs, with branches and sky showing between them. */
+  const crown = (puffs: [x: number, y: number, half: number, up: number][], color: string) => {
+    const each = (draw: (x: number, y: number, a: number, h: number) => string) =>
+      puffs.map((p) => draw(...p)).join('');
     return (
-      shape(`M${at(0)}${edge(0, bumps)}z`, color) +
-      shade(
-        `M${at(start)}${edge(start, end)}Q${n(x + rx * 0.35)} ${n(y + ry * 0.62)} ${n(x + rx * 0.42)} ${n(y)}T${at(start)}z`,
-        0.6,
+      shape(
+        each((x, y, a, h) => {
+          const [small, big] = [n(a * 0.42), n(a * 0.55)];
+          return `M${x - a} ${y}a${small} ${small} 0 0 1 ${n(a / 2)} ${n(-h)}a${big} ${big} 0 0 1 ${a} 0a${small} ${small} 0 0 1 ${n(a / 2)} ${n(h)}q${-a} ${n(h * 0.9)} ${-2 * a} 0z`;
+        }),
+        color,
       ) +
-      light(
-        `M${n(x - rx * 0.8)} ${n(y - ry * 0.1)}Q${n(x - rx * 0.68)} ${n(y - ry * 0.75)} ${n(x - rx * 0.05)} ${n(y - ry * 0.84)}Q${n(x - rx * 0.5)} ${n(y - ry * 0.45)} ${n(x - rx * 0.8)} ${n(y - ry * 0.1)}z`,
-        0.28,
+      shade(
+        each(
+          (x, y, a, h) =>
+            `M${x + a} ${y}q${-a} ${n(h * 0.9)} ${-2 * a} 0q${a} ${n(h * 0.2)} ${2 * a} 0z`,
+        ),
+        0.7,
       )
     );
   };

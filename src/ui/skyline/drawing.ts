@@ -210,11 +210,22 @@ export function skylineLayers({
       'M32.500 187Q28 170 10 152M33 187Q31 168 20 144M34 187Q33 165 32 138M35 187Q38 166 46 142M35.500 187Q43 168 57 149' +
         (snow
           ? 'M10 152L-1 138M20 144L14 124M20 144L25 122M32 138L34 112M46 142L46 118M46 142L57 126M57 149L67 136'
-          : ''),
+          : 'M20 144L11 130M32 138L33 116M46 142L54 131M10 152L6 150'),
       c.bark,
       1.8,
     ),
-    snow ? '' : crown(32, 130, 38, 25, 13, c.blossom),
+    snow
+      ? ''
+      : crown(
+          [
+            [33, 121, 22, 11],
+            [9, 137, 16, 9],
+            [57, 137, 16, 9],
+            [33, 146, 13, 7],
+            [6, 152, 9, 5],
+          ],
+          c.blossom,
+        ),
     ...PINES.map(([x, s]) => pine(x, 181, s)),
     shade(PINES.map(([x, s]) => pineShade(x, 181, s)).join('')),
   ];
@@ -451,7 +462,8 @@ export function skylineLayers({
     ),
     stroke(
       'M372 158Q373 120 371 88M372 156Q362 134 350 122M372 154Q386 132 394 112' +
-        'M372 130Q362 112 358 90M372 122Q382 104 386 84',
+        'M372 130Q362 112 358 90M372 122Q382 104 386 84' +
+        (snow ? '' : 'M371 88L372 66M358 90L351 82M386 84L395 80M350 122L333 118M394 112L405 108'),
       c.bark,
       2.4,
     ),
@@ -477,7 +489,17 @@ export function skylineLayers({
           c.bark,
           0.5,
         )
-      : crown(373, 84, 42, 35, 15, c.tree),
+      : crown(
+          [
+            [372, 71, 24, 13],
+            [346, 91, 17, 10],
+            [400, 90, 17, 10],
+            [374, 96, 13, 7],
+            [332, 120, 12, 7],
+            [407, 114, 14, 8],
+          ],
+          c.tree,
+        ),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     ...drawCars(
       park(cars, crowd, left, right),
@@ -505,7 +527,16 @@ export function skylineLayers({
       c.bark,
       1.2,
     ),
-    snow ? '' : crown(66, 148, 11, 17, 9, c.tree),
+    snow
+      ? ''
+      : crown(
+          [
+            [66, 142, 10, 6],
+            [58, 153, 8, 4.5],
+            [74, 154, 8, 4.5],
+          ],
+          c.tree,
+        ),
   ];
 
   const gradients = {
@@ -541,7 +572,7 @@ export function skylineLayers({
     layer('far', drawFarCampus(brush, left, right), 46, 182),
     layer('masjid', parts, 0, h),
     layer('treesBehind', treesBehind, 98, 188, 183),
-    layer('front', front, 42, h),
+    layer('front', front, 46, h),
     layer('treesFront', treesFront, 126, 196, 192),
   ];
 }
