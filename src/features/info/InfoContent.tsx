@@ -189,7 +189,11 @@ function Directions() {
   return (
     <View style={block}>
       <View style={{ gap: 4 }}>
-        <Text selectable style={[type.headline, { color: palette.ink }]}>
+        <Text
+          accessibilityRole="link"
+          onPress={() => void openSite(mapUrl)}
+          style={[type.headline, { color: palette.accent, textDecorationLine: 'underline' }]}
+        >
           {MASJID.address}
         </Text>
         <Text style={[type.callout, { color: palette.inkMuted }]}>{corner}</Text>

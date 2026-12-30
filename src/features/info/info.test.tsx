@@ -181,7 +181,8 @@ describe('Getting here', () => {
     expect(screen.getByText('Women\u2019s entrance')).toBeTruthy();
     expect(screen.getByText(MASJID.gettingHere.womensEntrance)).toBeTruthy();
     await press('Get directions');
-    expect(open).toHaveBeenLastCalledWith(MASJID.gettingHere.mapUrl);
+    await fireEvent.press(screen.getByRole('link', { name: MASJID.address }));
+    expect(open.mock.calls).toEqual([[MASJID.gettingHere.mapUrl], [MASJID.gettingHere.mapUrl]]);
   });
 });
 
