@@ -62,7 +62,7 @@ describe('who is parked', () => {
     expect(night).toBeLessThan(2.6);
   });
 
-  it('has two spots facing the masjid, two along its wall and two beside it', () => {
+  it('has two spots facing the masjid, two side-on behind each other and two beside it', () => {
     expect(SPOTS.map((s) => s.way ?? 'facing')).toEqual([
       'facing',
       'facing',
@@ -71,9 +71,17 @@ describe('who is parked', () => {
       'beside',
       'beside',
     ]);
-    // Even the longest cars along the wall don't touch.
+    // The side-on pair is stacked: level with each other, one nearer the street.
     const [, , a, b] = SPOTS;
-    expect(b!.x - a!.x).toBeGreaterThan(50.5 * 0.79 + 2);
+    expect(b!.x).toBe(a!.x);
+    expect(b!.y - a!.y).toBeGreaterThan(7);
+    // Even the longest car there stays clear of the way in.
+    expect(b!.x - 50.5 * 0.79).toBeGreaterThan(FRONT_WAY.to);
+    // The nearer one is drawn last, over the other.
+    for (const { lot } of visits) {
+      const ys = lot.filter((p) => p.way === 'across').map((p) => p.y);
+      expect(ys).toEqual([...ys].sort((m, n) => m - n));
+    }
   });
 
   it('keeps cars in their places while others come and go', () => {
@@ -99,7 +107,11 @@ describe('who is parked', () => {
   ])('never overlaps two cars or runs off the curb on %s', (_, left, right) => {
     for (let seed = 0; seed < 1000; seed++) {
       const { lot, street } = park(seed, 'full', left, right);
-      expect(new Set(lot.map((p) => `${p.x} ${p.back}`)).size).toBe(lot.length);
+      const spots = lot.map((p) =>
+        SPOTS.findIndex((s) => s.x === p.x && s.back === p.back && p.y >= s.y && p.y <= s.y + 1),
+      );
+      expect(spots).not.toContain(-1);
+      expect(new Set(spots).size).toBe(lot.length);
       const row = [...street].sort((a, b) => a.x - b.x);
       let free = Math.max(left, -84);
       for (const { car, x } of row) {

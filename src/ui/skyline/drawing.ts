@@ -149,14 +149,14 @@ export function skylineLayers({
 
     // The front lot, from the doors to its way in; an island of grass closes off its far end.
     fill(
-      'M138 178.500H217.500V181H356L366 195H334Q324 195.5 316 203H212Q192 190 138 184z',
+      'M138 178.500H217.500V181H346L353 199.5H310Q300 199.7 294 203H212Q192 190 138 184z',
       concrete,
     ),
     // Up the building's east side: more parking, then the alley.
     fill('M378 177H394L409 203H388L378 188z', concrete),
     fill('M394 170H401L422 203H409z', c.road),
     stroke(
-      'M356 181.500L366 195H334Q324 195.5 316 203M378 188L388 203M394 170L409 203',
+      'M346 181.500L353 199.5H310Q300 199.7 294 203M378 188L388 203M394 170L409 203',
       c.line,
       0.6,
       'opacity="0.45"',
@@ -170,7 +170,7 @@ export function skylineLayers({
       ? ''
       : stroke(
           'M214 183L207.5 196M233.500 183L234.5 196M253 183L261.5 196' +
-            'M266 184.500L269 193.500H357L352 184.500M310 184.500L313 193.5' +
+            'M297 183L300 198.500H349L344 183M298.400 189.500H346' +
             'M383 187H400M387 198.500H405',
           c.lane,
           1,

@@ -3,7 +3,7 @@ import type { Crowd } from '../../domain/crowd';
 /**
  * The cars at ISGL: the community's own and a few passers-by, more or fewer with the prayers.
  * Where they parked is different every time the app is opened. In front of the masjid two spots face
- * its wall and two lie along it, and more run up its east side; along 1st Street cars face west, the
+ * its wall and two lie side-on, one behind the other, and more run up its east side; along 1st Street cars face west, the
  * way traffic runs on the masjid's side. This ships to every browser, so it holds shapes and colours only: no plates, models or names.
  */
 export type Car = {
@@ -145,7 +145,7 @@ const PAINTS = ['#EEF0F2', '#2A2D33', '#B9BDC2', '#4A6FA5', '#A79B86', '#3E5A4B'
 type Spot = {
   x: number;
   y: number;
-  /** Along the wall and seen from the side, with `x` at the front bumper; or beside the building. */
+  /** Side-on, with `x` at the front bumper; or beside the building. */
   way?: 'across' | 'beside';
   /** Tenths of a metre further back than `y`. */
   back?: number;
@@ -157,17 +157,17 @@ export type Parked = {
   street: { car: Car; x: number }[];
 };
 
-/** Two spots facing the wall, two along it, and two up the side of the building. */
+/** Two spots facing the wall, two side-on and one behind the other, and two beside the building. */
 export const SPOTS: readonly Spot[] = [
   { x: 221, y: 195 },
   { x: 248, y: 195 },
-  { x: 309, y: 191.5, way: 'across' },
-  { x: 353, y: 191.5, way: 'across' },
+  { x: 343, y: 187, way: 'across' },
+  { x: 343, y: 196.5, way: 'across' },
   { x: 395, y: 197, way: 'beside', back: 56 },
   { x: 395, y: 197, way: 'beside' },
 ];
 /** The ways in from 1st Street: the front lot's, and the alley's. Nobody parks across them. */
-export const FRONT_WAY = { from: 206, to: 322 };
+export const FRONT_WAY = { from: 206, to: 300 };
 export const SIDE_WAY = { from: 382, to: 428 };
 /** The yellow curb on both sides of each. */
 export const YELLOW = 15;
@@ -216,7 +216,7 @@ export function park(seed: number, crowd: Crowd, left: number, right: number): P
     const { car, here } = cars[i]!;
     return here ? [{ ...spot, car, y }] : [];
   });
-  lot.sort((a, b) => a.x - b.x || (b.back ?? 0) - (a.back ?? 0));
+  lot.sort((a, b) => a.x - b.x || (b.back ?? 0) - (a.back ?? 0) || a.y - b.y);
 
   const row = cars.slice(SPOTS.length);
   const taken = row.reduce((sum, { car }) => sum + car.length * STREET_SIZE + MIN_GAP, 0);
