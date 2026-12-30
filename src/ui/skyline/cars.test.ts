@@ -85,7 +85,7 @@ describe('who is parked', () => {
     }
   });
 
-  it('slants the cars beside the masjid towards it, in a row that ends behind its front wall', () => {
+  it('slants the cars beside the masjid towards it, from its front corner to the back', () => {
     const row = SPOTS.filter((s) => s.way === 'beside');
     const boxes = row.map((spot) => {
       const lot = [{ ...spot, car: COMMUNITY[5]! }];
@@ -100,8 +100,10 @@ describe('who is parked', () => {
     }
     const feet = boxes.map((b) => b.foot);
     expect(feet).toEqual([...feet].sort((a, b) => b - a));
-    expect(feet[0]).toBeGreaterThan(190);
-    expect(feet.at(-1)).toBeLessThan(180);
+    // The masjid's front wall stands on 178: the first car's nose is level with it.
+    const nose = boxes[0]!.at.filter(([x]) => x < boxes[0]!.left + 1).map(([, y]) => y);
+    expect(Math.abs(Math.max(...nose) - 180)).toBeLessThan(4);
+    expect(feet.at(-1)).toBeLessThan(177);
   });
 
   it('keeps cars in their places while others come and go', () => {

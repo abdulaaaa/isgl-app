@@ -13,6 +13,7 @@ type Colors = {
   domeLight: string;
   crescent: string;
   wood: string;
+  bark: string;
   window: string;
   door: string;
   lawn: string;
@@ -63,6 +64,7 @@ export const COLORS: Record<Look, Colors> = {
     domeLight: '#4B8F77',
     crescent: '#2F6F5A',
     wood: '#A98256',
+    bark: '#5F4F49',
     window: '#40566F',
     door: '#8A5A33',
     lawn: '#8DB57C',
@@ -107,6 +109,7 @@ export const COLORS: Record<Look, Colors> = {
     domeLight: '#4C7C68',
     crescent: '#2B5A50',
     wood: '#8B6146',
+    bark: '#4E343A',
     window: '#FFD27A',
     door: '#6E4330',
     lawn: '#8A8A62',
@@ -151,6 +154,7 @@ export const COLORS: Record<Look, Colors> = {
     domeLight: '#357070',
     crescent: '#FFE3A3',
     wood: '#4C3F52',
+    bark: '#7A7496',
     window: '#FFCF73',
     door: '#5A3B3C',
     lawn: '#16283F',

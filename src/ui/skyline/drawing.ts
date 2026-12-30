@@ -133,6 +133,7 @@ export function skylineLayers({
     )
     .join('');
   const signs = [199, 447];
+  const stop = left < -90 ? -80 : 9;
   const balusters = Array.from({ length: 15 }, (_, i) => `M${73.5 + i * 4} 169V180`).join('');
 
   const parts = [
@@ -148,16 +149,16 @@ export function skylineLayers({
 
     ...drawMasjid(brush),
 
-    // The front lot, from the doors to its way in; an island of grass closes off its far end.
+    // The front lot, from the doors to its way in, with an island of grass at its far end. Back
+    // along the building's east side is slanted parking, then the alley.
     fill(
-      'M138 178.500H217.500V181H346L353 199.5H310Q300 199.7 294 203H212Q192 190 138 184z',
+      'M138 178.500H217.500V181H346L353 199.5H310Q300 199.7 294 203H212Q192 190 138 184z' +
+        'M378 170.500H397.500L411 203H395Q397 200 393 197L378 185z',
       concrete,
     ),
-    // Back along the building's east side: slanted parking, then the alley.
-    fill('M378 170.500H397.500L411 203H383L378 196z', concrete),
     fill('M397.500 170H407L430 203H411z', c.road),
     stroke(
-      'M346 181.500L353 199.5H310Q300 199.7 294 203M378 180V196L383 203M397.500 170.5L411 203',
+      'M346 181.500L353 199.5H310Q300 199.7 294 203M378 180V185L393 197Q397 200 395 203M397.500 170.5L411 203',
       c.line,
       0.6,
       'opacity="0.45"',
@@ -376,27 +377,53 @@ export function skylineLayers({
     ),
     // Yellow curb on both sides of each, bending down to the street.
     fill(yellowCurb, c.lane, `stroke="${c.line}" stroke-width="0.6"`),
-    shade(yellowCurb.replaceAll('209.8', '211.8'), 0.6),
 
     // Green parking signs by both ways in, and the stop sign on the corner of Russell Street.
     // The corner itself is out of a phone's sight, so there the sign stands at the picture's edge.
-    stroke(signs.map((x) => `M${x} 208.500V184`).join(''), c.iron, 1),
+    stroke(`${signs.map((x) => `M${x} 208.500V184`).join('')}M${stop} 208.500V172`, c.iron, 1.3),
     shape(signs.map((x) => rect(x - 2.8, 179, 5.6, 8.5)).join(''), c.parking),
     shape(signs.map((x) => rect(x - 2.2, 188.4, 4.4, 3.4)).join(''), c.sign),
+    shape(`M${stop - 2.7} 165.500h5.4l3.8 3.800v5.4l-3.8 3.800h-5.4l-3.8 -3.800v-5.4z`, c.stop),
     stroke(
-      signs.map((x) => `M${x - 0.9} 185.600V181H${x + 0.9}V183.400H${x - 0.9}`).join(''),
+      signs.map((x) => `M${x - 0.9} 185.600V181H${x + 0.9}V183.400H${x - 0.9}`).join('') +
+        // STOP
+        `M${stop - 2.6} 170.500h-1.8v1.500h1.8v1.500h-1.8M${stop - 2} 170.500h1.8m-0.900 0v3` +
+        `M${stop + 0.4} 170.500h1.6v3h-1.6zM${stop + 2.8} 173.500v-3h1.7v1.700h-1.7`,
       c.sign,
-      0.8,
+      0.75,
     ),
-    `<g transform="translate(${left < -90 ? -80 : 9} 172)">`,
-    stroke('M0 36.500V0', c.iron, 1.5),
-    shape('M-2.7 -6.500H2.7L6.500 -2.700V2.7L2.7 6.500H-2.7L-6.500 2.700V-2.7z', c.stop),
+
+    // The big tree by the masjid's corner. It stays bare, so that the masjid shows through it.
+    shade('M368 191.500H377L390 193.500Q380 195 366 193z', 0.9),
+    shape(
+      'M367.500 192.500Q370.4 182 370 148H374Q373.8 182 377.300 192.500Q372 191 367.500 192.500z',
+      c.bark,
+    ),
     stroke(
-      'M-2.6 -1.500H-4.4V0H-2.6V1.500H-4.4M-2 -1.500H-0.2M-1.1 -1.500V1.5M0.400 -1.500H2V1.500H0.4zM2.800 1.500V-1.500H4.5V0.200H2.8',
-      c.sign,
-      0.7,
+      'M372 158Q373 120 371 88M372 156Q362 134 350 122M372 154Q386 132 394 112' +
+        'M372 130Q362 112 358 90M372 122Q382 104 386 84',
+      c.bark,
+      2.4,
     ),
-    '</g>',
+    stroke(
+      'M371 90Q371 72 373 54M371 84Q364 70 361 60M372 78Q380 68 383 58M350 122Q340 115 327 116' +
+        'M357 129Q344 128 331 135M352 124Q344 108 337 100M358 92Q352 78 347 70M359 100Q348 94 341 86' +
+        'M386 86Q392 72 398 66M385 92Q396 86 405 84M394 113Q402 104 415 102M390 120Q404 117 417 122' +
+        'M392 116Q399 98 407 93M370 149Q358 141 343 145M379 143Q394 135 405 141',
+      c.bark,
+      1,
+    ),
+    // Twigs.
+    stroke(
+      'M371 70L367 58M372 66L377 54M366 74L357 68M377 71L389 62M353 80L343 76M354 82L353 68' +
+        'M349 95L336 94M345 90L346 79M341 105L330 104M345 111L342 96M339 116L329 109M336 116L324 122' +
+        'M343 129L333 126M341 130L336 141M391.5 75L390 63M392.5 73L404 72M396 86L403 77M397 86L408 91' +
+        'M400 105L404 94L416 89M404 104L414 110M403 118L413 114M405 118L411 129M399 99L397 87' +
+        'M357 142L349 136M354 142L347 151M391 137L398 129M393 137L401 147M363 113L351 109M382 101L379 90' +
+        'M371 104L364 95M365 118L364 104M385.5 131L383 119',
+      c.bark,
+      0.5,
+    ),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     ...drawCars(
       park(cars, crowd, left, right),
@@ -465,7 +492,7 @@ export function skylineLayers({
     layer('far', drawFarCampus(brush, left, right), 46, 182),
     layer('masjid', parts, 0, h),
     layer('treesBehind', treesBehind, 108, 188, 183),
-    layer('front', front, 84, h),
+    layer('front', front, 48, h),
     layer('treesFront', treesFront, 126, 196, 192),
   ];
 }

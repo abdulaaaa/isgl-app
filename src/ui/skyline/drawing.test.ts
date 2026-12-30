@@ -97,8 +97,22 @@ describe('skylineLayers', () => {
   });
 
   it('stands the stop sign on the real corner when the window shows it', () => {
-    expect(draw()).toContain('translate(9 172)');
-    expect(draw({ width: 1440 })).toContain('translate(-80 172)');
+    const stopAt = (width: number) =>
+      Number(
+        new RegExp(`<path d="M([-\\d.]+) [^"]*" fill="${COLORS.day.stop}"`).exec(
+          draw({ width }),
+        )![1],
+      );
+    expect(stopAt(390)).toBeGreaterThan(0);
+    expect(stopAt(1440)).toBeLessThan(-80);
+  });
+
+  it('has the big bare tree by the corner in every light, whole', () => {
+    for (const phase of ['midday', 'sunset', 'night'] as const) {
+      const front = layersOf({ phase }).find((l) => l.key === 'front')!.svg;
+      expect(front.split(COLORS[LOOKS[phase]].bark)).toHaveLength(5);
+      expect(box(front)[1]).toBeLessThan(54);
+    }
   });
 
   it('changes when it snows', () => {

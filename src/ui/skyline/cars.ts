@@ -158,19 +158,19 @@ export type Parked = {
 };
 
 /** From one slanted spot to the next, in tenths of a metre. */
-const BESIDE_GAP = 66;
+const BESIDE_GAP = 75;
 /** Two spots facing the wall, two side-on and one behind the other, and a row beside the building. */
 export const SPOTS: readonly Spot[] = [
   { x: 221, y: 195 },
   { x: 248, y: 195 },
   { x: 343, y: 187, way: 'across' },
   { x: 343, y: 196.5, way: 'across' },
-  // From just in front of the masjid's corner to the back of the building.
-  ...[0, 1, 2].map((i) => ({ x: 404.5, y: 197.5, way: 'beside' as const, back: i * BESIDE_GAP })),
+  // The first one's nose is level with the masjid's front corner; the last is at the back.
+  ...[0, 1, 2].map((i) => ({ x: 404, y: 197, way: 'beside' as const, back: 56 + i * BESIDE_GAP })),
 ];
 /** The ways in from 1st Street: the front lot's, and the alley's. Nobody parks across them. */
 export const FRONT_WAY = { from: 206, to: 300 };
-export const SIDE_WAY = { from: 376, to: 436 };
+export const SIDE_WAY = { from: 388, to: 436 };
 /** The yellow curb on both sides of each. */
 export const YELLOW = 15;
 /** The curb a phone shows west of them; the community's cars always park within it. */
