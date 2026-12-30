@@ -373,6 +373,13 @@ export function SettingsScreen() {
   const contact = (
     <Section title="Contact & community" name="contact">
       <LinkRow
+        icon="home"
+        label="Directions"
+        detail="Open in maps"
+        url={MASJID.gettingHere.mapUrl}
+        accessibilityLabel="Directions to ISGL"
+      />
+      <LinkRow
         icon="mail"
         label="Email"
         detail={MASJID.contact.email}

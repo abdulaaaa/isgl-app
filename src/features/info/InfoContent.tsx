@@ -1,4 +1,4 @@
-// What opens under each information row on Services: giving, Sunday School, documents, magazine,
+// What opens under each information row on Services: directions, giving, Sunday School, documents, magazine,
 // team, announcements and the student association.
 import { Fragment, type ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
@@ -183,6 +183,28 @@ function Team({ team }: { team: PublishedContent['team'] }) {
   ));
 }
 
+function Directions() {
+  const { palette, type } = useTheme();
+  const { corner, womensEntrance, mapUrl } = MASJID.gettingHere;
+  return (
+    <View style={block}>
+      <View style={{ gap: 4 }}>
+        <Text selectable style={[type.headline, { color: palette.ink }]}>
+          {MASJID.address}
+        </Text>
+        <Text style={[type.callout, { color: palette.inkMuted }]}>{corner}</Text>
+      </View>
+      <View style={{ gap: 4 }}>
+        <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
+          {'Women\u2019s entrance'}
+        </Text>
+        <Text style={[type.body, { color: palette.ink }]}>{womensEntrance}</Text>
+      </View>
+      <Button icon="external" label="Get directions" onPress={() => void openSite(mapUrl)} />
+    </View>
+  );
+}
+
 function Msa() {
   return MSA_LINKS.map((l) => (
     <LinkRow key={l.url} {...l} accessibilityLabel={`Purdue MSA: ${l.label}`} />
@@ -241,7 +263,8 @@ export function InfoContent({ page }: { page: InfoPage }) {
   const { content: c, status, retry } = usePublicContent();
   const today = localDateOf(useNow(60_000), MASJID.timeZone);
   let body: ReactNode;
-  if (page === 'msa') body = <Msa />;
+  if (page === 'directions') body = <Directions />;
+  else if (page === 'msa') body = <Msa />;
   // Wait for the current links: money should never go to one that has since been replaced.
   else if (status === 'starting') body = <Loading label="Loading" />;
   else if (status === 'failed') {
