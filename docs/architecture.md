@@ -157,7 +157,7 @@ The drawing in `src/ui/skyline/` is SVG text, so phones and the web show the sam
 
 - **Layers:** five still pictures, back to front: the far campus, the masjid, the trees behind, the gazebo and street, and the tree in front. The far campus rises a little as it scrolls into view, and the tree layers sway. On the web that is CSS (`SkylineImage.web.tsx`); on phones it is Reanimated and Skia, and only the small tree layers are redrawn, only while they are in sight. Everything stays still when reduce motion is on.
 - **Places:** compass directions come from OpenStreetMap. The comment at the top of `drawing.ts` says what was moved to fit.
-- **Cars:** `park()` picks new places every time the app is opened from two spots facing the masjid, two side-on behind each other and a slanted row beside it, plus the street, and never blocks the two ways in or their yellow curbs. How many are there follows the prayer times (`crowdAt()` in `src/domain/crowd.ts`): most at Maghrib, Isha and Jumu'ah, some at Dhuhr and Asr, very few at Fajr, and almost none at night. The code ships to everyone, so it holds shapes and colours only: never a plate, a model or a name.
+- **Cars:** the green RAV4 is always in the first spot beside the masjid. For everyone else `park()` picks new places every time the app is opened from two spots facing the masjid, two side-on behind each other and a slanted row beside it, plus the street, and never blocks the two ways in or their yellow curbs. How many are there follows the prayer times (`crowdAt()` in `src/domain/crowd.ts`): most at Maghrib, Isha and Jumu'ah, some at Dhuhr and Asr, very few at Fajr, and almost none at night. The code ships to everyone, so it holds shapes and colours only: never a plate, a model or a name.
 
 ## Web version
 

@@ -6,6 +6,7 @@ import {
   drawCars,
   FRONT_WAY,
   park,
+  RESERVED,
   type Parked,
   SIDE_WAY,
   SPOTS,
@@ -115,8 +116,21 @@ describe('who is parked', () => {
     }
   });
 
-  it('parks everyone somewhere else each time', () => {
-    for (const car of COMMUNITY) {
+  it('always has the green RAV4, and nobody else, in the first spot beside the masjid', () => {
+    expect(RESERVED.car.color).toBe('#62604A');
+    expect(RESERVED.spot).toBe(SPOTS.find((s) => s.way === 'beside'));
+    for (const crowd of Object.keys(CHANCE) as Crowd[]) {
+      for (let seed = 0; seed < 500; seed++) {
+        const { lot, street } = park(seed, crowd, -655, 1045);
+        const there = lot.filter((p) => p.way === 'beside' && p.back === RESERVED.spot.back);
+        expect(there).toEqual([{ ...RESERVED.spot, car: RESERVED.car }]);
+        expect(all({ lot, street }).filter((car) => car === RESERVED.car)).toHaveLength(1);
+      }
+    }
+  });
+
+  it('parks everyone else somewhere else each time', () => {
+    for (const car of COMMUNITY.filter((c) => c !== RESERVED.car)) {
       const lots = visits.filter((v) => v.lot.some((p) => p.car === car)).length;
       expect(lots).toBeGreaterThan(300);
       expect(lots).toBeLessThan(2400);

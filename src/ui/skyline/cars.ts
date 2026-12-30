@@ -2,7 +2,7 @@ import type { Crowd } from '../../domain/crowd';
 
 /**
  * The cars at ISGL: the community's own and a few passers-by, more or fewer with the prayers.
- * Where they parked is different every time the app is opened. In front of the masjid two spots face
+ * Where they parked is different every time the app is opened, except for the one with its own spot. In front of the masjid two spots face
  * its wall and two lie side-on, one behind the other, and a slanted row runs back along its east side; along 1st Street cars face west, the
  * way traffic runs on the masjid's side. This ships to every browser, so it holds shapes and colours only: no plates, models or names.
  */
@@ -168,6 +168,8 @@ export const SPOTS: readonly Spot[] = [
   // The first one's nose is level with the masjid's front corner; the last is at the back.
   ...[0, 1, 2].map((i) => ({ x: 404, y: 197, way: 'beside' as const, back: 56 + i * BESIDE_GAP })),
 ];
+/** The green RAV4's own spot, day and night: the first one beside the masjid. */
+export const RESERVED = { car: RAV4, spot: SPOTS.find((s) => s.way === 'beside')! };
 /** The ways in from 1st Street: the front lot's, and the alley's. Nobody parks across them. */
 export const FRONT_WAY = { from: 206, to: 300 };
 export const SIDE_WAY = { from: 388, to: 436 };
@@ -206,21 +208,23 @@ export function park(seed: number, crowd: Crowd, left: number, right: number): P
 
   const chance = CHANCE[crowd];
   const cars = shuffle([
-    ...COMMUNITY.map((car) => ({
+    ...COMMUNITY.filter((car) => car !== RESERVED.car).map((car) => ({
       car,
       here: roll() < chance.community || ALWAYS.includes(car),
     })),
     ...Array.from({ length: PASSERS_BY }, () => ({ car: stranger(), here: roll() < chance.other })),
   ]);
 
-  const lot = shuffle(SPOTS).flatMap((spot, i) => {
+  const free = SPOTS.filter((spot) => spot !== RESERVED.spot);
+  const lot: Parked['lot'] = shuffle(free).flatMap((spot, i) => {
     const y = Math.round((spot.y + roll()) * 10) / 10;
     const { car, here } = cars[i]!;
     return here ? [{ ...spot, car, y }] : [];
   });
+  lot.push({ ...RESERVED.spot, car: RESERVED.car });
   lot.sort((a, b) => a.x - b.x || (b.back ?? 0) - (a.back ?? 0) || a.y - b.y);
 
-  const row = cars.slice(SPOTS.length);
+  const row = cars.slice(free.length);
   const taken = row.reduce((sum, { car }) => sum + car.length * STREET_SIZE + MIN_GAP, 0);
   // Share the free curb out unevenly, including before the first car and after the last.
   const shares = [...row, null].map(() => roll() ** 2 + 0.05);
@@ -334,12 +338,6 @@ function carFromSide(car: Car, look: CarLook): string {
       outdoor ? look.dark : look.shade,
       outdoor ? 'opacity="0.55"' : dim(1),
     ),
-    line(
-      `M2.500 ${r(-nose - 0.3)}L${cowl[0]} ${r(-cowl[1] + 1)}L${r(l - 2)} ${r(-deck[1] + 1.2)}`,
-      look.light,
-      0.6,
-      'opacity="0.45"',
-    ),
     // Side windows, split by the door pillars, with a streak of sky.
     fill(
       `M${r(cowl[0] + 2.6)} ${r(-cowl[1] - 0.2)}L${r(roof[0] + 1)} ${r(-h + 1.6)}H${r(roof[1] - 0.6)}L${r(deck[0] - (tall ? 1.6 : 3.4))} ${r(-deck[1] - 0.3)}z`,
@@ -350,7 +348,13 @@ function carFromSide(car: Car, look: CarLook): string {
       color,
       1.3,
     ),
-    line(`M${roof[0] + 2.5} ${r(-h + 2.4)}l-2.500 2.8`, look.light, 0.8, 'opacity="0.4"'),
+    // The sky's streak on the glass, and the shoulder that catches the light.
+    line(
+      `M2.500 ${r(-nose - 0.3)}L${cowl[0]} ${r(-cowl[1] + 1)}L${r(l - 2)} ${r(-deck[1] + 1.2)}M${roof[0] + 2.5} ${r(-h + 2.4)}l-2.500 2.8`,
+      look.light,
+      0.7,
+      'opacity="0.45"',
+    ),
     // Door seams and handles.
     line(
       `M${r(cowl[0] + 3)} ${r(-cowl[1])}V${-under - 1}M${pillar} ${r(-cowl[1])}V${-under - 1}M${r(pillar + 8.5)} ${r(-deck[1])}V${r(-wheel * 2 - 0.8)}M${r(pillar - 3)} ${r(-cowl[1] + 1.8)}h1.6M${r(pillar + 5.5)} ${r(-cowl[1] + 1.8)}h1.6`,
@@ -394,7 +398,7 @@ function carFromBehind(
     const aside = across * Math.cos(turn) - back * Math.sin(turn);
     const px = vanish.x + (cx + aside * LOT_SIZE - vanish.x) * k;
     const py = vanish.y + (ground - up * LOT_SIZE - vanish.y) * k;
-    return `${Math.round(px * 100) / 100} ${Math.round(py * 100) / 100}`;
+    return `${r(px)} ${r(py)}`;
   };
   type Point = [across: number, back: number, up: number];
   const face = (points: Point[]) => `M${points.map((p) => at(...p)).join('L')}z`;
@@ -446,7 +450,20 @@ function carFromBehind(
       color,
       edge,
     ),
-    fill(wheelsAt, look.dark),
+    fill(
+      wheelsAt +
+        [-7.2, 7.2]
+          .map((x) =>
+            face([
+              [x - 1.4, 0, 0],
+              [x + 1.4, 0, 0],
+              [x + 1.4, 0, 3],
+              [x - 1.4, 0, 3],
+            ]),
+          )
+          .join(''),
+      look.dark,
+    ),
     fill(
       face([
         [side * 8.8, glassAt, belt],
@@ -457,25 +474,11 @@ function carFromBehind(
       look.glass,
       edge,
     ),
-    fill(trunk, look.snow ?? color, edge),
     fill(flat(8.6, glassAt, roofBack, belt, h, 6.8), color, edge),
     fill(flat(7.4, glassAt + 0.6, roofBack - 0.4, belt + 0.7, h - 0.9, 5.9), look.glass),
-    fill(top, look.snow ?? color, edge),
+    fill(top + trunk, look.snow ?? color, edge),
     look.snow ? '' : fill(top + trunk, look.light, 'opacity="0.18"'),
-    // Tyres, then the back itself: lights off, and nothing on the plate.
-    fill(
-      [-7.2, 7.2]
-        .map((x) =>
-          face([
-            [x - 1.4, 0, 0],
-            [x + 1.4, 0, 0],
-            [x + 1.4, 0, 3],
-            [x - 1.4, 0, 3],
-          ]),
-        )
-        .join(''),
-      look.dark,
-    ),
+    // The back itself: lights off, and nothing on the plate.
     fill(flat(9, 0, 0, under, belt), color, edge),
     fill(flat(8.8, 0, 0, under + 0.2, belt * 0.48), look.shade, `opacity="${r(look.depth)}"`),
     fill(
