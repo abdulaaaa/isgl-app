@@ -87,7 +87,8 @@ describe('skylineLayers', () => {
         const svg = layersOf({ phase, width }).find((l) => l.key === 'front')!.svg;
         const { stop, parking, lane } = COLORS[LOOKS[phase]];
         expect(svg.split(`fill="${stop}"`)).toHaveLength(2);
-        expect(svg.split(`fill="${parking}"`)).toHaveLength(3);
+        const signs = new RegExp(`<path d="([^"]+)" fill="${parking}"`).exec(svg)![1]!;
+        expect(signs.match(/M/g)).toHaveLength(2);
         // Both sides of both ways in.
         const curb = new RegExp(`<path d="([^"]+)" fill="${lane}" stroke=`);
         expect(curb.exec(svg)![1]!.match(/M/g)).toHaveLength(4);
@@ -112,7 +113,7 @@ describe('skylineLayers', () => {
       for (const l of layers) {
         const [lx, ly, lw, lh] = box(l.svg);
         // Every layer lines up with the others, at the same scale.
-        expect(lx! + lw! / 2).toBeCloseTo(215, 5);
+        expect(lx! + lw! / 2).toBeCloseTo(220, 5);
         expect(lw! / lh!).toBeCloseTo(width / l.height, 5);
         expect(l.top / l.height).toBeCloseTo(ly! / lh!, 5);
         expect(l.top + l.height).toBeLessThanOrEqual(height + 0.001);
@@ -120,10 +121,10 @@ describe('skylineLayers', () => {
       const [x, y, w, h] = box(layers.find((l) => l.key === 'masjid')!.svg);
       expect(y).toBe(0);
       expect(w! / h!).toBeCloseTo(width / height, 5);
-      // The building and both ways in (4 to 428 across) are always inside the picture, and centred.
+      // The building and both ways in (4 to 436 across) are always inside the picture, and centred.
       expect(x!).toBeLessThanOrEqual(0);
-      expect(x! + w!).toBeGreaterThanOrEqual(430 - 0.001);
-      expect(x! + w! / 2).toBeCloseTo(215, 5);
+      expect(x! + w!).toBeGreaterThanOrEqual(440 - 0.001);
+      expect(x! + w! / 2).toBeCloseTo(220, 5);
     },
   );
 });

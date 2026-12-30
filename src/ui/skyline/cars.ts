@@ -3,7 +3,7 @@ import type { Crowd } from '../../domain/crowd';
 /**
  * The cars at ISGL: the community's own and a few passers-by, more or fewer with the prayers.
  * Where they parked is different every time the app is opened. In front of the masjid two spots face
- * its wall and two lie side-on, one behind the other, and more run up its east side; along 1st Street cars face west, the
+ * its wall and two lie side-on, one behind the other, and a slanted row runs back along its east side; along 1st Street cars face west, the
  * way traffic runs on the masjid's side. This ships to every browser, so it holds shapes and colours only: no plates, models or names.
  */
 export type Car = {
@@ -100,7 +100,7 @@ export const CHANCE: Record<Crowd, { community: number; other: number }> = {
   few: { community: 0.15, other: 0.08 },
   night: { community: 0.03, other: 0.08 },
 };
-const PASSERS_BY = 2;
+const PASSERS_BY = 3;
 
 /** Anybody's cars, in the colours most cars have. */
 const SHAPES: Omit<Car, 'color'>[] = [
@@ -145,7 +145,7 @@ const PAINTS = ['#EEF0F2', '#2A2D33', '#B9BDC2', '#4A6FA5', '#A79B86', '#3E5A4B'
 type Spot = {
   x: number;
   y: number;
-  /** Side-on, with `x` at the front bumper; or beside the building. */
+  /** Side-on, with `x` at the front bumper; or slanted, beside the building. */
   way?: 'across' | 'beside';
   /** Tenths of a metre further back than `y`. */
   back?: number;
@@ -157,18 +157,20 @@ export type Parked = {
   street: { car: Car; x: number }[];
 };
 
-/** Two spots facing the wall, two side-on and one behind the other, and two beside the building. */
+/** From one slanted spot to the next, in tenths of a metre. */
+const BESIDE_GAP = 66;
+/** Two spots facing the wall, two side-on and one behind the other, and a row beside the building. */
 export const SPOTS: readonly Spot[] = [
   { x: 221, y: 195 },
   { x: 248, y: 195 },
   { x: 343, y: 187, way: 'across' },
   { x: 343, y: 196.5, way: 'across' },
-  { x: 395, y: 197, way: 'beside', back: 56 },
-  { x: 395, y: 197, way: 'beside' },
+  // From just in front of the masjid's corner to the back of the building.
+  ...[0, 1, 2].map((i) => ({ x: 404.5, y: 197.5, way: 'beside' as const, back: i * BESIDE_GAP })),
 ];
 /** The ways in from 1st Street: the front lot's, and the alley's. Nobody parks across them. */
 export const FRONT_WAY = { from: 206, to: 300 };
-export const SIDE_WAY = { from: 382, to: 428 };
+export const SIDE_WAY = { from: 376, to: 436 };
 /** The yellow curb on both sides of each. */
 export const YELLOW = 15;
 /** The curb a phone shows west of them; the community's cars always park within it. */
@@ -253,6 +255,24 @@ const LOT_SIZE = 0.79;
 export const STREET_SIZE = 0.93;
 /** Where the alley and the cars along it run to. */
 const SIDE_VANISH = { x: 388, y: 146 };
+/** How far the cars beside the building turn their noses to it. */
+const SLANT = (35 * Math.PI) / 180;
+/** How things shrink with every tenth of a metre further back. */
+const SHRINK = 0.0048;
+
+const r = (v: number) => String(Math.round(v * 10) / 10);
+
+/** The yellow lines between the slanted spots. */
+export const SLANTED_LINES = SPOTS.filter((s) => s.way === 'beside')
+  .map(({ x, y, back = 0 }) => {
+    const at = (along: number) => {
+      const k = 1 / (1 + (back + BESIDE_GAP / 2 + along * Math.cos(SLANT)) * SHRINK);
+      const across = x - along * Math.sin(SLANT) * LOT_SIZE;
+      return `${r(SIDE_VANISH.x + (across - SIDE_VANISH.x) * k)} ${r(SIDE_VANISH.y + (y + 0.5 - SIDE_VANISH.y) * k)}`;
+    };
+    return `M${at(-6)}L${at(42)}`;
+  })
+  .join('');
 
 export type CarLook = {
   /** Mixed into the paint, so that evening and night fall on the cars too. */
@@ -279,8 +299,6 @@ function mix(a: string, b: string, t: number): string {
     )
     .join('')}`;
 }
-
-const r = (v: number) => String(Math.round(v * 10) / 10);
 
 /** From the side, its front bumper at 0,0. */
 function carFromSide(car: Car, look: CarLook): string {
@@ -358,13 +376,17 @@ function carFromSide(car: Car, look: CarLook): string {
   ].join('');
 }
 
-/** From behind and a little above, with its nose running back towards `vanish`. */
+/**
+ * From behind and a little above, with its nose running back towards `vanish`, or turned left of it
+ * by `turn`.
+ */
 function carFromBehind(
   car: Car,
   look: CarLook,
   [cx, ground]: [number, number],
   vanish: { x: number; y: number },
   start = 0,
+  turn = 0,
 ): string {
   const { length: l, height: h, cowl, roof, deck, wheels, tall } = car;
   const color = mix(car.color, look.tint, look.amount);
@@ -373,8 +395,9 @@ function carFromBehind(
   const belt = deck[1];
   /** Across from the middle, back from the rear bumper, and up from the ground. */
   const at = (across: number, back: number, up: number) => {
-    const k = 1 / (1 + (start + back) * 0.0048);
-    const px = vanish.x + (cx + across * LOT_SIZE - vanish.x) * k;
+    const k = 1 / (1 + (start + across * Math.sin(turn) + back * Math.cos(turn)) * SHRINK);
+    const aside = across * Math.cos(turn) - back * Math.sin(turn);
+    const px = vanish.x + (cx + aside * LOT_SIZE - vanish.x) * k;
     const py = vanish.y + (ground - up * LOT_SIZE - vanish.y) * k;
     return `${Math.round(px * 100) / 100} ${Math.round(py * 100) / 100}`;
   };
@@ -386,7 +409,7 @@ function carFromBehind(
   const glassAt = l - deck[0];
   const [roofBack, roofFront] = [l - roof[1], l - roof[0]];
   // The side we see is the one nearer the point everything runs to.
-  const side = cx > vanish.x ? -1 : 1;
+  const side = turn || cx > vanish.x ? -1 : 1;
   const flat = (half: number, near: number, far: number, up: number, up2 = up, half2 = half) =>
     face([
       [-half, near, up],
@@ -487,7 +510,9 @@ export const drawCars = (
     way === 'across'
       ? // Facing east.
         `<g transform="translate(${x} ${y}) scale(${-LOT_SIZE} ${LOT_SIZE})">${carFromSide(car, look)}</g>`
-      : carFromBehind(car, look, [x, y], way === 'beside' ? SIDE_VANISH : vanish, back),
+      : way === 'beside'
+        ? carFromBehind(car, look, [x, y], SIDE_VANISH, back, SLANT)
+        : carFromBehind(car, look, [x, y], vanish),
   ),
   ...street.map(
     ({ car, x }) =>

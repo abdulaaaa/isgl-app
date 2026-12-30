@@ -62,12 +62,13 @@ describe('who is parked', () => {
     expect(night).toBeLessThan(2.6);
   });
 
-  it('has two spots facing the masjid, two side-on behind each other and two beside it', () => {
+  it('has two spots facing the masjid, two side-on behind each other and a slanted row beside it', () => {
     expect(SPOTS.map((s) => s.way ?? 'facing')).toEqual([
       'facing',
       'facing',
       'across',
       'across',
+      'beside',
       'beside',
       'beside',
     ]);
@@ -82,6 +83,25 @@ describe('who is parked', () => {
       const ys = lot.filter((p) => p.way === 'across').map((p) => p.y);
       expect(ys).toEqual([...ys].sort((m, n) => m - n));
     }
+  });
+
+  it('slants the cars beside the masjid towards it, in a row that ends behind its front wall', () => {
+    const row = SPOTS.filter((s) => s.way === 'beside');
+    const boxes = row.map((spot) => {
+      const lot = [{ ...spot, car: COMMUNITY[5]! }];
+      const [svg] = drawCars({ lot, street: [] }, LOOK, VANISH);
+      const at = [...svg!.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => [+m[1]!, +m[2]!] as const);
+      return { left: Math.min(...at.map(([x]) => x)), foot: Math.max(...at.map(([, y]) => y)), at };
+    });
+    for (const { left, foot, at } of boxes) {
+      expect(left).toBeGreaterThan(377); // clear of the building
+      // The nearest point is the back bumper, right of the nose.
+      expect(at.find(([, y]) => y === foot)![0]).toBeGreaterThan(left + 4);
+    }
+    const feet = boxes.map((b) => b.foot);
+    expect(feet).toEqual([...feet].sort((a, b) => b - a));
+    expect(feet[0]).toBeGreaterThan(190);
+    expect(feet.at(-1)).toBeLessThan(180);
   });
 
   it('keeps cars in their places while others come and go', () => {

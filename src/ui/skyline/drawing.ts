@@ -2,7 +2,7 @@ import type { Crowd } from '../../domain/crowd';
 import type { SkyPhase } from '../theme';
 import { makeBrush, n, n2 } from './brush';
 import { drawFarCampus, drawHonors, drawNeighbours, VANISH } from './campus';
-import { drawCars, FRONT_WAY, park, SIDE_WAY, YELLOW } from './cars';
+import { drawCars, FRONT_WAY, park, SIDE_WAY, SLANTED_LINES, YELLOW } from './cars';
 import { GLOW, LOOKS } from './colors';
 import { drawMasjid } from './masjid';
 
@@ -30,7 +30,7 @@ import { drawMasjid } from './masjid';
  */
 
 /** The drawing is laid out for a phone this wide, and grows until GROW_TO on wider screens. */
-const ART_WIDTH = 430;
+const ART_WIDTH = 440;
 const GROW_TO = 560;
 /** Where the lawn meets the sidewalk, and how much street shows above the tab bar. */
 const STREET_Y = 203;
@@ -132,6 +132,7 @@ export function skylineLayers({
         `M${a - YELLOW} 209.8H${a - 4}L${a} 213.2H${a - YELLOW}zM${b + YELLOW} 209.8H${b + 4}L${b} 213.2H${b + YELLOW}z`,
     )
     .join('');
+  const signs = [199, 447];
   const balusters = Array.from({ length: 15 }, (_, i) => `M${73.5 + i * 4} 169V180`).join('');
 
   const parts = [
@@ -152,11 +153,11 @@ export function skylineLayers({
       'M138 178.500H217.500V181H346L353 199.5H310Q300 199.7 294 203H212Q192 190 138 184z',
       concrete,
     ),
-    // Up the building's east side: more parking, then the alley.
-    fill('M378 177H394L409 203H388L378 188z', concrete),
-    fill('M394 170H401L422 203H409z', c.road),
+    // Back along the building's east side: slanted parking, then the alley.
+    fill('M378 170.500H397.500L411 203H383L378 196z', concrete),
+    fill('M397.500 170H407L430 203H411z', c.road),
     stroke(
-      'M346 181.500L353 199.5H310Q300 199.7 294 203M378 188L388 203M394 170L409 203',
+      'M346 181.500L353 199.5H310Q300 199.7 294 203M378 180V196L383 203M397.500 170.5L411 203',
       c.line,
       0.6,
       'opacity="0.45"',
@@ -171,7 +172,7 @@ export function skylineLayers({
       : stroke(
           'M214 183L207.5 196M233.500 183L234.5 196M253 183L261.5 196' +
             'M297 183L300 198.500H349L344 183M298.400 189.500H346' +
-            'M383 187H400M387 198.500H405',
+            SLANTED_LINES,
           c.lane,
           1,
         ),
@@ -379,12 +380,13 @@ export function skylineLayers({
 
     // Green parking signs by both ways in, and the stop sign on the corner of Russell Street.
     // The corner itself is out of a phone's sight, so there the sign stands at the picture's edge.
-    ...[199, 437].map(
-      (x) =>
-        stroke(`M${x} 208.500V184`, c.iron, 1) +
-        shape(rect(x - 2.8, 179, 5.6, 8.5), c.parking) +
-        shape(rect(x - 2.2, 188.4, 4.4, 3.4), c.sign) +
-        stroke(`M${x - 0.9} 185.600V181H${x + 0.9}V183.400H${x - 0.9}`, c.sign, 0.8),
+    stroke(signs.map((x) => `M${x} 208.500V184`).join(''), c.iron, 1),
+    shape(signs.map((x) => rect(x - 2.8, 179, 5.6, 8.5)).join(''), c.parking),
+    shape(signs.map((x) => rect(x - 2.2, 188.4, 4.4, 3.4)).join(''), c.sign),
+    stroke(
+      signs.map((x) => `M${x - 0.9} 185.600V181H${x + 0.9}V183.400H${x - 0.9}`).join(''),
+      c.sign,
+      0.8,
     ),
     `<g transform="translate(${left < -90 ? -80 : 9} 172)">`,
     stroke('M0 36.500V0', c.iron, 1.5),
