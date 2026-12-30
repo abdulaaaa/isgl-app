@@ -205,7 +205,8 @@ export function skylineLayers({
 
   const treesBehind = [
     ...wideTrees,
-    // The blossom tree: many stems from one foot, and as tall as the gazebo.
+    // The blossom tree: many stems from one foot, and wider than the gazebo's dome is tall.
+    `<g transform="translate(5.1 28) scale(0.85)">`,
     stroke(
       'M32.500 187Q28 170 10 152M33 187Q31 168 20 144M34 187Q33 165 32 138M35 187Q38 166 46 142M35.500 187Q43 168 57 149' +
         (snow
@@ -226,6 +227,7 @@ export function skylineLayers({
           ],
           c.blossom,
         ),
+    '</g>',
     ...PINES.map(([x, s]) => pine(x, 181, s)),
     shade(PINES.map(([x, s]) => pineShade(x, 181, s)).join('')),
   ];
@@ -456,14 +458,17 @@ export function skylineLayers({
 
     // The big tree by the masjid's corner. Bare while it snows.
     shade('M368 191.500H377L390 193.500Q380 195 366 193z', 0.9),
-    shape(
+    `<g transform="translate(74.4 38.500) scale(0.8)">`,
+    fill(
       'M367.500 192.500Q370.4 182 370 148H374Q373.8 182 377.300 192.500Q372 191 367.500 192.500z',
       c.bark,
     ),
     stroke(
-      'M372 158Q373 120 371 88M372 156Q362 134 350 122M372 154Q386 132 394 112' +
+      'M372 158Q373 120 371 88M372 154Q386 132 394 112' +
         'M372 130Q362 112 358 90M372 122Q382 104 386 84' +
-        (snow ? '' : 'M371 88L372 66M358 90L351 82M386 84L395 80M350 122L333 118M394 112L405 108'),
+        (snow
+          ? 'M372 156Q362 134 350 122'
+          : 'M371 88L372 66M358 90L355 82M386 84L395 80M394 112L405 108'),
       c.bark,
       2.4,
     ),
@@ -492,14 +497,14 @@ export function skylineLayers({
       : crown(
           [
             [372, 71, 24, 13],
-            [346, 91, 17, 10],
+            [353, 86, 14, 8],
             [400, 90, 17, 10],
             [374, 96, 13, 7],
-            [332, 120, 12, 7],
             [407, 114, 14, 8],
           ],
           c.tree,
         ),
+    '</g>',
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     ...drawCars(
       park(cars, crowd, left, right),

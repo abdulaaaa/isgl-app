@@ -135,7 +135,7 @@ describe('skylineLayers', () => {
           ),
       ),
     );
-    expect(crowns.map((puffs) => puffs.length).sort()).toEqual([3, 5, 6]);
+    expect(crowns.map((puffs) => puffs.length).sort()).toEqual([3, 5, 5]);
     for (const room of crowns.flat()) expect(room).toBeGreaterThan(1);
   });
 

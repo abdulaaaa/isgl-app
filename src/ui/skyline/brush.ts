@@ -58,12 +58,12 @@ export function makeBrush(look: Look, snow: boolean) {
           color,
           Number(n(size * 0.8)),
         ));
-  /** A storybook crown: a few cloud-shaped puffs, with branches and sky showing between them. */
+  /** A quiet storybook crown without outlines, so the masjid stands out: a few cloud-shaped puffs, with branches and sky showing between them. */
   const crown = (puffs: [x: number, y: number, half: number, up: number][], color: string) => {
     const each = (draw: (x: number, y: number, a: number, h: number) => string) =>
       puffs.map((p) => draw(...p)).join('');
     return (
-      shape(
+      fill(
         each((x, y, a, h) => {
           const [small, big] = [n(a * 0.42), n(a * 0.55)];
           return `M${x - a} ${y}a${small} ${small} 0 0 1 ${n(a / 2)} ${n(-h)}a${big} ${big} 0 0 1 ${a} 0a${small} ${small} 0 0 1 ${n(a / 2)} ${n(h)}q${-a} ${n(h * 0.9)} ${-2 * a} 0z`;
@@ -75,7 +75,7 @@ export function makeBrush(look: Look, snow: boolean) {
           (x, y, a, h) =>
             `M${x + a} ${y}q${-a} ${n(h * 0.9)} ${-2 * a} 0q${a} ${n(h * 0.2)} ${2 * a} 0z`,
         ),
-        0.7,
+        0.3,
       )
     );
   };
