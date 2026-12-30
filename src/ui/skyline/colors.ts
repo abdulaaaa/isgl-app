@@ -13,6 +13,7 @@ type Colors = {
   domeLight: string;
   crescent: string;
   wood: string;
+  bark: string;
   window: string;
   door: string;
   lawn: string;
@@ -31,6 +32,8 @@ type Colors = {
   porch: string;
   iron: string;
   notice: string;
+  stop: string;
+  parking: string;
   yellow: string;
   pink: string;
   /** Neighbours are paler and have no outlines, so the masjid stands out. */
@@ -61,12 +64,13 @@ export const COLORS: Record<Look, Colors> = {
     domeLight: '#4B8F77',
     crescent: '#2F6F5A',
     wood: '#A98256',
+    bark: '#8F776C',
     window: '#40566F',
     door: '#8A5A33',
     lawn: '#8DB57C',
     lawnFar: '#A9C997',
     far: '#A9C3D6',
-    tree: '#6E9C62',
+    tree: '#94B588',
     pine: '#3F6E55',
     sidewalk: '#E3E6E8',
     road: '#B3BCC6',
@@ -78,6 +82,8 @@ export const COLORS: Record<Look, Colors> = {
     porch: '#C9A874',
     iron: '#1F2937',
     notice: '#BFDCEB',
+    stop: '#C62F35',
+    parking: '#3F9E57',
     yellow: '#E8B93A',
     pink: '#C45FA5',
     hall: '#C29A8C',
@@ -87,7 +93,7 @@ export const COLORS: Record<Look, Colors> = {
     house: '#EDF0F2',
     houseRoof: '#A3ADB9',
     leaves: '#9CBD90',
-    blossom: '#E7A9C4',
+    blossom: '#E2BECD',
     shade: '#14183A',
     depth: 0.3,
     light: '#FFFFFF',
@@ -103,12 +109,13 @@ export const COLORS: Record<Look, Colors> = {
     domeLight: '#4C7C68',
     crescent: '#2B5A50',
     wood: '#8B6146',
+    bark: '#8C6E6A',
     window: '#FFD27A',
     door: '#6E4330',
     lawn: '#8A8A62',
     lawnFar: '#A9A074',
     far: '#D49A92',
-    tree: '#A8623F',
+    tree: '#A98663',
     pine: '#3C5148',
     sidewalk: '#EBCDB9',
     road: '#B8979A',
@@ -120,6 +127,8 @@ export const COLORS: Record<Look, Colors> = {
     porch: '#B98457',
     iron: '#2B2136',
     notice: '#D9C6BE',
+    stop: '#B23A36',
+    parking: '#568A4E',
     yellow: '#D99A35',
     pink: '#A84F7E',
     hall: '#B97C6B',
@@ -129,7 +138,7 @@ export const COLORS: Record<Look, Colors> = {
     house: '#EED2C0',
     houseRoof: '#9B828D',
     leaves: '#B08A62',
-    blossom: '#D88C98',
+    blossom: '#D3A3A4',
     shade: '#2A0F33',
     depth: 0.34,
     light: '#FFE3B0',
@@ -145,12 +154,13 @@ export const COLORS: Record<Look, Colors> = {
     domeLight: '#357070',
     crescent: '#FFE3A3',
     wood: '#4C3F52',
+    bark: '#454A70',
     window: '#FFCF73',
     door: '#5A3B3C',
     lawn: '#16283F',
     lawnFar: '#1C3249',
     far: '#24315C',
-    tree: '#20394A',
+    tree: '#1D3247',
     pine: '#142A38',
     sidewalk: '#3A4368',
     road: '#1B2346',
@@ -162,6 +172,8 @@ export const COLORS: Record<Look, Colors> = {
     porch: '#5C4A50',
     iron: '#0A1022',
     notice: '#50648C',
+    stop: '#8A3348',
+    parking: '#2C6155',
     yellow: '#7D6A48',
     pink: '#5F4468',
     hall: '#2D2B4E',
@@ -171,7 +183,7 @@ export const COLORS: Record<Look, Colors> = {
     house: '#37426B',
     houseRoof: '#232D56',
     leaves: '#1D3049',
-    blossom: '#5C4670',
+    blossom: '#473E60',
     shade: '#060A1E',
     depth: 0.42,
     light: '#9FB2EC',

@@ -11,10 +11,10 @@ export function makeBrush(look: Look, snow: boolean) {
   const c = COLORS[look];
   const ink = `stroke="${c.line}" stroke-width="0.9"`;
   const fill = (d: string, color: string, extra = '') =>
-    `<path d="${d}" fill="${color}" ${extra}/>`;
+    `<path d="${d}" fill="${color}"${extra && ` ${extra}`}/>`;
   const shape = (d: string, color: string) => fill(d, color, ink);
   const stroke = (d: string, color: string, size: number, extra = '') =>
-    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${size}" ${extra}/>`;
+    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${size}"${extra && ` ${extra}`}/>`;
   const shade = (d: string, level = 1) => fill(d, c.shade, `opacity="${n2(c.depth * level)}"`);
   const light = (d: string, level: number) =>
     fill(d, c.light, `opacity="${n2(look === 'night' ? level / 2 : level)}"`);
@@ -22,8 +22,6 @@ export function makeBrush(look: Look, snow: boolean) {
     c.lights
       ? `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#glow)" opacity="${c.lights * level}"/>`
       : '';
-  const lamp = (x: number, y: number, r: number) =>
-    `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.lamp}" ${ink}/>`;
   const pine = (x: number, y: number, s: number) =>
     shape(
       `M${x - 6 * s} ${y}Q${x - 4 * s} ${y - 16 * s} ${x} ${y - 24 * s}Q${x + 4 * s} ${y - 16 * s} ${x + 6 * s} ${y}z`,
@@ -60,6 +58,27 @@ export function makeBrush(look: Look, snow: boolean) {
           color,
           Number(n(size * 0.8)),
         ));
+  /** A quiet storybook crown without outlines, so the masjid stands out: a few cloud-shaped puffs, with branches and sky showing between them. */
+  const crown = (puffs: [x: number, y: number, half: number, up: number][], color: string) => {
+    const each = (draw: (x: number, y: number, a: number, h: number) => string) =>
+      puffs.map((p) => draw(...p)).join('');
+    return (
+      fill(
+        each((x, y, a, h) => {
+          const [small, big] = [n(a * 0.42), n(a * 0.55)];
+          return `M${x - a} ${y}a${small} ${small} 0 0 1 ${n(a / 2)} ${n(-h)}a${big} ${big} 0 0 1 ${a} 0a${small} ${small} 0 0 1 ${n(a / 2)} ${n(h)}q${-a} ${n(h * 0.9)} ${-2 * a} 0z`;
+        }),
+        color,
+      ) +
+      shade(
+        each(
+          (x, y, a, h) =>
+            `M${x + a} ${y}q${-a} ${n(h * 0.9)} ${-2 * a} 0q${a} ${n(h * 0.2)} ${2 * a} 0z`,
+        ),
+        0.3,
+      )
+    );
+  };
   const roofOf = (color: string) => (snow ? c.snow : color);
   return {
     look,
@@ -72,13 +91,13 @@ export function makeBrush(look: Look, snow: boolean) {
     shade,
     light,
     glow,
-    lamp,
     pine,
     pineShade,
     rect,
     dots,
     windowRow,
     farTree,
+    crown,
     roofOf,
   };
 }

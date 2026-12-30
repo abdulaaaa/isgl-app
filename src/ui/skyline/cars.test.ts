@@ -4,9 +4,12 @@ import {
   CHANCE,
   COMMUNITY,
   drawCars,
-  DRIVEWAY,
+  FRONT_WAY,
   park,
+  RESERVED,
   type Parked,
+  SIDE_WAY,
+  SPOTS,
   STREET_SIZE,
 } from './cars';
 import type { Crowd } from '../../domain/crowd';
@@ -60,6 +63,50 @@ describe('who is parked', () => {
     expect(night).toBeLessThan(2.6);
   });
 
+  it('has two spots facing the masjid, two side-on behind each other and a slanted row beside it', () => {
+    expect(SPOTS.map((s) => s.way ?? 'facing')).toEqual([
+      'facing',
+      'facing',
+      'across',
+      'across',
+      'beside',
+      'beside',
+      'beside',
+    ]);
+    // The side-on pair is stacked: level with each other, one nearer the street.
+    const [, , a, b] = SPOTS;
+    expect(b!.x).toBe(a!.x);
+    expect(b!.y - a!.y).toBeGreaterThan(7);
+    // Even the longest car there stays clear of the way in.
+    expect(b!.x - 50.5 * 0.79).toBeGreaterThan(FRONT_WAY.to);
+    // The nearer one is drawn last, over the other.
+    for (const { lot } of visits) {
+      const ys = lot.filter((p) => p.way === 'across').map((p) => p.y);
+      expect(ys).toEqual([...ys].sort((m, n) => m - n));
+    }
+  });
+
+  it('slants the cars beside the masjid towards it, from its front corner to the back', () => {
+    const row = SPOTS.filter((s) => s.way === 'beside');
+    const boxes = row.map((spot) => {
+      const lot = [{ ...spot, car: COMMUNITY[5]! }];
+      const [svg] = drawCars({ lot, street: [] }, LOOK, VANISH);
+      const at = [...svg!.matchAll(/[ML]([\d.]+) ([\d.]+)/g)].map((m) => [+m[1]!, +m[2]!] as const);
+      return { left: Math.min(...at.map(([x]) => x)), foot: Math.max(...at.map(([, y]) => y)), at };
+    });
+    for (const { left, foot, at } of boxes) {
+      expect(left).toBeGreaterThan(377); // clear of the building
+      // The nearest point is the back bumper, right of the nose.
+      expect(at.find(([, y]) => y === foot)![0]).toBeGreaterThan(left + 4);
+    }
+    const feet = boxes.map((b) => b.foot);
+    expect(feet).toEqual([...feet].sort((a, b) => b - a));
+    // The masjid's front wall stands on 178: the first car's nose is level with it.
+    const nose = boxes[0]!.at.filter(([x]) => x < boxes[0]!.left + 1).map(([, y]) => y);
+    expect(Math.abs(Math.max(...nose) - 180)).toBeLessThan(4);
+    expect(feet.at(-1)).toBeLessThan(177);
+  });
+
   it('keeps cars in their places while others come and go', () => {
     for (let seed = 0; seed < 200; seed++) {
       const busy = park(seed, 'full', 0, 390);
@@ -69,8 +116,21 @@ describe('who is parked', () => {
     }
   });
 
-  it('parks everyone somewhere else each time', () => {
-    for (const car of COMMUNITY) {
+  it('always has the green RAV4, and nobody else, in the first spot beside the masjid', () => {
+    expect(RESERVED.car.color).toBe('#62604A');
+    expect(RESERVED.spot).toBe(SPOTS.find((s) => s.way === 'beside'));
+    for (const crowd of Object.keys(CHANCE) as Crowd[]) {
+      for (let seed = 0; seed < 500; seed++) {
+        const { lot, street } = park(seed, crowd, -655, 1045);
+        const there = lot.filter((p) => p.way === 'beside' && p.back === RESERVED.spot.back);
+        expect(there).toEqual([{ ...RESERVED.spot, car: RESERVED.car }]);
+        expect(all({ lot, street }).filter((car) => car === RESERVED.car)).toHaveLength(1);
+      }
+    }
+  });
+
+  it('parks everyone else somewhere else each time', () => {
+    for (const car of COMMUNITY.filter((c) => c !== RESERVED.car)) {
       const lots = visits.filter((v) => v.lot.some((p) => p.car === car)).length;
       expect(lots).toBeGreaterThan(300);
       expect(lots).toBeLessThan(2400);
@@ -83,15 +143,21 @@ describe('who is parked', () => {
   ])('never overlaps two cars or runs off the curb on %s', (_, left, right) => {
     for (let seed = 0; seed < 1000; seed++) {
       const { lot, street } = park(seed, 'full', left, right);
-      expect(new Set(lot.map((p) => p.x)).size).toBe(lot.length);
+      const spots = lot.map((p) =>
+        SPOTS.findIndex((s) => s.x === p.x && s.back === p.back && p.y >= s.y && p.y <= s.y + 1),
+      );
+      expect(spots).not.toContain(-1);
+      expect(new Set(spots).size).toBe(lot.length);
       const row = [...street].sort((a, b) => a.x - b.x);
       let free = Math.max(left, -84);
       for (const { car, x } of row) {
         expect(x).toBeGreaterThanOrEqual(free);
         const end = x + car.length * STREET_SIZE;
         free = end + 4.5;
-        // The way into the lot stays open.
-        expect(end < DRIVEWAY.from || x > DRIVEWAY.to).toBe(true);
+        // The ways in, and the yellow curbs beside them, stay open.
+        for (const { from, to } of [FRONT_WAY, SIDE_WAY]) {
+          expect(end < from - 14 || x > to + 14).toBe(true);
+        }
         // The community's cars stay where a phone can see them.
         if (known.has(car)) {
           expect(x).toBeGreaterThanOrEqual(0);
@@ -114,12 +180,24 @@ describe('drawing the cars', () => {
 
   it('points the cars in the lot at the masjid, clear of its wall', () => {
     for (const v of visits.slice(0, 200)) {
-      drawCars({ ...v, street: [] }, LOOK, VANISH).forEach((svg, i) => {
+      const lot = v.lot.filter((p) => !p.way);
+      drawCars({ lot, street: [] }, LOOK, VANISH).forEach((svg, i) => {
         const ys = [...svg.matchAll(/[ML][\d.]+ ([\d.]+)/g)].map((m) => Number(m[1]));
-        expect(Math.max(...ys)).toBeCloseTo(v.lot[i]!.y, 1); // the back bumper is nearest
+        expect(Math.max(...ys)).toBeCloseTo(lot[i]!.y, 1); // the back bumper is nearest
         expect(Math.min(...ys)).toBeGreaterThan(174);
       });
     }
+  });
+
+  it('stands the cars facing the masjid straight and level', () => {
+    const lot = SPOTS.filter((s) => !s.way).map((s) => ({ ...s, car: COMMUNITY[4]! }));
+    expect(new Set(lot.map((p) => p.y)).size).toBe(1);
+    drawCars({ lot, street: [] }, LOOK, VANISH).forEach((svg, i) => {
+      const xs = [...svg.matchAll(/[ML]([\d.]+) [\d.]+/g)].map((m) => Number(m[1]));
+      // Its nose doesn't reach out past its own back on either side, but for the shadow.
+      expect(Math.min(...xs)).toBeGreaterThan(lot[i]!.x - 8.5);
+      expect(Math.max(...xs)).toBeLessThan(lot[i]!.x + 10.5);
+    });
   });
 
   it('darkens the paint at night and puts snow on the roofs', () => {
