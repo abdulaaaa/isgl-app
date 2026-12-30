@@ -1,3 +1,5 @@
+import { DEFAULT_CONTENT } from '../../shared/content';
+import { withSchoolDhuhr } from '../../shared/school';
 import { MASJID } from '../config/masjid';
 import { resolveDay } from '../domain/time';
 import type { ResolvedDay } from '../domain/types';
@@ -135,5 +137,37 @@ describe('revisions', () => {
         'Sun, Dec 13: Fajr Iqamah 7:05 AM → 7:15 AM · and 2 more',
     );
     expect(revisionNotice(revs.slice(0, 1)).title).toBe('ISGL updated a prayer time');
+  });
+});
+
+describe('Sunday School', () => {
+  // Dec 6 and 13 are Sundays with school.
+  const usual = decDays;
+  const days = decDayDocs.map((d) =>
+    resolveDay(withSchoolDhuhr(d, DEFAULT_CONTENT.school), MASJID.timeZone),
+  );
+
+  it('is given as the reason the evening before, and Monday says nothing', () => {
+    const changes = findDayChanges(days);
+    const sunday = changes.find((c) => c.date === '2026-12-13')!;
+    expect(sunday.changes).toEqual([
+      { name: 'Dhuhr Iqamah', from: '13:30', to: '14:10', why: 'due to Sunday School' },
+    ]);
+    expect(headsUpFor(sunday).body).toBe(
+      'Dhuhr Iqamah 1:30 PM → 2:10 PM due to Sunday School · ISGL',
+    );
+    expect(changes.some((c) => c.date === '2026-12-14')).toBe(false);
+  });
+
+  it('is given as the reason when a time already seen moves for it', () => {
+    const revs = diffSnapshots(
+      snapshotTimes(usual, '2026-12-10'),
+      snapshotTimes(days, '2026-12-10'),
+      '2026-12-10',
+    );
+    expect(revs).toHaveLength(1);
+    expect(revisionNotice(revs).body).toBe(
+      'Sun, Dec 13: Dhuhr Iqamah 1:30 PM → 2:10 PM due to Sunday School',
+    );
   });
 });

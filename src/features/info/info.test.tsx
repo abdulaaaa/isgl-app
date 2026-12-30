@@ -122,19 +122,20 @@ describe('what opens', () => {
   });
 
   it('shows only the school dates there are', async () => {
-    const fall = { ...DEFAULT_CONTENT.school.fall, starts: '2026-09-13', ends: '2026-12-15' };
+    const { fall } = DEFAULT_CONTENT.school;
+    const spring = { ...fall, starts: '', ends: '' };
     await show(
       <InfoContent page="school" />,
-      publish({ school: { ...DEFAULT_CONTENT.school, fall } }),
+      publish({ school: { ...DEFAULT_CONTENT.school, fall, spring } }),
     );
     await screen.findByText('Sep 13, 2026 to Dec 15, 2026');
     expect(screen.queryByText('Spring')).toBeNull();
   });
 
-  it('sends people to ISGL\u2019s own page for the school\u2019s dates and fees', async () => {
+  it('shows this year\u2019s dates, and sends people to ISGL\u2019s own page to register', async () => {
     await show(<InfoContent page="school" />);
-    await screen.findByText('Every Sunday at the masjid');
-    expect(screen.queryByText(/20\d\d/)).toBeNull();
+    await screen.findByText('Sundays 10:45 AM \u2013 2:00 PM');
+    expect(screen.getByText('Jan 11, 2027 to May 5, 2027')).toBeTruthy();
     expect(screen.getByText('Email ieb@masjidisgl.org')).toBeTruthy();
     await press('Dates, fees and registration');
     expect(open).toHaveBeenCalledWith('https://www.masjidisgl.org/ieb');
@@ -216,12 +217,12 @@ describe('ways in', () => {
     await show(<InfoRows />);
     const row = await screen.findByRole('button', { name: 'Sunday School' });
     expect(row).toBeCollapsed();
-    expect(screen.queryByText('Every Sunday at the masjid')).toBeNull();
+    expect(screen.queryByText('Sundays 10:45 AM \u2013 2:00 PM')).toBeNull();
     await fireEvent.press(row);
     expect(row).toBeExpanded();
-    await screen.findByText('Every Sunday at the masjid');
+    await screen.findByText('Sundays 10:45 AM \u2013 2:00 PM');
     await fireEvent.press(row);
-    expect(screen.queryByText('Every Sunday at the masjid')).toBeNull();
+    expect(screen.queryByText('Sundays 10:45 AM \u2013 2:00 PM')).toBeNull();
   });
 
   it('opens what a link asked for, once', async () => {

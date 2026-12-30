@@ -1,3 +1,5 @@
+import { DEFAULT_CONTENT } from '../../shared/content';
+import { withSchoolDhuhr } from '../../shared/school';
 import { decMonth } from '../notifications/fixtures.testutil';
 import {
   buildPrayerCalendar,
@@ -167,4 +169,19 @@ describe('feed options', () => {
     expect(new URL(l.google).searchParams.get('cid')).toBe(l.webcal);
     expect(new URL(l.outlook).searchParams.get('url')).toBe(l.https);
   });
+});
+
+it('gives Sunday School as the reason for a later Dhuhr, and Monday is no change', () => {
+  const days = decMonth.days.map((d) => withSchoolDhuhr(d, DEFAULT_CONTENT.school));
+  const ev = events(
+    buildPrayerCalendar({
+      months: [{ ...decMonth, days }],
+      options: { ...defaultCalendarFeedOptions(), minutesBefore: 0 },
+      now: NOW,
+    }),
+  );
+  const dhuhr = (date: string) => ev.find((e) => e.UID === uid(date, 'dhuhr'))!;
+  expect(dhuhr('2026-12-13').DTSTART).toBe('20261213T191000Z');
+  expect(dhuhr('2026-12-13').DESCRIPTION).toContain('Iqamah 2:10 PM due to Sunday School');
+  expect(dhuhr('2026-12-14').DESCRIPTION).not.toContain('changed');
 });

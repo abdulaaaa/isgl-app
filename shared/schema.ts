@@ -53,6 +53,8 @@ export const DayScheduleDocSchema = z.object({
     maghrib: WallTimeSchema,
     isha: WallTimeSchema,
   }),
+  /** The Dhuhr iqamah is later than usual because of Sunday School. */
+  dhuhrForSchool: z.literal(true).optional(),
   /**
    * Current Jumu'ah congregations; applies on Fridays only. `khateeb` comes from ISGL's Khutbah
    * schedule sheet: a name, null when the sheet has none, or absent in docs written before it.

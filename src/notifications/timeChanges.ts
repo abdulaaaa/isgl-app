@@ -5,6 +5,7 @@
 //    so it arrives with the app closed.
 // 2. Revision: ISGL edits a time that was already published (say next Tuesday's Isha). The app
 //    remembers the times it last saw and says so when a fresh read differs.
+import { DUE_TO_SCHOOL } from '../../shared/school';
 import { MASJID } from '../config/masjid';
 import { addLocalDays, wallTimeToInstant } from '../domain/time';
 import { isNotableShift } from '../domain/timeShift';
@@ -27,6 +28,8 @@ export interface TimeChange {
   name: string;
   from: string;
   to: string;
+  /** "due to Sunday School", when that is why. */
+  why?: string;
 }
 
 export interface DayChanges {
@@ -65,9 +68,15 @@ export function findDayChanges(days: ResolvedDay[]): DayChanges[] {
   const out: DayChanges[] = [];
   for (const day of days) {
     const changes: TimeChange[] = [];
-    const prev = byDate.get(addLocalDays(day.date, -1));
-    if (prev) {
+    const yesterday = byDate.get(addLocalDays(day.date, -1));
+    if (yesterday) {
       for (const p of PRAYER_NAMES) {
+        // After Sunday School, Monday's Dhuhr only goes back to what Saturday's was.
+        const prev =
+          p === 'dhuhr' && yesterday.dhuhrForSchool
+            ? byDate.get(addLocalDays(day.date, -2))
+            : yesterday;
+        if (!prev) continue;
         // On Fridays Dhuhr is replaced by Jumu'ah, and Saturday's Dhuhr is compared with it.
         if (p === 'dhuhr' && (day.isFriday || prev.isFriday)) continue;
         const a = prev.iqamah[p];
@@ -75,7 +84,9 @@ export function findDayChanges(days: ResolvedDay[]): DayChanges[] {
         if (!a || !b) continue;
         const from = wallOf(a);
         const to = wallOf(b);
-        if (isNotableShift(from, to)) changes.push({ name: `${PRAYER_LABEL[p]} Iqamah`, from, to });
+        if (!isNotableShift(from, to)) continue;
+        const why = p === 'dhuhr' && day.dhuhrForSchool ? { why: DUE_TO_SCHOOL } : {};
+        changes.push({ name: `${PRAYER_LABEL[p]} Iqamah`, from, to, ...why });
       }
     }
     if (day.isFriday && day.jumuah.length > 0) {
@@ -95,7 +106,8 @@ export function findDayChanges(days: ResolvedDay[]): DayChanges[] {
   return out;
 }
 
-const describe = (c: TimeChange) => `${c.name} ${to12h(c.from)} → ${to12h(c.to)}`;
+const describe = (c: TimeChange) =>
+  `${c.name} ${to12h(c.from)} → ${to12h(c.to)}${c.why ? ` ${c.why}` : ''}`;
 
 export function headsUpFor(dc: DayChanges): { fireAt: Date; title: string; body: string } {
   const only = dc.changes.length === 1 ? dc.changes[0] : undefined;
@@ -108,7 +120,10 @@ export function headsUpFor(dc: DayChanges): { fireAt: Date; title: string; body:
 
 // --- Revisions ---------------------------------------------------------------------------------
 
-/** Times as last seen, by date: prayer -> "HH:mm" (Iqamah), plus "jumuah" -> "13:30,14:30". */
+/**
+ * Times as last seen, by date: prayer -> "HH:mm" (Iqamah), plus "jumuah" -> "13:30,14:30" and
+ * "dhuhrWhy" -> the reason for an unusual Dhuhr.
+ */
 export type TimesSnapshot = Record<string, Record<string, string>>;
 
 export function snapshotTimes(days: ResolvedDay[], fromDate: string): TimesSnapshot {
@@ -120,6 +135,7 @@ export function snapshotTimes(days: ResolvedDay[], fromDate: string): TimesSnaps
       const at = d.iqamah[p];
       if (at) row[p] = wallOf(at);
     }
+    if (d.dhuhrForSchool) row.dhuhrWhy = DUE_TO_SCHOOL;
     if (d.jumuah.length > 0) row.jumuah = jumuahKey(d);
     snap[d.date] = row;
   }
@@ -140,7 +156,8 @@ export function diffSnapshots(prev: TimesSnapshot, next: TimesSnapshot, today: s
     if (!a || !b) continue;
     for (const p of PRAYER_NAMES) {
       if (a[p] && b[p] && isNotableShift(a[p]!, b[p]!)) {
-        out.push({ date, name: `${PRAYER_LABEL[p]} Iqamah`, from: a[p]!, to: b[p]! });
+        const why = p === 'dhuhr' && b.dhuhrWhy ? { why: b.dhuhrWhy } : {};
+        out.push({ date, name: `${PRAYER_LABEL[p]} Iqamah`, from: a[p]!, to: b[p]!, ...why });
       }
     }
     if (a.jumuah && b.jumuah && a.jumuah !== b.jumuah) {

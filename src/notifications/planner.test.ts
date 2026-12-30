@@ -160,3 +160,21 @@ describe('planNotifications', () => {
     ).toBe(false);
   });
 });
+
+it('says why in the Dhuhr Iqamah reminder on a day with Sunday School', () => {
+  const days = decDays.map((d) =>
+    d.date === '2026-12-13'
+      ? { ...d, iqamah: { ...d.iqamah, dhuhr: at(d.date, '14:10') }, dhuhrForSchool: true as const }
+      : d,
+  );
+  const plan = planNotifications({
+    now: at('2026-12-12', '21:00'),
+    days,
+    extras: {},
+    settings: allOn(),
+  });
+  const dhuhr = plan.filter((p) => p.kind === 'iqamah' && p.id.includes('dhuhr'));
+  const body = (date: string) => dhuhr.find((p) => p.id.startsWith(date))!.body;
+  expect(body('2026-12-13')).toBe('Dhuhr Iqamah at 2:10 PM due to Sunday School · ISGL');
+  expect(body('2026-12-14')).not.toContain('School');
+});

@@ -109,3 +109,24 @@ describe('rowA11yLabel', () => {
     expect(at).toContain('Sunrise 8:09 AM');
   });
 });
+
+describe('Sunday School', () => {
+  const sunday = day('2026-12-13');
+  const school = {
+    ...sunday,
+    iqamah: { ...sunday.iqamah, dhuhr: '14:10' },
+    dhuhrForSchool: true as const,
+  };
+  const rows = buildMonthRows(
+    { days: [day('2026-12-12'), school, day('2026-12-14')] },
+    { todayDate: '2026-12-01', hijriOffset: 0 },
+  );
+
+  it('marks the Sunday as changed, not the Monday that goes back', () => {
+    expect(rows.map((r) => r.iqamahChanged)).toEqual([[], ['dhuhr'], []]);
+  });
+  it('is read out as the reason', () => {
+    expect(rowA11yLabel(rows[1]!, 'athan')).toContain('Dhuhr iqamah 2:10 PM due to Sunday School');
+    expect(rowA11yLabel(rows[2]!, 'athan')).not.toContain('School');
+  });
+});

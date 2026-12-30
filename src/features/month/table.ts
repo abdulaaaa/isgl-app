@@ -1,5 +1,6 @@
 // Pure helpers for the monthly timetable. No Date.now(): callers pass today's date.
 import type { DayScheduleDoc, MonthScheduleDoc } from '../../../shared/schema';
+import { DUE_TO_SCHOOL } from '../../../shared/school';
 import { hijriFor, type HijriDate } from '../../domain/hijri';
 import { weekdayOf } from '../../domain/time';
 import type { PrayerName } from '../../domain/types';
@@ -43,10 +44,14 @@ export interface MonthRow {
   athan: DayScheduleDoc['athan'];
   iqamah: DayScheduleDoc['iqamah'];
   jumuah: DayScheduleDoc['jumuah'];
+  dhuhrForSchool: boolean;
   isToday: boolean;
   isPast: boolean;
   isFriday: boolean;
-  /** Prayers whose iqamah differs from the previous day in the same month. */
+  /**
+   * Prayers whose iqamah differs from the previous day in the same month. The day after Sunday
+   * School, Dhuhr is compared with the day before it.
+   */
   iqamahChanged: PrayerName[];
 }
 
@@ -67,10 +72,11 @@ export function buildMonthRows(
   opts: { todayDate: string; hijriOffset: number },
 ): MonthRow[] {
   return doc.days.map((day, i) => {
-    const prev = i > 0 ? doc.days[i - 1]! : null;
-    const iqamahChanged = prev
-      ? PRAYER_ORDER.filter((p) => day.iqamah[p] !== null && day.iqamah[p] !== prev.iqamah[p])
-      : [];
+    const yesterday = doc.days[i - 1];
+    const iqamahChanged = PRAYER_ORDER.filter((p) => {
+      const prev = p === 'dhuhr' && yesterday?.dhuhrForSchool ? doc.days[i - 2] : yesterday;
+      return prev && day.iqamah[p] !== null && day.iqamah[p] !== prev.iqamah[p];
+    });
     const weekday = weekdayOf(day.date);
     return {
       date: day.date,
@@ -80,6 +86,7 @@ export function buildMonthRows(
       athan: day.athan,
       iqamah: day.iqamah,
       jumuah: weekday === 5 ? day.jumuah : [],
+      dhuhrForSchool: day.dhuhrForSchool === true,
       isToday: day.date === opts.todayDate,
       isPast: day.date < opts.todayDate,
       isFriday: weekday === 5,
@@ -137,6 +144,9 @@ export function rowA11yLabel(row: MonthRow, view: MonthView): string {
   }
   if (row.jumuah.length) {
     parts.push(`Jumu\u2019ah ${row.jumuah.map((j) => a11yTime(j.time)).join(' and ')}`);
+  }
+  if (row.dhuhrForSchool && row.iqamah.dhuhr) {
+    parts.push(`Dhuhr iqamah ${a11yTime(row.iqamah.dhuhr)} ${DUE_TO_SCHOOL}`);
   }
   if (view !== 'athan' && row.iqamahChanged.length) {
     parts.push(`Iqamah changes: ${row.iqamahChanged.map((p) => PRAYER_LABEL[p]).join(', ')}`);

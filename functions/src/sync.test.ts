@@ -1,3 +1,4 @@
+import { DEFAULT_CONTENT } from '../../shared/content';
 import { MemoryStore } from './scheduleStore.testutil';
 import { computeRange, firestoreStore, syncSchedules } from './sync';
 import { fetchTimings, MasjidalError, type RawTimingsResponse } from './masjidal';
@@ -474,5 +475,72 @@ describe('fetchTimings', () => {
       refuse(JSON.stringify({ message: 'Range too long\nfor msj_sk_SECRET' })),
     ).rejects.toThrow('Masjidal responded with HTTP 400: Range too long for [key]');
     await expect(refuse('<html>')).rejects.toThrow(/^Masjidal responded with HTTP 400$/);
+  });
+});
+
+describe('syncSchedules and Sunday School', () => {
+  const { school } = DEFAULT_CONTENT;
+  const run = (
+    store: MemoryStore,
+    readSchool: () => Promise<typeof school | null>,
+    raw?: RawTimingsResponse,
+  ) =>
+    syncSchedules({
+      now: NOW,
+      fetchTimings: async (range) => raw ?? fixtureForRange(range),
+      store,
+      log,
+      readSchool,
+    });
+  const dhuhr = (store: MemoryStore, d: number) => {
+    const day = store.months.get('2026-12')!.days[d - 1]!;
+    return [day.iqamah.dhuhr, day.dhuhrForSchool];
+  };
+
+  it('stores 2:10 PM, and why, on the Sundays with school only', async () => {
+    const store = new MemoryStore();
+    await run(store, async () => school);
+    expect(dhuhr(store, 6)).toEqual(['14:10', true]);
+    expect(dhuhr(store, 13)).toEqual(['14:10', true]);
+    expect(dhuhr(store, 14)).toEqual(['13:30', undefined]);
+    expect(dhuhr(store, 20)).toEqual(['13:30', undefined]); // winter break
+  });
+
+  it('goes back to the usual time when a lead changes the dates', async () => {
+    const store = new MemoryStore();
+    const fall = { ...school.fall, ends: '2026-12-31' };
+    await run(store, async () => ({ ...school, fall }));
+    expect(dhuhr(store, 27)).toEqual(['14:10', true]);
+    const res = await run(store, async () => school);
+    expect(res.changedMonths).toEqual(['2026-12']);
+    expect(dhuhr(store, 27)).toEqual(['13:30', undefined]);
+  });
+
+  it('keeps what is stored, and still updates the rest, when the dates cannot be read', async () => {
+    const store = new MemoryStore();
+    const fall = { ...school.fall, ends: '2026-12-31' };
+    await run(store, async () => ({ ...school, fall }));
+    const raw = loadFixture();
+    raw.data.timings[26]!.iqamah.isha = '8:00 PM';
+    await run(
+      store,
+      async () => {
+        throw new Error('offline');
+      },
+      raw,
+    );
+    expect(dhuhr(store, 27)).toEqual(['14:10', true]);
+    expect(store.months.get('2026-12')!.days[26]!.iqamah.isha).toBe('20:00');
+  });
+
+  it('keeps the reason with a stored time when that day arrives blank', async () => {
+    const store = new MemoryStore();
+    const fall = { ...school.fall, ends: '2026-12-31' };
+    await run(store, async () => ({ ...school, fall }));
+    const raw = loadFixture();
+    const { iqamah } = raw.data.timings[26]!;
+    for (const k of Object.keys(iqamah) as (keyof typeof iqamah)[]) iqamah[k] = 'N/A' as never;
+    await run(store, async () => ({ ...school, fall }), raw);
+    expect(dhuhr(store, 27)).toEqual(['14:10', true]);
   });
 });

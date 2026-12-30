@@ -1,4 +1,5 @@
 // Pure notification planner. No Date.now(): callers pass `now`.
+import { DUE_TO_SCHOOL } from '../../shared/school';
 import { MASJID } from '../config/masjid';
 import { buildTimeline } from '../domain/countdown';
 import type { PrayerEvent, ResolvedDay } from '../domain/types';
@@ -83,6 +84,7 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
   const sound = settings.sound !== 'silent';
   const real: PlannedNotification[] = [];
   const seenJumuahDates = new Set<string>();
+  const schoolDates = new Set(days.filter((d) => d.dhuhrForSchool).map((d) => d.date));
 
   for (const ev of events) {
     let lead: number | null = null;
@@ -138,13 +140,15 @@ export function planNotifications(input: PlanInput): PlannedNotification[] {
     const fireAt = new Date(ev.at.getTime() - lead * MINUTE_MS);
     if (fireAt.getTime() <= now.getTime()) continue;
 
+    const forSchool = kind === 'iqamah' && ev.prayer === 'dhuhr' && schoolDates.has(ev.localDate);
+    const why = forSchool ? ` ${DUE_TO_SCHOOL}` : '';
     // "Athan" is redundant once a lead is spoken: "Asr in 10 minutes".
     const display = kind === 'athan' && lead > 0 ? name.replace(/ Athan$/, '') : name;
     real.push({
       id: `${ev.id}:${lead}`,
       fireAt,
       title: titleFor(display, lead),
-      body: `${ev.label} at ${formatTime(ev.at)} · ${MASJID.shortName}`,
+      body: `${ev.label} at ${formatTime(ev.at)}${why} · ${MASJID.shortName}`,
       kind,
       sound,
       eventAt: ev.at,

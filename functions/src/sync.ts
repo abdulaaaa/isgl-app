@@ -8,6 +8,7 @@ import {
   type MonthScheduleDoc,
   type SyncMetaDoc,
 } from '../../shared/schema';
+import { withSchoolDhuhr, type SchoolTerms } from '../../shared/school';
 import type { RawTimingsResponse } from './masjidal';
 import { normalize } from './normalize';
 import type { KhateebMap } from './khateebs';
@@ -199,8 +200,20 @@ function carryOverIqamah(days: DayScheduleDoc[], existing: MonthScheduleDoc | nu
     return {
       ...day,
       iqamah: prev.iqamah,
+      ...(prev.dhuhrForSchool ? { dhuhrForSchool: true as const } : {}),
       jumuah: day.jumuah.length > 0 ? day.jumuah : prev.jumuah,
     };
+  });
+}
+
+/** Keeps the Dhuhr times Sunday School had already moved, when its dates could not be read. */
+function carryOverSchool(days: DayScheduleDoc[], existing: MonthScheduleDoc | null) {
+  const moved = new Map(
+    (existing?.days ?? []).filter((d) => d.dhuhrForSchool).map((d) => [d.date, d.iqamah.dhuhr]),
+  );
+  return days.map((day): DayScheduleDoc => {
+    const dhuhr = moved.get(day.date);
+    return dhuhr ? { ...day, iqamah: { ...day.iqamah, dhuhr }, dhuhrForSchool: true } : day;
   });
 }
 
@@ -210,6 +223,8 @@ export async function syncSchedules(deps: {
   store: ScheduleStore;
   log: Logger;
   fetchKhateebs?: () => Promise<KhateebMap>;
+  /** This year's Sunday School terms; null when its page is hidden. */
+  readSchool?: () => Promise<SchoolTerms | null>;
   clock?: () => Date;
 }): Promise<{ changedMonths: string[]; problems: string[] }> {
   const { now, store, log, clock = () => new Date() } = deps;
@@ -233,6 +248,14 @@ export async function syncSchedules(deps: {
       log.warn(`Khutbah sheet fetch failed, keeping stored khateebs: ${(e as Error).message}`);
     }
   }
+  let school: SchoolTerms | null = null;
+  let schoolKnown = true;
+  try {
+    school = (await deps.readSchool?.()) ?? null;
+  } catch (e) {
+    schoolKnown = false;
+    log.warn(`Sunday School dates not read, keeping stored times: ${(e as Error).message}`);
+  }
   const fetched = [...months.entries()].sort(([a], [b]) => a.localeCompare(b));
   const changedMonths = await store.transaction(async (tx) => {
     const state = await tx.getKhateebState();
@@ -245,6 +268,9 @@ export async function syncSchedules(deps: {
     fetched.forEach(([month, days], i) => {
       const existing = stored[i]!;
       let incoming = carryOverIqamah(days, existing);
+      incoming = schoolKnown
+        ? incoming.map((day) => withSchoolDhuhr(day, school))
+        : carryOverSchool(incoming, existing);
       if (deps.fetchKhateebs) {
         if (khateebs) incoming = attachKhateebs(incoming, khateebs);
         if (!khateebs || outdated) incoming = carryOverKhateebs(incoming, existing);
