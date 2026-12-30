@@ -88,7 +88,7 @@ describe('skylineLayers', () => {
         const { stop, parking, lane } = COLORS[LOOKS[phase]];
         expect(svg.split(`fill="${stop}"`)).toHaveLength(2);
         const signs = new RegExp(`<path d="([^"]+)" fill="${parking}"`).exec(svg)![1]!;
-        expect(signs.match(/M/g)).toHaveLength(4);
+        expect(signs.match(/M/g)).toHaveLength(5);
         // Both sides of both ways in.
         const curb = new RegExp(`<path d="([^"]+)" fill="${lane}" stroke=`);
         expect(curb.exec(svg)![1]!.match(/M/g)).toHaveLength(4);

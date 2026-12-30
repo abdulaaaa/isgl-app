@@ -137,6 +137,7 @@ export function skylineLayers({
   const stop = atCorner ? -80 : 9;
   const signs = [
     { x: 199, top: 179, foot: 208.5, size: 1 },
+    { x: 358, top: 179, foot: 208.5, size: 1 },
     { x: 447, top: 179, foot: 208.5, size: 1 },
     { x: stop, top: 180, foot: 208.5, size: 1 },
     // Partway up Russell Street, where things look smaller.
@@ -423,7 +424,7 @@ export function skylineLayers({
     // Yellow curb on both sides of each, bending down to the street.
     fill(yellowCurb, c.lane, `stroke="${c.line}" stroke-width="0.6"`),
 
-    // Green parking signs by both ways in, along Russell Street and under the stop sign on its
+    // Green parking signs by and between the ways in, along Russell Street and under the stop sign on its
     // corner. The corner itself is out of a phone's sight, so there the stop sign stands at the
     // picture's edge.
     stroke(
