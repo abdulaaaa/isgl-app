@@ -88,7 +88,7 @@ describe('skylineLayers', () => {
         const { stop, parking, lane } = COLORS[LOOKS[phase]];
         expect(svg.split(`fill="${stop}"`)).toHaveLength(2);
         const signs = new RegExp(`<path d="([^"]+)" fill="${parking}"`).exec(svg)![1]!;
-        expect(signs.match(/M/g)).toHaveLength(2);
+        expect(signs.match(/M/g)).toHaveLength(4);
         // Both sides of both ways in.
         const curb = new RegExp(`<path d="([^"]+)" fill="${lane}" stroke=`);
         expect(curb.exec(svg)![1]!.match(/M/g)).toHaveLength(4);
@@ -107,12 +107,36 @@ describe('skylineLayers', () => {
     expect(stopAt(1440)).toBeLessThan(-80);
   });
 
-  it('has the big bare tree by the corner in every light, whole', () => {
+  it('has a leafy tree by the corner and a blossom tree by the gazebo, both bare in snow', () => {
     for (const phase of ['midday', 'sunset', 'night'] as const) {
-      const front = layersOf({ phase }).find((l) => l.key === 'front')!.svg;
-      expect(front.split(COLORS[LOOKS[phase]].bark)).toHaveLength(5);
-      expect(box(front)[1]).toBeLessThan(54);
+      const { bark, tree, blossom } = COLORS[LOOKS[phase]];
+      const part = (key: string, snow: boolean) =>
+        layersOf({ phase, snow }).find((l) => l.key === key)!.svg;
+      for (const [key, leaf] of [
+        ['front', tree],
+        ['treesBehind', blossom],
+        ['treesFront', tree],
+      ] as const) {
+        expect(part(key, false)).toContain(leaf);
+        expect(part(key, true)).not.toContain(leaf);
+        expect(part(key, true)).toContain(bark);
+      }
     }
+  });
+
+  it('never cuts a crown off at the top of its layer', () => {
+    const { tree, blossom } = COLORS.day;
+    const crowns = layersOf().flatMap(({ svg }) =>
+      [...svg.matchAll(new RegExp(`<path d="([^"]+A[^"]+)" fill="(${tree}|${blossom})"`, 'g'))].map(
+        ([, d]) => {
+          const ys = [...d!.matchAll(/ ([\d.]+)(?=[Az])/g)].map((m) => Number(m[1]));
+          return Math.min(...ys) - box(svg)[1]!;
+        },
+      ),
+    );
+    expect(crowns).toHaveLength(3);
+    // Room for the bumps between those points, and the outline.
+    for (const room of crowns) expect(room).toBeGreaterThan(5);
   });
 
   it('changes when it snows', () => {

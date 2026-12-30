@@ -101,12 +101,12 @@ export function skylineLayers({
     shade,
     light,
     glow,
-    lamp,
     pine,
     pineShade,
     rect,
     dots,
     farTree,
+    crown,
   } = brush;
   const lawn = snow ? c.snow : c.lawn;
   const lawnFar = snow ? c.snow : c.lawnFar;
@@ -132,8 +132,18 @@ export function skylineLayers({
         `M${a - YELLOW} 209.8H${a - 4}L${a} 213.2H${a - YELLOW}zM${b + YELLOW} 209.8H${b + 4}L${b} 213.2H${b + YELLOW}z`,
     )
     .join('');
-  const signs = [199, 447];
-  const stop = left < -90 ? -80 : 9;
+  const lanterns = [60, 88, 115, 144];
+  const atCorner = left < -90;
+  const stop = atCorner ? -80 : 9;
+  const signs = [
+    { x: 199, top: 179, foot: 208.5, size: 1 },
+    { x: 447, top: 179, foot: 208.5, size: 1 },
+    { x: stop, top: 180, foot: 208.5, size: 1 },
+    // Partway up Russell Street, where things look smaller.
+    atCorner
+      ? { x: -14, top: 170, foot: 190.5, size: 0.75 }
+      : { x: 22, top: 165.5, foot: 183.5, size: 0.65 },
+  ];
   const balusters = Array.from({ length: 15 }, (_, i) => `M${73.5 + i * 4} 169V180`).join('');
 
   const parts = [
@@ -195,7 +205,16 @@ export function skylineLayers({
 
   const treesBehind = [
     ...wideTrees,
-    farTree(46, 181, 20, c.blossom),
+    // The blossom tree: many stems from one foot, and as tall as the gazebo.
+    stroke(
+      'M32.500 187Q28 170 10 152M33 187Q31 168 20 144M34 187Q33 165 32 138M35 187Q38 166 46 142M35.500 187Q43 168 57 149' +
+        (snow
+          ? 'M10 152L-1 138M20 144L14 124M20 144L25 122M32 138L34 112M46 142L46 118M46 142L57 126M57 149L67 136'
+          : ''),
+      c.bark,
+      1.8,
+    ),
+    snow ? '' : crown(32, 130, 38, 25, 13, c.blossom),
     ...PINES.map(([x, s]) => pine(x, 181, s)),
     shade(PINES.map(([x, s]) => pineShade(x, 181, s)).join('')),
   ];
@@ -273,9 +292,19 @@ export function skylineLayers({
       2,
     ),
     stroke('M65 141H60V144M83 141H88V145M120 141H115V145M139 141H144V144', c.iron, 0.8),
-    ...[60, 88, 115, 144].map((x) => glow(x, 148, 11) + lamp(x, 148, 3.3)),
+    ...lanterns.map((x) => glow(x, 148, 11)),
+    dots(
+      lanterns.map((x) => [x, 148]),
+      c.line,
+      7.5,
+    ),
+    dots(
+      lanterns.map((x) => [x, 148]),
+      c.lamp,
+      5.7,
+    ),
     stroke(
-      [60, 88, 115, 144].map((x) => `M${x - 1.2} 145.200v5.600M${x + 1.2} 145.200v5.6`).join(''),
+      lanterns.map((x) => `M${x - 1.2} 145.200v5.600M${x + 1.2} 145.200v5.6`).join(''),
       c.line,
       0.35,
       'opacity="0.6"',
@@ -335,8 +364,11 @@ export function skylineLayers({
           2.8,
         ),
 
-    // The young tree's shadow.
-    shade('M21 192.500H24L36 189.500Q50 185 58 188T40 191.500z', snow ? 0.4 : 0.9),
+    // The shadows of the young tree and the blossom tree.
+    shade(
+      'M65 196.500H68L80 194Q92 190.500 98 193T80 196.300zM31 188H38L48 186H36z',
+      snow ? 0.4 : 0.9,
+    ),
     // 1st Street: sidewalk, a strip of grass, curb and road, down behind the tab bar. Russell
     // Street joins it.
     fill(`M${left} 202H-210V210H${left}z M-90 202H${right}V210H-90z`, concrete),
@@ -378,14 +410,32 @@ export function skylineLayers({
     // Yellow curb on both sides of each, bending down to the street.
     fill(yellowCurb, c.lane, `stroke="${c.line}" stroke-width="0.6"`),
 
-    // Green parking signs by both ways in, and the stop sign on the corner of Russell Street.
-    // The corner itself is out of a phone's sight, so there the sign stands at the picture's edge.
-    stroke(`${signs.map((x) => `M${x} 208.500V184`).join('')}M${stop} 208.500V172`, c.iron, 1.3),
-    shape(signs.map((x) => rect(x - 2.8, 179, 5.6, 8.5)).join(''), c.parking),
-    shape(signs.map((x) => rect(x - 2.2, 188.4, 4.4, 3.4)).join(''), c.sign),
+    // Green parking signs by both ways in, along Russell Street and under the stop sign on its
+    // corner. The corner itself is out of a phone's sight, so there the stop sign stands at the
+    // picture's edge.
+    stroke(
+      signs.map(({ x, top, foot }) => `M${x} ${foot}V${top}`).join('') + `M${stop} 182V172`,
+      c.iron,
+      1.3,
+    ),
+    shape(
+      signs.map(({ x, top, size: k }) => rect(x - 2.8 * k, top, 5.6 * k, 8.5 * k)).join(''),
+      c.parking,
+    ),
+    shape(
+      signs
+        .map(({ x, top, size: k }) => rect(x - 2.2 * k, top + 9.4 * k, 4.4 * k, 3.4 * k))
+        .join(''),
+      c.sign,
+    ),
     shape(`M${stop - 2.7} 165.500h5.4l3.8 3.800v5.4l-3.8 3.800h-5.4l-3.8 -3.800v-5.4z`, c.stop),
     stroke(
-      signs.map((x) => `M${x - 0.9} 185.600V181H${x + 0.9}V183.400H${x - 0.9}`).join('') +
+      signs
+        .map(
+          ({ x, top, size: k }) =>
+            `M${n(x - 0.9 * k)} ${n(top + 6.6 * k)}v${n(-4.6 * k)}h${n(1.8 * k)}v${n(2.4 * k)}h${n(-1.8 * k)}`,
+        )
+        .join('') +
         // STOP
         `M${stop - 2.6} 170.500h-1.8v1.500h1.8v1.500h-1.8M${stop - 2} 170.500h1.8m-0.900 0v3` +
         `M${stop + 0.4} 170.500h1.6v3h-1.6zM${stop + 2.8} 173.500v-3h1.7v1.700h-1.7`,
@@ -393,7 +443,7 @@ export function skylineLayers({
       0.75,
     ),
 
-    // The big tree by the masjid's corner. It stays bare, so that the masjid shows through it.
+    // The big tree by the masjid's corner. Bare while it snows.
     shade('M368 191.500H377L390 193.500Q380 195 366 193z', 0.9),
     shape(
       'M367.500 192.500Q370.4 182 370 148H374Q373.8 182 377.300 192.500Q372 191 367.500 192.500z',
@@ -405,25 +455,29 @@ export function skylineLayers({
       c.bark,
       2.4,
     ),
-    stroke(
-      'M371 90Q371 72 373 54M371 84Q364 70 361 60M372 78Q380 68 383 58M350 122Q340 115 327 116' +
-        'M357 129Q344 128 331 135M352 124Q344 108 337 100M358 92Q352 78 347 70M359 100Q348 94 341 86' +
-        'M386 86Q392 72 398 66M385 92Q396 86 405 84M394 113Q402 104 415 102M390 120Q404 117 417 122' +
-        'M392 116Q399 98 407 93M370 149Q358 141 343 145M379 143Q394 135 405 141',
-      c.bark,
-      1,
-    ),
-    // Twigs.
-    stroke(
-      'M371 70L367 58M372 66L377 54M366 74L357 68M377 71L389 62M353 80L343 76M354 82L353 68' +
-        'M349 95L336 94M345 90L346 79M341 105L330 104M345 111L342 96M339 116L329 109M336 116L324 122' +
-        'M343 129L333 126M341 130L336 141M391.5 75L390 63M392.5 73L404 72M396 86L403 77M397 86L408 91' +
-        'M400 105L404 94L416 89M404 104L414 110M403 118L413 114M405 118L411 129M399 99L397 87' +
-        'M357 142L349 136M354 142L347 151M391 137L398 129M393 137L401 147M363 113L351 109M382 101L379 90' +
-        'M371 104L364 95M365 118L364 104M385.5 131L383 119',
-      c.bark,
-      0.5,
-    ),
+    snow
+      ? stroke(
+          'M371 90Q371 72 373 54M371 84Q364 70 361 60M372 78Q380 68 383 58M350 122Q340 115 327 116' +
+            'M357 129Q344 128 331 135M352 124Q344 108 337 100M358 92Q352 78 347 70M359 100Q348 94 341 86' +
+            'M386 86Q392 72 398 66M385 92Q396 86 405 84M394 113Q402 104 415 102M390 120Q404 117 417 122' +
+            'M392 116Q399 98 407 93M370 149Q358 141 343 145M379 143Q394 135 405 141',
+          c.bark,
+          1,
+        )
+      : '',
+    // Twigs, or leaves.
+    snow
+      ? stroke(
+          'M371 70L367 58M372 66L377 54M366 74L357 68M377 71L389 62M353 80L343 76M354 82L353 68' +
+            'M349 95L336 94M345 90L346 79M341 105L330 104M345 111L342 96M339 116L329 109M336 116L324 122' +
+            'M343 129L333 126M341 130L336 141M391.5 75L390 63M392.5 73L404 72M396 86L403 77M397 86L408 91' +
+            'M400 105L404 94L416 89M404 104L414 110M403 118L413 114M405 118L411 129M399 99L397 87' +
+            'M357 142L349 136M354 142L347 151M391 137L398 129M393 137L401 147M363 113L351 109M382 101L379 90' +
+            'M371 104L364 95M365 118L364 104M385.5 131L383 119',
+          c.bark,
+          0.5,
+        )
+      : crown(373, 84, 42, 35, 15, c.tree),
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     ...drawCars(
       park(cars, crowd, left, right),
@@ -443,20 +497,15 @@ export function skylineLayers({
     ),
   ];
 
-  // The young tree on the corner: bare while it snows.
+  // The young tree in front of the gazebo: bare while it snows.
   const treesFront = [
-    stroke('M22 192V160M22 172L15 164M22 168L29 160', c.line, 1.5),
-    snow
-      ? stroke('M22 160L18 146M22 160L27 145M15 164L9 154M29 160L36 151', c.line, 0.9)
-      : shape(
-          'M22 132Q35 134 36 148Q42 160 28 166Q14 170 8 160Q4 146 12 141Q14 133 22 132z',
-          c.tree,
-        ) +
-        shade(
-          'M29 136Q35 140 36 148Q42 160 28 166Q18 169 11 164Q25 163 28 152Q31 144 29 136z',
-          0.8,
-        ) +
-        light('M15 139Q18 134 24 135Q17 140 14 150Q10 145 15 139z', 0.3),
+    stroke(
+      'M66 195V138M66 172L59 156M66 168L74 155M66 156L61 144M66 152L71 144' +
+        (snow ? 'M59 156L55 150M74 155L78 149M66 138L64 131M66 142L69 133' : ''),
+      c.bark,
+      1.2,
+    ),
+    snow ? '' : crown(66, 148, 11, 17, 9, c.tree),
   ];
 
   const gradients = {
@@ -491,8 +540,8 @@ export function skylineLayers({
   return [
     layer('far', drawFarCampus(brush, left, right), 46, 182),
     layer('masjid', parts, 0, h),
-    layer('treesBehind', treesBehind, 108, 188, 183),
-    layer('front', front, 48, h),
+    layer('treesBehind', treesBehind, 98, 188, 183),
+    layer('front', front, 42, h),
     layer('treesFront', treesFront, 126, 196, 192),
   ];
 }

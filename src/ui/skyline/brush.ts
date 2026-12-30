@@ -11,10 +11,10 @@ export function makeBrush(look: Look, snow: boolean) {
   const c = COLORS[look];
   const ink = `stroke="${c.line}" stroke-width="0.9"`;
   const fill = (d: string, color: string, extra = '') =>
-    `<path d="${d}" fill="${color}" ${extra}/>`;
+    `<path d="${d}" fill="${color}"${extra && ` ${extra}`}/>`;
   const shape = (d: string, color: string) => fill(d, color, ink);
   const stroke = (d: string, color: string, size: number, extra = '') =>
-    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${size}" ${extra}/>`;
+    `<path d="${d}" fill="none" stroke="${color}" stroke-width="${size}"${extra && ` ${extra}`}/>`;
   const shade = (d: string, level = 1) => fill(d, c.shade, `opacity="${n2(c.depth * level)}"`);
   const light = (d: string, level: number) =>
     fill(d, c.light, `opacity="${n2(look === 'night' ? level / 2 : level)}"`);
@@ -22,8 +22,6 @@ export function makeBrush(look: Look, snow: boolean) {
     c.lights
       ? `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#glow)" opacity="${c.lights * level}"/>`
       : '';
-  const lamp = (x: number, y: number, r: number) =>
-    `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.lamp}" ${ink}/>`;
   const pine = (x: number, y: number, s: number) =>
     shape(
       `M${x - 6 * s} ${y}Q${x - 4 * s} ${y - 16 * s} ${x} ${y - 24 * s}Q${x + 4 * s} ${y - 16 * s} ${x + 6 * s} ${y}z`,
@@ -60,6 +58,32 @@ export function makeBrush(look: Look, snow: boolean) {
           color,
           Number(n(size * 0.8)),
         ));
+  /** A leafy crown with a scalloped edge, lit from the upper left. */
+  const crown = (x: number, y: number, rx: number, ry: number, bumps: number, color: string) => {
+    /** A point on the edge, clockwise from the left; every other one sits a little further in. */
+    const at = (i: number, k = 1) => {
+      const angle = Math.PI + (i * 2 * Math.PI) / bumps;
+      const reach = k * (i % 2 ? 0.93 : 1);
+      return `${n(x + rx * reach * Math.cos(angle))} ${n(y + ry * reach * Math.sin(angle))}`;
+    };
+    const r = n((Math.PI * (rx + ry)) / bumps / 1.7);
+    const edge = (from: number, to: number) =>
+      every(from + 1, to, 1)
+        .map((i) => `A${r} ${r} 0 0 1 ${at(i)}`)
+        .join('');
+    const [start, end] = [Math.round(bumps * 0.36), Math.round(bumps * 0.88)];
+    return (
+      shape(`M${at(0)}${edge(0, bumps)}z`, color) +
+      shade(
+        `M${at(start)}${edge(start, end)}Q${n(x + rx * 0.35)} ${n(y + ry * 0.62)} ${n(x + rx * 0.42)} ${n(y)}T${at(start)}z`,
+        0.6,
+      ) +
+      light(
+        `M${n(x - rx * 0.8)} ${n(y - ry * 0.1)}Q${n(x - rx * 0.68)} ${n(y - ry * 0.75)} ${n(x - rx * 0.05)} ${n(y - ry * 0.84)}Q${n(x - rx * 0.5)} ${n(y - ry * 0.45)} ${n(x - rx * 0.8)} ${n(y - ry * 0.1)}z`,
+        0.28,
+      )
+    );
+  };
   const roofOf = (color: string) => (snow ? c.snow : color);
   return {
     look,
@@ -72,13 +96,13 @@ export function makeBrush(look: Look, snow: boolean) {
     shade,
     light,
     glow,
-    lamp,
     pine,
     pineShade,
     rect,
     dots,
     windowRow,
     farTree,
+    crown,
     roofOf,
   };
 }

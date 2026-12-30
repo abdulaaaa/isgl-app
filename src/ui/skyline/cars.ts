@@ -313,9 +313,9 @@ function carFromSide(car: Car, look: CarLook): string {
   const top = `${roof[0]} ${r(-h * 0.98)}Q${middle} ${r(-h * 1.02)} ${roof[1]} ${r(-h * 0.97)}`;
   const tail = `L${deck[0]} ${-deck[1]}Q${r(l - 1.5)} ${r(-deck[1] - 0.1)} ${r(l - 0.5)} ${r(-deck[1] + 1)}`;
   const line = (d: string, stroke: string, width: number, extra = '') =>
-    `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" ${extra}/>`;
+    `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}"${extra && ` ${extra}`}/>`;
   const fill = (d: string, paintColor: string, extra = '') =>
-    `<path d="${d}" fill="${paintColor}" ${extra}/>`;
+    `<path d="${d}" fill="${paintColor}"${extra && ` ${extra}`}/>`;
   const at = (size: number, stroke: string) =>
     line(wheels.map((x) => `M${x} ${-wheel}h.1`).join(''), stroke, size);
   const dim = (level: number) => `opacity="${r(look.depth * level)}"`;
@@ -353,15 +353,10 @@ function carFromSide(car: Car, look: CarLook): string {
     line(`M${roof[0] + 2.5} ${r(-h + 2.4)}l-2.500 2.8`, look.light, 0.8, 'opacity="0.4"'),
     // Door seams and handles.
     line(
-      `M${r(cowl[0] + 3)} ${r(-cowl[1])}V${-under - 1}M${pillar} ${r(-cowl[1])}V${-under - 1}M${r(pillar + 8.5)} ${r(-deck[1])}V${r(-wheel * 2 - 0.8)}`,
+      `M${r(cowl[0] + 3)} ${r(-cowl[1])}V${-under - 1}M${pillar} ${r(-cowl[1])}V${-under - 1}M${r(pillar + 8.5)} ${r(-deck[1])}V${r(-wheel * 2 - 0.8)}M${r(pillar - 3)} ${r(-cowl[1] + 1.8)}h1.6M${r(pillar + 5.5)} ${r(-cowl[1] + 1.8)}h1.6`,
       look.line,
-      0.4,
-      'opacity="0.55"',
-    ),
-    line(
-      `M${r(pillar - 3)} ${r(-cowl[1] + 1.8)}h1.6M${r(pillar + 5.5)} ${r(-cowl[1] + 1.8)}h1.6`,
-      look.line,
-      0.5,
+      0.45,
+      'opacity="0.6"',
     ),
     // Head and tail lights, off because it is parked.
     line(`M1.700 ${r(-nose + 1)}l2.600 -0.5`, paint('#F2F4F6'), 1.3),
@@ -404,7 +399,7 @@ function carFromBehind(
   type Point = [across: number, back: number, up: number];
   const face = (points: Point[]) => `M${points.map((p) => at(...p)).join('L')}z`;
   const fill = (d: string, paint: string, extra = '') =>
-    `<path d="${d}" fill="${paint}" ${extra}/>`;
+    `<path d="${d}" fill="${paint}"${extra && ` ${extra}`}/>`;
   const edge = `stroke="${look.line}" stroke-width="0.6"`;
   const glassAt = l - deck[0];
   const [roofBack, roofFront] = [l - roof[1], l - roof[0]];
