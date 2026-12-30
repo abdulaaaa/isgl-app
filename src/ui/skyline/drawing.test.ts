@@ -43,6 +43,28 @@ describe('skylineLayers', () => {
     expect(draw({ phase: 'night' })).not.toContain(moon.path);
   });
 
+  it('keeps empty sky and hidden road out of the images', () => {
+    const height = skylineHeight(390, 92);
+    const total = layersOf().reduce((sum, l) => sum + l.height, 0);
+    expect(total).toBeLessThan(height * 2.4);
+    // The masjid's image only reaches up for the moon.
+    const top = (moon: SkylineOptions['moon']) =>
+      layersOf({ phase: 'night', moon }).find((l) => l.key === 'masjid')!.top;
+    expect(top({ path: 'M 0 -13 Z', color: '#F1F3F9' })).toBe(0);
+    expect(top(null)).toBeGreaterThan(40);
+  });
+
+  it.each([390, 600, 768, 1024, 1440, 2560])(
+    'does not cut off the roof of Honors College at %i px',
+    (width) => {
+      const { svg } = layersOf({ width }).find((l) => l.key === 'masjid')!;
+      const [left, top] = box(svg);
+      // The roof runs from its peak at -181, 12 down to 140, 116.4.
+      const roof = left! < -181 ? 12 : 12 + ((left! + 181) * 104.4) / 321;
+      expect(top!).toBeLessThan(roof);
+    },
+  );
+
   it('leaves out neighbours a phone has no room for', () => {
     const shapes = (svg: string) => svg.match(/<(path|circle)/g)!.length;
     const wide = draw({ phase: 'night', width: 1440 });
@@ -123,7 +145,7 @@ describe('skylineLayers', () => {
       const part = (key: string, snow: boolean) =>
         layersOf({ phase, snow }).find((l) => l.key === key)!.svg;
       for (const [key, leaf] of [
-        ['front', tree],
+        ['masjid', tree],
         ['treesBehind', blossom],
         ['treesFront', tree],
       ] as const) {
@@ -138,11 +160,25 @@ describe('skylineLayers', () => {
     const { tree, blossom } = COLORS.day;
     const crowns = layersOf().flatMap(({ svg }) =>
       [...svg.matchAll(new RegExp(`<path d="([^"]+)" fill="(?:${tree}|${blossom})"`, 'g'))].map(
-        ([, d]) =>
-          [...d!.matchAll(/M[-\d.]+ ([\d.]+)a[\d.]+ [\d.]+ 0 0 1 [\d.]+ -([\d.]+)a([\d.]+)/g)].map(
+        ({ 1: d, index }) => {
+          // Some trees are drawn smaller, inside a group.
+          const [, down, scale] = svg
+            .slice(0, index)
+            .match(/<g transform="translate\([\d.]+ ([\d.]+)\) scale\(([\d.]+)\)">(?!.*<\/g>)/) ?? [
+            '',
+            '0',
+            '1',
+          ];
+          return [
+            ...d!.matchAll(/M[-\d.]+ ([\d.]+)a[\d.]+ [\d.]+ 0 0 1 [\d.]+ -([\d.]+)a([\d.]+)/g),
+          ].map(
             // The middle bump rises about 0.6 of its radius above that.
-            ([, y, up, bump]) => Number(y) - Number(up) - 0.6 * Number(bump) - box(svg)[1]!,
-          ),
+            ([, y, up, bump]) =>
+              Number(down) +
+              Number(scale) * (Number(y) - Number(up) - 0.6 * Number(bump)) -
+              box(svg)[1]!,
+          );
+        },
       ),
     );
     expect(crowns.map((puffs) => puffs.length).sort()).toEqual([3, 5, 5]);
@@ -166,9 +202,10 @@ describe('skylineLayers', () => {
         expect(l.top / l.height).toBeCloseTo(ly! / lh!, 5);
         expect(l.top + l.height).toBeLessThanOrEqual(height + 0.001);
       }
-      const [x, y, w, h] = box(layers.find((l) => l.key === 'masjid')!.svg);
-      expect(y).toBe(0);
-      expect(w! / h!).toBeCloseTo(width / height, 5);
+      // The street reaches the bottom.
+      const front = layers.find((l) => l.key === 'front')!;
+      expect(front.top + front.height).toBeCloseTo(height, 5);
+      const [x, , w] = box(layers.find((l) => l.key === 'masjid')!.svg);
       // The building and both ways in (4 to 436 across) are always inside the picture, and centred.
       expect(x!).toBeLessThanOrEqual(0);
       expect(x! + w!).toBeGreaterThanOrEqual(440 - 0.001);

@@ -1,7 +1,7 @@
 import type { Crowd } from '../../domain/crowd';
 import type { SkyPhase } from '../theme';
 import { makeBrush, n, n2 } from './brush';
-import { drawFarCampus, drawHonors, drawNeighbours, VANISH } from './campus';
+import { drawFarCampus, drawHonors, drawNeighbours, hallTop, VANISH } from './campus';
 import { drawCars, FRONT_WAY, park, SIDE_WAY, SLANTED_LINES, YELLOW } from './cars';
 import { GLOW, LOOKS } from './colors';
 import { drawMasjid } from './masjid';
@@ -43,7 +43,7 @@ const PINES = [
   [312, 0.8],
   [333, 0.6],
   [349, 0.8],
-  [366, 0.6],
+  [361, 0.6],
 ] as const;
 
 export type SkylineOptions = {
@@ -202,6 +202,56 @@ export function skylineLayers({
       snow ? c.snow : c.pine,
       8,
     ),
+
+    // The big tree by the masjid's corner. Bare while it snows.
+    shade('M368 191.500H377L390 193.500Q380 195 366 193z', 0.9),
+    `<g transform="translate(74.4 38.500) scale(0.8)">`,
+    fill(
+      'M367.500 192.500Q370.4 182 370 148H374Q373.8 182 377.300 192.500Q372 191 367.500 192.500z',
+      c.bark,
+    ),
+    stroke(
+      'M372 158Q373 120 371 88M372 154Q386 132 394 112' +
+        'M372 130Q362 112 358 90M372 122Q382 104 386 84' +
+        (snow
+          ? 'M372 156Q362 134 350 122'
+          : 'M371 88L372 66M358 90L355 82M386 84L395 80M394 112L405 108'),
+      c.bark,
+      2.4,
+    ),
+    snow
+      ? stroke(
+          'M371 90Q371 72 373 54M371 84Q364 70 361 60M372 78Q380 68 383 58M350 122Q340 115 327 116' +
+            'M357 129Q344 128 331 135M352 124Q344 108 337 100M358 92Q352 78 347 70M359 100Q348 94 341 86' +
+            'M386 86Q392 72 398 66M385 92Q396 86 405 84M394 113Q402 104 415 102M390 120Q404 117 417 122' +
+            'M392 116Q399 98 407 93M370 149Q358 141 343 145M379 143Q394 135 405 141',
+          c.bark,
+          1,
+        )
+      : '',
+    // Twigs, or leaves.
+    snow
+      ? stroke(
+          'M371 70L367 58M372 66L377 54M366 74L357 68M377 71L389 62M353 80L343 76M354 82L353 68' +
+            'M349 95L336 94M345 90L346 79M341 105L330 104M345 111L342 96M339 116L329 109M336 116L324 122' +
+            'M343 129L333 126M341 130L336 141M391.5 75L390 63M392.5 73L404 72M396 86L403 77M397 86L408 91' +
+            'M400 105L404 94L416 89M404 104L414 110M403 118L413 114M405 118L411 129M399 99L397 87' +
+            'M357 142L349 136M354 142L347 151M391 137L398 129M393 137L401 147M363 113L351 109M382 101L379 90' +
+            'M371 104L364 95M365 118L364 104M385.5 131L383 119',
+          c.bark,
+          0.5,
+        )
+      : crown(
+          [
+            [372, 71, 24, 13],
+            [353, 86, 14, 8],
+            [400, 90, 17, 10],
+            [374, 96, 13, 7],
+            [407, 114, 14, 8],
+          ],
+          c.tree,
+        ),
+    '</g>',
   ];
 
   const treesBehind = [
@@ -457,55 +507,6 @@ export function skylineLayers({
       0.75,
     ),
 
-    // The big tree by the masjid's corner. Bare while it snows.
-    shade('M368 191.500H377L390 193.500Q380 195 366 193z', 0.9),
-    `<g transform="translate(74.4 38.500) scale(0.8)">`,
-    fill(
-      'M367.500 192.500Q370.4 182 370 148H374Q373.8 182 377.300 192.500Q372 191 367.500 192.500z',
-      c.bark,
-    ),
-    stroke(
-      'M372 158Q373 120 371 88M372 154Q386 132 394 112' +
-        'M372 130Q362 112 358 90M372 122Q382 104 386 84' +
-        (snow
-          ? 'M372 156Q362 134 350 122'
-          : 'M371 88L372 66M358 90L355 82M386 84L395 80M394 112L405 108'),
-      c.bark,
-      2.4,
-    ),
-    snow
-      ? stroke(
-          'M371 90Q371 72 373 54M371 84Q364 70 361 60M372 78Q380 68 383 58M350 122Q340 115 327 116' +
-            'M357 129Q344 128 331 135M352 124Q344 108 337 100M358 92Q352 78 347 70M359 100Q348 94 341 86' +
-            'M386 86Q392 72 398 66M385 92Q396 86 405 84M394 113Q402 104 415 102M390 120Q404 117 417 122' +
-            'M392 116Q399 98 407 93M370 149Q358 141 343 145M379 143Q394 135 405 141',
-          c.bark,
-          1,
-        )
-      : '',
-    // Twigs, or leaves.
-    snow
-      ? stroke(
-          'M371 70L367 58M372 66L377 54M366 74L357 68M377 71L389 62M353 80L343 76M354 82L353 68' +
-            'M349 95L336 94M345 90L346 79M341 105L330 104M345 111L342 96M339 116L329 109M336 116L324 122' +
-            'M343 129L333 126M341 130L336 141M391.5 75L390 63M392.5 73L404 72M396 86L403 77M397 86L408 91' +
-            'M400 105L404 94L416 89M404 104L414 110M403 118L413 114M405 118L411 129M399 99L397 87' +
-            'M357 142L349 136M354 142L347 151M391 137L398 129M393 137L401 147M363 113L351 109M382 101L379 90' +
-            'M371 104L364 95M365 118L364 104M385.5 131L383 119',
-          c.bark,
-          0.5,
-        )
-      : crown(
-          [
-            [372, 71, 24, 13],
-            [353, 86, 14, 8],
-            [400, 90, 17, 10],
-            [374, 96, 13, 7],
-            [407, 114, 14, 8],
-          ],
-          c.tree,
-        ),
-    '</g>',
     stroke(`M${left} 221.500H${right}M${left} 224.500H${right}`, c.lane, 1.2),
     ...drawCars(
       park(cars, crowd, left, right),
@@ -574,11 +575,12 @@ export function skylineLayers({
       ground: ground === undefined ? undefined : (ground - from) * scale,
     };
   };
+  // Every layer is an image in memory, so each is only as tall as what it shows.
   return [
     layer('far', drawFarCampus(brush, left, right), 46, 182),
-    layer('masjid', parts, 0, h),
-    layer('treesBehind', treesBehind, 98, 188, 183),
-    layer('front', front, 46, h),
-    layer('treesFront', treesFront, 126, 196, 192),
+    layer('masjid', parts, moon ? 0 : Math.min(60, hallTop(left) - 4), 206),
+    layer('treesBehind', treesBehind, 110, 190, 183),
+    layer('front', front, 84, h),
+    layer('treesFront', treesFront, 129, 197, 192),
   ];
 }

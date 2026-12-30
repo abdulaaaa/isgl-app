@@ -9,6 +9,9 @@ const HALL = { from: -150, to: 140, eaves: 0.25, ridge: 0.325, foot: -0.084 };
 /** The hall's nearer end faces 1st Street. */
 const HALL_END = -212;
 
+/** The top of the hall in a picture that starts at `left`: its roof climbs to a peak in the west. */
+export const hallTop = (left: number) => Math.max(12, Math.floor(away(left, HALL.ridge)));
+
 /** Upright windows on a wall that runs away: they narrow and close up with distance. */
 function hallWindows(left: number) {
   const plain: string[] = [];
