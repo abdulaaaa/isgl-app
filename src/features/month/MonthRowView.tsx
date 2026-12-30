@@ -1,5 +1,7 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { Expand } from '../../ui/motion/Expand';
+import { Press } from '../../ui/motion/Press';
 import { fontFamily, maxFontSizeMultiplier, timeText, useTheme } from '../../ui/theme';
 import { DayOccasions, DayTimes } from '../day/DayTimes';
 import {
@@ -36,7 +38,7 @@ export function MonthRowView({
   expanded,
   onToggle,
   now,
-  roomy = false,
+  cellSize = 16,
 }: {
   row: MonthRow;
   view: MonthView;
@@ -44,8 +46,8 @@ export function MonthRowView({
   expanded: boolean;
   onToggle: () => void;
   now: Date;
-  /** Larger times, where the window has room for them. */
-  roomy?: boolean;
+  /** Font size of the times, by how much room the window has. */
+  cellSize?: number;
 }) {
   const { palette, type, tokens } = useTheme();
   const muted = palette.inkMuted;
@@ -62,7 +64,7 @@ export function MonthRowView({
       type.callout,
       timeText,
       { textAlign: 'right' as const },
-      roomy ? { fontSize: 17, lineHeight: 22 } : null,
+      { fontSize: cellSize, lineHeight: cellSize + 5 },
       row.isToday ? { fontFamily: fontFamily.semibold } : null,
     ];
     return (
@@ -73,7 +75,7 @@ export function MonthRowView({
             maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={[
               ...base,
-              stacked ? { fontSize: roomy ? 14 : 12, lineHeight: roomy ? 18 : 15 } : null,
+              stacked ? { fontSize: cellSize - 3, lineHeight: cellSize } : null,
               // Sunrise is not a prayer, so it sits back from the ones that are.
               { color: stacked || key === 'sunrise' ? muted : ink },
             ]}
@@ -141,7 +143,8 @@ export function MonthRowView({
           }}
         />
       ) : null}
-      <Pressable
+      <Press
+        sink={0.98}
         accessibilityRole="button"
         accessibilityLabel={rowA11yLabel(row, view)}
         accessibilityState={{ expanded }}
@@ -150,7 +153,7 @@ export function MonthRowView({
         style={{
           justifyContent: 'center',
           paddingHorizontal: TABLE_PADDING,
-          minHeight: view === 'both' ? 56 : 48,
+          minHeight: view === 'both' ? 62 : 56,
           paddingVertical: 6,
         }}
       >
@@ -158,14 +161,17 @@ export function MonthRowView({
           <View style={{ width: 56 }}>
             <Text
               maxFontSizeMultiplier={maxFontSizeMultiplier}
-              style={[type.callout, { color: ink, fontFamily: fontFamily.semibold }]}
+              style={[
+                type.callout,
+                { fontSize: 16, lineHeight: 21, color: ink, fontFamily: fontFamily.semibold },
+              ]}
             >
               {weekdayName(row.date).slice(0, 2)}
               <Text style={timeText}>{` ${row.dayOfMonth}`}</Text>
             </Text>
             <Text
               maxFontSizeMultiplier={maxFontSizeMultiplier}
-              style={[type.caption, timeText, { fontSize: 11, lineHeight: 14, color: muted }]}
+              style={[type.caption, timeText, { fontSize: 13, lineHeight: 16, color: muted }]}
             >
               {row.hijri.day}
             </Text>
@@ -184,13 +190,13 @@ export function MonthRowView({
             {['Jumu\u2019ah', ...row.jumuah.map((j) => formatCellTime(j.time))].join(' \u00b7 ')}
           </Text>
         ) : null}
-      </Pressable>
-      {expanded ? (
-        <View testID={`day-${row.date}`} style={{ paddingBottom: 8 }}>
+      </Press>
+      <Expand open={expanded} testID={`day-${row.date}`}>
+        <View style={{ paddingBottom: 8 }}>
           <DayOccasions date={row.date} />
           <DayTimes date={row.date} now={now} bare />
         </View>
-      ) : null}
+      </Expand>
     </View>
   );
 }

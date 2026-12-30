@@ -70,6 +70,9 @@ beforeEach(() => {
   appStorage.clearAll();
 });
 
+/** Opens one of the lists that start closed. */
+const openList = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
 describe('CalendarScreen', () => {
   it('renders the Gregorian month immediately with a Hijri subtitle and weekday header', async () => {
     await setup();
@@ -97,15 +100,15 @@ describe('CalendarScreen', () => {
 
   it('navigates months, across the year boundary, and returns with the Today pill', async () => {
     await setup();
-    expect(screen.queryByLabelText('Go to current month')).toBeNull();
+    expect(screen.queryByLabelText('Back to this month')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Next month'));
     expect(screen.getByText('January 2027')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Previous month'));
     await fireEvent.press(screen.getByLabelText('Previous month'));
     expect(screen.getByText('November 2026')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Go to current month'));
+    await fireEvent.press(screen.getByLabelText('Back to this month'));
     expect(screen.getByText('December 2026')).toBeTruthy();
-    expect(screen.queryByLabelText('Go to current month')).toBeNull();
+    expect(screen.queryByLabelText('Back to this month')).toBeNull();
   });
 
   it('navigates Hijri months across the year end', async () => {
@@ -145,7 +148,7 @@ describe('CalendarScreen', () => {
   it('marks today with a filled circle', async () => {
     await setup();
     const circle = screen.getByTestId('today-2026-12-23');
-    expect(circle).toHaveStyle({ borderRadius: 15 });
+    expect(circle).toHaveStyle({ borderRadius: 17 });
     expect(StyleSheet.flatten(circle.props.style).backgroundColor).not.toBe('transparent');
     expect(
       StyleSheet.flatten(screen.getByTestId('cell-2026-12-22').props.style).backgroundColor,
@@ -172,6 +175,7 @@ describe('CalendarScreen', () => {
 
   it('lists the month on one sheet, without fading past rows', async () => {
     await setup();
+    await openList('Purdue calendar');
     const agenda = within(screen.getByTestId('month-agenda'));
     for (const id of ['occasion-list', 'isgl-list', 'msa-list', 'purdue-list'])
       expect(agenda.getByTestId(id)).toBeTruthy();
@@ -179,7 +183,7 @@ describe('CalendarScreen', () => {
     expect(past.opacity ?? 1).toBe(1);
   });
 
-  it('gives occasion rows the same date column', async () => {
+  it('dates occasion rows the same way', async () => {
     await setup();
     await fireEvent.press(screen.getByRole('tab', { name: 'Hijri' }));
     for (let i = 0; i < 2; i++) await fireEvent.press(screen.getByLabelText('Next month'));
@@ -189,8 +193,9 @@ describe('CalendarScreen', () => {
     expect(within(row).getByText('Start of Ramadan')).toBeTruthy();
   });
 
-  it('shows a date column and mutes agenda rows that already ended', async () => {
+  it('dates agenda rows, and marks those that already ended', async () => {
     await setup();
+    await openList('Purdue calendar');
     const list = within(screen.getByTestId('purdue-list'));
     expect(list.getByText('12 Dec')).toBeTruthy();
     expect(list.getByText('14–19 Dec')).toBeTruthy();
@@ -201,10 +206,12 @@ describe('CalendarScreen', () => {
 
   it('mutes a row that ended yesterday but not one ending today or still running', async () => {
     await setup({}, '2026-12-21');
+    await openList('Purdue calendar');
     expect(screen.getByTestId('purdue-row-2026-12-20-past')).toBeTruthy();
     expect(screen.getByTestId('purdue-row-2026-12-21')).toBeTruthy();
     await screen.unmount();
     await setup({}, '2026-12-29');
+    await openList('Purdue calendar');
     expect(screen.getByTestId('purdue-row-2026-12-28')).toBeTruthy();
     expect(screen.queryByTestId('purdue-row-2026-12-28-past')).toBeNull();
   });
@@ -212,14 +219,14 @@ describe('CalendarScreen', () => {
   it('shows a plain empty state when a month has no occasions', async () => {
     await setup();
     expect(screen.getByText('No occasions this month')).toBeTruthy();
-    expect(screen.queryByTestId(/^dot-occasion-/)).toBeNull();
   });
 
   it("shows Purdue's official dates with their source", async () => {
     await setup();
-    expect(screen.getByTestId('dot-purdue-2026-12-24')).toBeTruthy();
-    expect(screen.getByTestId('dot-purdue-2026-12-29')).toBeTruthy();
-    expect(screen.queryByTestId('dot-purdue-2026-12-26')).toBeNull();
+    expect(screen.getByTestId('dot-2026-12-24')).toBeTruthy();
+    expect(screen.getByTestId('dot-2026-12-29')).toBeTruthy();
+    expect(screen.queryByTestId('dot-2026-12-26')).toBeNull();
+    await openList('Purdue calendar');
     const list = within(screen.getByTestId('purdue-list'));
     expect(list.getByText('Winter recess (university closed)')).toBeTruthy();
     expect(list.getByText('28–30 Dec')).toBeTruthy();
@@ -270,14 +277,15 @@ describe('CalendarScreen', () => {
   describe('MSA events', () => {
     it("lists the month's MSA events with time and place, and marks their days", async () => {
       await setup();
+      await openList('MSA events');
       const list = within(screen.getByTestId('msa-list'));
       expect(list.getByText('MSA events')).toBeTruthy();
       expect(screen.getByTestId('msa-row-1-past')).toBeTruthy(); // 5 Dec is before 23 Dec
       expect(screen.getByTestId('msa-row-2')).toBeTruthy();
       expect(list.getByText('Winter Halaqa')).toBeTruthy();
       expect(list.getAllByText('6:00 PM \u2013 6:59 PM \u00B7 ISGL Masjid')).toHaveLength(2);
-      expect(screen.getByTestId('dot-msa-2026-12-28')).toBeTruthy();
-      expect(screen.queryByTestId('dot-msa-2026-12-27')).toBeNull();
+      expect(screen.getByTestId('dot-2026-12-28')).toBeTruthy();
+      expect(screen.queryByTestId('dot-2026-12-27')).toBeNull();
       expect(screen.getByLabelText(/^Monday 28 December 2026.*MSA: Winter Halaqa/)).toBeTruthy();
     });
 
@@ -299,6 +307,7 @@ describe('CalendarScreen', () => {
       mockMsa.current = () => ({ status: 'unavailable', events: [] });
       try {
         await setup();
+        await openList('MSA events');
         const list = within(screen.getByTestId('msa-list'));
         expect(list.getByText('MSA events could not be loaded here.')).toBeTruthy();
         await fireEvent.press(list.getByRole('link', { name: 'All MSA events on BoilerLink' }));
@@ -312,6 +321,7 @@ describe('CalendarScreen', () => {
 
     it('says so when MSA has nothing that month', async () => {
       await setup({}, '2027-01-15');
+      await openList('MSA events');
       expect(
         within(screen.getByTestId('msa-list')).getByText('No MSA events this month'),
       ).toBeTruthy();
@@ -340,7 +350,7 @@ describe('ISGL events', () => {
     ).toHaveLength(2);
     expect(list.queryByText('Event c')).toBeNull();
     expect(screen.getByTestId('isgl-row-a-past')).toBeTruthy();
-    expect(screen.getByTestId('dot-isgl-2026-12-26')).toBeTruthy();
+    expect(screen.getByTestId('dot-2026-12-26')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(/26 December 2026.*ISGL: Event b/));
     expect(screen.getByTestId('isgl-day-row-b')).toBeTruthy();
   });

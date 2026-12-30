@@ -1,11 +1,14 @@
-import type { ReactNode } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Linking, Text, View } from 'react-native';
 
+import { Chevron } from '../../ui/Chevron';
 import { Glass } from '../../ui/Glass';
 import { Icon, type IconName } from '../../ui/Icon';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { timeText, tokens, useTheme } from '../../ui/theme';
 import { Toggle } from '../../ui/Toggle';
+import { Expand } from '../../ui/motion/Expand';
+import { Press } from '../../ui/motion/Press';
 
 export function Section({
   title,
@@ -13,23 +16,29 @@ export function Section({
   footer,
   children,
 }: {
-  title: string;
+  /** Left out when its one row says it. */
+  title?: string;
   name: string;
   footer?: string;
   children: ReactNode;
 }) {
   const { palette, type } = useTheme();
   return (
-    <View style={{ marginTop: 24 }}>
-      <Text
-        accessibilityRole="header"
-        style={[type.overline, { color: palette.inkMuted, paddingHorizontal: 32, marginBottom: 8 }]}
-      >
-        {title}
-      </Text>
+    <View style={{ marginTop: title ? 24 : 16 }}>
+      {title ? (
+        <Text
+          accessibilityRole="header"
+          style={[
+            type.overline,
+            { color: palette.inkMuted, paddingHorizontal: 32, marginBottom: 8 },
+          ]}
+        >
+          {title}
+        </Text>
+      ) : null}
       <Glass testID={`settings-group-${name}`} style={{ marginHorizontal: 16 }}>
         {/* Negative margin clips the last row's hairline, so nothing may sit below it. */}
-        <View style={{ marginBottom: -tokens.hairline, paddingTop: 4 }}>{children}</View>
+        <View style={{ marginBottom: -tokens.hairline }}>{children}</View>
       </Glass>
       {footer ? (
         <Text
@@ -48,7 +57,7 @@ export function Row({ children, indent = 16 }: { children: ReactNode; indent?: n
   return (
     <View
       style={{
-        minHeight: 52,
+        minHeight: 60,
         paddingLeft: indent,
         paddingRight: 16,
         paddingVertical: 6,
@@ -99,7 +108,53 @@ export function SwitchRow({
   );
 }
 
-/** Adjustable +/- control with 44pt buttons. */
+/** A row that opens in place, for choices that most people never need. */
+export function FoldRow({
+  label,
+  detail,
+  icon,
+  testID,
+  children,
+}: {
+  label: string;
+  /** What is chosen, or what is inside. */
+  detail?: string;
+  icon?: IconName;
+  testID?: string;
+  children: ReactNode;
+}) {
+  const { palette, type } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Press
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint={detail}
+        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
+        testID={testID}
+        onPress={() => setOpen(!open)}
+      >
+        <Row>
+          {icon ? <Icon name={icon} size={24} color={palette.accent} /> : null}
+          <View style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}>
+            <Text style={[type.body, { color: palette.ink }]}>{label}</Text>
+            {detail ? (
+              <Text style={[type.caption, { color: palette.inkMuted }]}>{detail}</Text>
+            ) : null}
+          </View>
+          <Chevron open={open} testID={testID ? `${testID}-chevron` : undefined} />
+        </Row>
+      </Press>
+      <Expand open={open}>
+        <View style={{ backgroundColor: palette.glass }}>{children}</View>
+      </Expand>
+    </>
+  );
+}
+
+/** Adjustable +/- control. */
 function Stepper({
   label,
   valueText,
@@ -119,7 +174,7 @@ function Stepper({
 }) {
   const { palette, type } = useTheme();
   const button = (name: 'inc' | 'dec', glyph: string, enabled: boolean, onPress: () => void) => (
-    <Pressable
+    <Press
       testID={`${testID}-${name}`}
       accessibilityRole="button"
       accessibilityLabel={`${name === 'inc' ? 'Increase' : 'Decrease'} ${label}`}
@@ -127,11 +182,11 @@ function Stepper({
       disabled={!enabled}
       onPress={onPress}
       style={{
-        width: 44,
-        height: 44,
+        width: 48,
+        height: 48,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 22,
+        borderRadius: 24,
         backgroundColor: palette.glassStrong,
         // Without an edge these vanish on the light sky.
         borderWidth: 1,
@@ -140,7 +195,7 @@ function Stepper({
       }}
     >
       <Text style={{ fontSize: 24, color: palette.accent, lineHeight: 28 }}>{glyph}</Text>
-    </Pressable>
+    </Press>
   );
   return (
     <View
@@ -229,7 +284,7 @@ export function LinkRow({
 }) {
   const { palette, type } = useTheme();
   return (
-    <Pressable
+    <Press
       accessibilityRole="link"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={detail}
@@ -247,6 +302,6 @@ export function LinkRow({
         </View>
         <Icon name="external" size={16} color={palette.inkMuted} />
       </Row>
-    </Pressable>
+    </Press>
   );
 }

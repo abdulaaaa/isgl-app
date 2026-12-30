@@ -1,6 +1,6 @@
 // What the person has sent, and what came of it.
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { MyServiceRequest } from '../../../shared/serviceReplies';
 import {
@@ -19,6 +19,9 @@ import { tokens, useTheme } from '../../ui/theme';
 import { timeLabel } from '../../ui/time';
 import { dateWords } from './items';
 import { ConfirmButton, useOnce } from './parts';
+import { Press } from '../../ui/motion/Press';
+import { Chevron } from '../../ui/Chevron';
+import { Expand } from '../../ui/motion/Expand';
 
 const PILLS: Record<ServiceStatus, [string, Tone]> = {
   new: ['Sent', 'waiting'],
@@ -170,7 +173,7 @@ export function MyServices({ quiet }: { quiet: boolean }) {
             <Request key={r.id} request={r} />
           ))}
           {finished.length > 0 ? (
-            <Pressable
+            <Press
               accessibilityRole="button"
               accessibilityLabel="Finished requests"
               accessibilityState={{ expanded: open }}
@@ -187,20 +190,22 @@ export function MyServices({ quiet }: { quiet: boolean }) {
               <Text style={[type.body, { flex: 1, color: palette.ink }]}>
                 {`Finished (${finished.length})`}
               </Text>
-              <Text style={[type.headline, { color: palette.inkMuted }]}>
-                {open ? '\u25B4' : '\u25BE'}
-              </Text>
-            </Pressable>
+              <Chevron open={open} />
+            </Press>
           ) : null}
-          {open ? shown.map((r) => <Request key={r.id} request={r} />) : null}
-          {open && shown.length < finished.length ? (
-            <Button
-              kind="secondary"
-              label="Show all"
-              onPress={() => setAll(true)}
-              style={{ marginBottom: 16 }}
-            />
-          ) : null}
+          <Expand open={open}>
+            {shown.map((r) => (
+              <Request key={r.id} request={r} />
+            ))}
+            {shown.length < finished.length ? (
+              <Button
+                kind="secondary"
+                label="Show all"
+                onPress={() => setAll(true)}
+                style={{ marginBottom: 16 }}
+              />
+            ) : null}
+          </Expand>
         </View>
       </Glass>
     </View>

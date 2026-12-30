@@ -2,7 +2,7 @@
 // what is still in the older portal.
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { localDate } from '../../../shared/fobs';
 import type { MonthBooking } from '../../../shared/serviceReplies';
@@ -18,6 +18,7 @@ import { Loading } from '../access-admin/parts';
 import { dateWords } from '../access/items';
 import { DayCalendar } from '../access/RangeCalendar';
 import { Row, Section } from '../settings/controls';
+import { Press } from '../../ui/motion/Press';
 
 const count = (n: number) => `${n} ${n === 1 ? 'booking' : 'bookings'}`;
 
@@ -36,7 +37,7 @@ function BookingRow({ booking: b }: { booking: MonthBooking }) {
   const id = b.requestId;
   if (!id) return <Row>{words}</Row>;
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[b.title, when, b.waiting && 'Waiting for approval']
         .filter(Boolean)
@@ -47,7 +48,7 @@ function BookingRow({ booking: b }: { booking: MonthBooking }) {
         {words}
         <Icon name="chevron" size={16} color={palette.inkMuted} />
       </Row>
-    </Pressable>
+    </Press>
   );
 }
 

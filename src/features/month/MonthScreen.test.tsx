@@ -158,16 +158,16 @@ describe('MonthScreen', () => {
     await screen.findByTestId('row-2026-12-23');
     expect(screen.getAllByTestId('today-row')).toHaveLength(1);
     expect(screen.getByLabelText(/^Today\. Wednesday, December 23\./)).toBeTruthy();
-    expect(screen.queryByLabelText('Go to current month')).toBeNull();
+    expect(screen.queryByLabelText('Back to this month')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Next month'));
     expect(await screen.findByText('January 2027')).toBeTruthy();
     await waitFor(() => expect(rowCount()).toBe(31));
     expect(screen.queryByTestId('today-row')).toBeNull();
 
-    await fireEvent.press(screen.getByLabelText('Go to current month'));
+    await fireEvent.press(screen.getByLabelText('Back to this month'));
     expect(await screen.findByText('December 2026')).toBeTruthy();
-    expect(screen.queryByLabelText('Go to current month')).toBeNull();
+    expect(screen.queryByLabelText('Back to this month')).toBeNull();
   });
 
   it('is easy to scan: a solid sheet, Fridays banded, today bold, sunrise set back', async () => {

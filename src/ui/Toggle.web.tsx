@@ -1,10 +1,11 @@
 // react-native-web's Switch paints its knob its own teal on a thin track, so the web draws one.
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Slide } from './motion/Slide';
 import { useTheme } from './theme';
 import type { ToggleProps } from './Toggle';
+import { Press } from './motion/Press';
 
 const WIDTH = 44;
 const HEIGHT = 26;
@@ -39,7 +40,7 @@ export function Toggle({
   };
 
   return (
-    <Pressable
+    <Press
       {...(keyboard as object)}
       role="switch"
       aria-checked={value}
@@ -109,6 +110,6 @@ export function Toggle({
           ]}
         />
       </View>
-    </Pressable>
+    </Press>
   );
 }

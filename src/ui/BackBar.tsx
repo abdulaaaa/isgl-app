@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from './Glass';
+import { Icon } from './Icon';
 import { useTheme } from './theme';
+import { Press } from './motion/Press';
 
 function goBack() {
   if (router.canGoBack()) router.back();
@@ -11,8 +13,7 @@ function goBack() {
 }
 
 /**
- * Top bar for pushed screens: a circular glass back button (labelled "Back" for screen readers)
- * and an optional screen title.
+ * Top bar for pushed screens: a back button that says so, and an optional screen title.
  */
 export function BackBar({ title }: { title?: string }) {
   const { palette, type, tokens } = useTheme();
@@ -27,23 +28,27 @@ export function BackBar({ title }: { title?: string }) {
         gap: tokens.spacing[2],
       }}
     >
-      <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} hitSlop={4}>
+      <Press accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} hitSlop={4}>
         <Glass
+          strong
           radius={tokens.radii.pill}
           style={{
-            width: tokens.minTouchTarget,
-            height: tokens.minTouchTarget,
+            minHeight: 48,
+            flexDirection: 'row',
             alignItems: 'center',
-            justifyContent: 'center',
+            gap: 2,
+            paddingLeft: tokens.spacing[2],
+            paddingRight: tokens.spacing[4],
           }}
         >
-          <Text style={[type.body, { color: palette.ink, fontSize: 28, lineHeight: 30 }]}>
-            {'\u2039'}
-          </Text>
+          <View style={{ transform: [{ rotate: '180deg' }] }}>
+            <Icon name="chevron" size={26} color={palette.ink} />
+          </View>
+          <Text style={[type.body, { color: palette.ink }]}>Back</Text>
         </Glass>
-      </Pressable>
+      </Press>
       {title ? (
-        <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
+        <Text accessibilityRole="header" style={[type.headline, { flex: 1, color: palette.ink }]}>
           {title}
         </Text>
       ) : null}

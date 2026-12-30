@@ -1,6 +1,6 @@
 // A month of days to choose from: one day, or the start and end of a visit.
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { addLocalDays, addMonths, weekdayOf } from '../../domain/time';
 import { Glass } from '../../ui/Glass';
@@ -13,6 +13,7 @@ import {
   WEEKDAY_NAMES,
 } from '../calendar/grid';
 import { canPick, MAX_DAYS_AHEAD, MAX_VISIT_DAYS, pick, type Range } from './range';
+import { Press } from '../../ui/motion/Press';
 
 const longDate = (date: string) => {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
@@ -70,7 +71,7 @@ export function DayCalendar({
   const [month, setMonth] = useState((range.start ?? today).slice(0, 7));
 
   const arrow = (label: string, glyph: string, enabled: boolean, delta: number) => (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: !enabled }}
@@ -88,7 +89,7 @@ export function DayCalendar({
       }}
     >
       <Text style={{ fontSize: 28, lineHeight: 30, color: palette.accent }}>{glyph}</Text>
-    </Pressable>
+    </Press>
   );
 
   return (
@@ -133,7 +134,7 @@ export function DayCalendar({
               ...(note ? [note] : []),
             ];
             return (
-              <Pressable
+              <Press
                 key={date}
                 accessibilityRole="button"
                 accessibilityLabel={notes.join(', ')}
@@ -174,7 +175,7 @@ export function DayCalendar({
                     }}
                   />
                 ) : null}
-              </Pressable>
+              </Press>
             );
           })}
         </View>

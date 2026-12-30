@@ -1,13 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, Text, View } from 'react-native';
 
-import { MASJID } from '../../config/masjid';
 import { preloadAuth, signInAvailability, signInWithGoogle, type AuthErrorCode } from '../../auth';
 import { Button, Notice } from '../../ui/form';
 import { Glass } from '../../ui/Glass';
 import { useTheme } from '../../ui/theme';
 import { TextLink, useOnce } from './parts';
-import { GroupTitle, OutsideRow, RowGroup } from './rows';
+import { GroupTitle } from './rows';
 
 const WEB_PAGE = 'https://isgl-prayer.web.app/access';
 const VISITOR_PAGE = 'https://isgl-community-portal.web.app/traveller.html';
@@ -68,34 +67,22 @@ export function SignInCard({ text, children }: { text: string; children?: ReactN
 
 export function SignedOut() {
   const { palette, type } = useTheme();
-  const { phoneDisplay, phoneE164, email } = MASJID.contact;
   return (
-    <>
-      <View style={{ marginTop: 16 }}>
-        <GroupTitle>Sign in</GroupTitle>
-        <SignInCard
-          text={'Sign in to request a key fob or a space, or to get in while you\u2019re visiting.'}
-        >
-          <Text style={[type.callout, { color: palette.inkMuted, marginTop: 8 }]}>
-            No Google account?
-          </Text>
-          <Button
-            role="link"
-            kind="secondary"
-            label="Visitors: use an email code"
-            onPress={() => void Linking.openURL(VISITOR_PAGE).catch(() => undefined)}
-          />
-        </SignInCard>
-      </View>
-      <RowGroup title="Need help? Ask the office">
-        <OutsideRow
-          icon="phone"
-          label="Call the office"
-          detail={phoneDisplay}
-          url={`tel:${phoneE164}`}
+    <View style={{ marginTop: 16 }}>
+      <GroupTitle>Sign in</GroupTitle>
+      <SignInCard
+        text={'Sign in to request a key fob or a space, or to get in while you\u2019re visiting.'}
+      >
+        <Text style={[type.callout, { color: palette.inkMuted, marginTop: 8 }]}>
+          No Google account?
+        </Text>
+        <Button
+          role="link"
+          kind="secondary"
+          label="Visitors: use an email code"
+          onPress={() => void Linking.openURL(VISITOR_PAGE).catch(() => undefined)}
         />
-        <OutsideRow icon="mail" label="Email the office" detail={email} url={`mailto:${email}`} />
-      </RowGroup>
-    </>
+      </SignInCard>
+    </View>
   );
 }

@@ -1,7 +1,8 @@
 import { useState, type Ref } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 
 import { fontFamily, tokens, useTheme } from './theme';
+import { Press } from './motion/Press';
 
 type KeyEvent = {
   key: string;
@@ -73,7 +74,7 @@ export function ChoiceField<T extends string>({
             },
           };
           return (
-            <Pressable
+            <Press
               key={o.key}
               {...((Platform.OS === 'web' ? keyboard : {}) as object)}
               {...((i === 0 ? { ref: inputRef } : {}) as object)}
@@ -134,7 +135,7 @@ export function ChoiceField<T extends string>({
               >
                 {o.label}
               </Text>
-            </Pressable>
+            </Press>
           );
         })}
       </View>

@@ -1,7 +1,7 @@
 // The private lists managers keep: parking, housing, repairs and staff links.
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState, type RefObject } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { Answers } from '../../../shared/cases';
 import { siteOf } from '../../../shared/content';
@@ -46,6 +46,8 @@ import {
   type Line,
   type RoomNames,
 } from './words';
+import { Press } from '../../ui/motion/Press';
+import { Expand } from '../../ui/motion/Expand';
 
 const TITLE = 'Lists';
 const STEP = 30;
@@ -195,7 +197,7 @@ function RecordPanel({
   return (
     <Panel>
       {canChange ? (
-        <Pressable
+        <Press
           accessibilityRole="button"
           accessibilityLabel={[title, pill?.label, ...details].filter(Boolean).join(', ')}
           accessibilityHint="Opens it to change"
@@ -206,15 +208,15 @@ function RecordPanel({
         >
           {words}
           <Icon name="edit" size={18} color={palette.accent} />
-        </Pressable>
+        </Press>
       ) : (
         words
       )}
       {values.url && siteOf(values.url) ? (
         <TextLink label={`Open ${siteOf(values.url)}`} url={values.url} />
       ) : null}
-      {open ? (
-        <>
+      <Expand open={open}>
+        <View style={{ gap: 12 }}>
           <Text style={[type.caption, { color: palette.inkMuted }]}>
             {`Last changed by ${record.updatedBy || 'someone'}, ${whenText(record.updatedAt, new Date())}`}
           </Text>
@@ -233,8 +235,8 @@ function RecordPanel({
             busy={busy}
             onConfirm={() => change({ action: 'remove', id, version })}
           />
-        </>
-      ) : null}
+        </View>
+      </Expand>
     </Panel>
   );
 }

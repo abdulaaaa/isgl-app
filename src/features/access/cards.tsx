@@ -1,7 +1,7 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { MemberRequest } from '../../../shared/fobReplies';
 import { FOB_TIME_ZONE, localDate, type MemberAction } from '../../../shared/fobs';
@@ -12,6 +12,9 @@ import { tokens, useTheme } from '../../ui/theme';
 import { dateWords, rangeWords } from './items';
 import { ConfirmButton, useOnce } from './parts';
 import { VisitPin } from './VisitPin';
+import { Press } from '../../ui/motion/Press';
+import { Chevron } from '../../ui/Chevron';
+import { Expand } from '../../ui/motion/Expand';
 
 const PILLS: Record<MemberRequest['status'], [string, Tone]> = {
   pending: ['Waiting', 'waiting'],
@@ -212,7 +215,7 @@ export function Earlier({ requests }: { requests: MemberRequest[] }) {
   const rows = all ? requests : requests.slice(0, SHOWN_AT_FIRST);
   return (
     <Glass style={{ marginHorizontal: 16, marginTop: 16, paddingHorizontal: 20 }}>
-      <Pressable
+      <Press
         accessibilityRole="button"
         accessibilityLabel="Earlier"
         accessibilityState={{ expanded: open }}
@@ -221,11 +224,9 @@ export function Earlier({ requests }: { requests: MemberRequest[] }) {
         style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center' }}
       >
         <Text style={[type.body, { flex: 1, color: palette.ink }]}>Earlier</Text>
-        <Text style={[type.headline, { color: palette.inkMuted }]}>
-          {open ? '\u25B4' : '\u25BE'}
-        </Text>
-      </Pressable>
-      {open ? (
+        <Chevron open={open} />
+      </Press>
+      <Expand open={open}>
         <View style={{ paddingBottom: 12 }}>
           {rows.map((r) => (
             <View
@@ -253,7 +254,7 @@ export function Earlier({ requests }: { requests: MemberRequest[] }) {
             <Button kind="secondary" label="Show all" onPress={() => setAll(true)} />
           ) : null}
         </View>
-      ) : null}
+      </Expand>
     </Glass>
   );
 }

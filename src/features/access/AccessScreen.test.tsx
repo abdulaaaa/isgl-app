@@ -106,7 +106,7 @@ describe('before signing in', () => {
     expect(mockPreload).toHaveBeenCalled();
     expect(screen.getByText(/Sign in to request a key fob or a space/)).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Sign in' })).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'Need help? Ask the office' })).toBeOnTheScreen();
+    expect(screen.getByText('Need help? Call or write to the office.')).toBeOnTheScreen();
     await press('Continue with Google');
     expect(mockSignIn).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('link', { name: 'Visitors: use an email code' }));

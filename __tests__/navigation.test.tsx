@@ -1,9 +1,11 @@
-import { renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+
+import { Dimensions } from 'react-native';
 
 import RootLayout from '../src/app/_layout';
 import TabsLayout from '../src/app/(tabs)/_layout';
 import Today from '../src/app/(tabs)/index';
-import Month from '../src/app/(tabs)/month';
+import Month from '../src/app/month';
 import Calendar from '../src/app/(tabs)/calendar';
 import Settings from '../src/app/(tabs)/settings';
 import Access from '../src/app/(tabs)/access';
@@ -28,7 +30,7 @@ const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': TabsLayout,
   '(tabs)/index': Today,
-  '(tabs)/month': Month,
+  month: Month,
   '(tabs)/calendar': Calendar,
   '(tabs)/settings': Settings,
   '(tabs)/access': Access,
@@ -50,10 +52,34 @@ describe('navigation shell', () => {
     expect(screen).toHavePathname(path);
   });
 
-  it('exposes the five tabs by accessible name', async () => {
+  it('names every tab, and goes to the one that is tapped', async () => {
     await renderRouter(routes, { initialUrl: '/' });
-    for (const name of ['Today', 'Month', 'Calendar', 'Services', 'Settings']) {
-      expect(screen.getByRole('button', { name: new RegExp(name) })).toBeTruthy();
+    for (const [name, path] of [
+      ['Calendar', '/calendar'],
+      ['Services', '/access'],
+      ['Settings', '/settings'],
+      ['Today', '/'],
+    ] as const) {
+      await fireEvent.press(screen.getByRole('tab', { name }));
+      expect(screen).toHavePathname(path);
+      expect(screen.getByRole('tab', { name })).toBeSelected();
     }
+  });
+
+  it('goes to the page that a swipe comes to rest on', async () => {
+    await renderRouter(routes, { initialUrl: '/calendar' });
+    const { width } = Dimensions.get('window');
+    const swipeTo = (page: number) =>
+      act(async () => {
+        await fireEvent(screen.getByTestId('pager'), 'momentumScrollEnd', {
+          nativeEvent: { contentOffset: { x: page * width, y: 0 } },
+        });
+      });
+    await swipeTo(2);
+    expect(screen).toHavePathname('/access');
+    await swipeTo(1);
+    expect(screen).toHavePathname('/calendar');
+    await swipeTo(0);
+    expect(screen).toHavePathname('/');
   });
 });

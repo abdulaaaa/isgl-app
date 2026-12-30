@@ -1,6 +1,6 @@
 import fixtureJson from '../../functions/test/fixtures/masjidal-2026-12.json';
 import type { DayScheduleDoc } from '../../shared/schema';
-import { buildTimeline, formatRemaining, getCountdownState } from './countdown';
+import { buildTimeline, formatRemaining, getCountdownState, splitRemaining } from './countdown';
 import { resolveDay } from './time';
 import type { ResolvedDay } from './types';
 
@@ -206,16 +206,18 @@ describe('getCountdownState', () => {
     expect(s.next?.id).toBe('2026-12-01:athan:fajr');
   });
 
-  it('handles sunrise and duha phases', () => {
+  it('counts down to Dhuhr through sunrise and Duha, which are periods but no prayers', () => {
     const d = at('2026-12-24', '08:30');
     const tl = buildTimeline(days, { duha: { '2026-12-24': d } });
     const a = getCountdownState(at('2026-12-24', '07:20'), tl);
-    expect(a.phase).toBe('toSunrise');
     expect(a.period?.kind).toBe('fajr');
     const b = getCountdownState(at('2026-12-24', '08:10'), tl);
-    expect(b.phase).toBe('toDuha');
     expect(b.period?.kind).toBe('sunrise');
     expect(getCountdownState(d, tl).period?.kind).toBe('duha');
+    for (const s of [b, getCountdownState(d, tl)]) {
+      expect(s.phase).toBe('toAthan');
+      expect(s.upcomingPrayer).toBe('dhuhr');
+    }
   });
 
   it('measures real elapsed time across the DST spring-forward night', () => {
@@ -272,5 +274,23 @@ describe('formatRemaining', () => {
   it('handles zero and negatives', () => {
     expect(formatRemaining(0)).toMatchObject({ text: '0s', a11y: '0 seconds' });
     expect(formatRemaining(-5).text).toBe('0s');
+  });
+});
+
+describe('splitRemaining', () => {
+  it.each([
+    [0, 0, 0, 0],
+    [1000, 0, 0, 1],
+    [59_000, 0, 0, 59],
+    [60_000, 0, 1, 0],
+    [3_600_000, 1, 0, 0],
+    [4_620_000, 1, 17, 0],
+    [4_621_000, 1, 17, 1],
+  ])('%d ms is %d h %d min %d s', (ms, h, m, s) => {
+    expect(splitRemaining(ms)).toEqual({ h, m, s });
+  });
+
+  it('never runs below zero', () => {
+    expect(splitRemaining(-5000)).toEqual({ h: 0, m: 0, s: 0 });
   });
 });

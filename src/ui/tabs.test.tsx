@@ -1,17 +1,22 @@
-import { render } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import * as mockReactNative from 'react-native';
 
 import { ICONS } from './Icon';
 import {
+  barSideInset,
   TAB_BAR_HEIGHT,
   TAB_ICON_SIZE,
-  TABS,
+  TabBar,
   tabBarClearance,
-  tabBarIcon,
-  barSideInset,
-  tabBarScreenOptions,
+  TABS,
+  tabWidth,
 } from './tabs';
-import { light, tokens } from './theme';
+import { light, ThemeProvider, tokens } from './theme';
 
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+}));
 jest.mock('expo-symbols', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View: MockView } = require('react-native');
@@ -20,82 +25,87 @@ jest.mock('expo-symbols', () => {
   };
 });
 
-describe('tabs', () => {
-  it('lists the five tabs in order, each with its own icon', () => {
+const position = (value: number) => ({ value }) as never;
+
+const show = (index: number, onPress = jest.fn(), at = index) =>
+  render(
+    <ThemeProvider appearance="light" skyPhase="midday">
+      <TabBar index={index} position={position(at)} onPress={onPress} />
+    </ThemeProvider>,
+  );
+
+const style = (testID: string) =>
+  StyleSheet.flatten(screen.getByTestId(testID, { includeHiddenElements: true }).props.style);
+
+describe('tab bar', () => {
+  it('has four tabs, in the order they are swiped through', () => {
     expect(TABS.map((t) => [t.name, t.title, t.icon])).toEqual([
       ['index', 'Today', 'today'],
-      ['month', 'Month', 'month'],
       ['calendar', 'Calendar', 'calendar'],
       ['access', 'Services', 'services'],
       ['settings', 'Settings', 'settings'],
     ]);
   });
 
-  it.each(TABS.map((t) => [t.title, t.icon] as const))(
-    'renders the %s icon in the active and inactive tint',
-    async (_title, icon) => {
-      const TabIcon = tabBarIcon(icon);
-      for (const [focused, color] of [
-        [true, '#ff8800'],
-        [false, '#778899'],
-      ] as const) {
-        const { getByTestId, unmount } = await render(
-          <TabIcon focused={focused} color={color} size={28} />,
-        );
-        const el = getByTestId('symbol', { includeHiddenElements: true });
-        expect(el.props.name).toEqual(ICONS[icon]);
-        expect(el.props.tintColor).toBe(color);
-        expect(el.props.size).toBe(TAB_ICON_SIZE);
-        await unmount();
-      }
-    },
-  );
+  it('draws the icon of each tab, the one in view in the accent colour', async () => {
+    await show(1);
+    for (const [i, tab] of TABS.entries()) {
+      const button = screen.getByRole('tab', { name: tab.title });
+      const icon = within(button).getByTestId('symbol', { includeHiddenElements: true });
+      expect(icon.props).toMatchObject({
+        name: ICONS[tab.icon],
+        size: TAB_ICON_SIZE,
+        tintColor: i === 1 ? light.accent : light.inkMuted,
+      });
+      // Said as well, not only shown by colour.
+      expect(button.props['aria-selected'] ?? button.props.accessibilityState?.selected).toBe(
+        i === 1,
+      );
+    }
+  });
 
-  it('floats as a glass pill above the bottom inset', () => {
-    const o = tabBarScreenOptions(light, tokens, 34);
-    expect(o.tabBarStyle).toMatchObject({
+  it('says which tab was tapped', async () => {
+    const onPress = jest.fn();
+    await show(0, onPress);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Settings' }));
+    expect(onPress).toHaveBeenCalledWith(3);
+  });
+
+  it('moves its highlight along with the pages, half way through a swipe too', async () => {
+    const step = tabWidth(mockReactNative.Dimensions.get('window').width, tokens.hairline);
+    await show(1, jest.fn(), 1.5);
+    expect(style('pager-indicator')).toMatchObject({ transform: [{ translateX: 1.5 * step }] });
+  });
+
+  it('floats as a glass pill above the bottom inset', async () => {
+    await show(0);
+    expect(style('tab-bar')).toMatchObject({
       position: 'absolute',
       bottom: 34,
       height: TAB_BAR_HEIGHT,
       borderRadius: tokens.radii.pill,
-      borderTopWidth: 0,
-      backgroundColor: light.glass,
-      borderColor: light.glassBorder,
+      backgroundColor: light.glassStrong,
     });
-    expect(o.tabBarActiveTintColor).toBe(light.accent);
-    expect(o.tabBarInactiveTintColor).toBe(light.inkMuted);
   });
 
   it('keeps clearance above the bar even without a bottom inset', () => {
     expect(tabBarClearance(0)).toBeGreaterThan(TAB_BAR_HEIGHT);
     expect(tabBarClearance(34)).toBeGreaterThan(tabBarClearance(0));
   });
-});
 
-describe('tab bar on wide screens', () => {
-  it('keeps a 16 px margin on phones and centres a 560 px bar on wide screens', () => {
+  it('keeps a margin on phones and centres a 560 px bar on wide screens', () => {
     expect(barSideInset(390)).toBe(16);
+    expect(barSideInset(320)).toBe(8);
     expect(barSideInset(1440)).toBe(440);
-    const o = tabBarScreenOptions(light, tokens, 0, 1440);
-    expect(o.tabBarStyle).toMatchObject({ left: 440, right: 440 });
   });
-});
 
-describe('tab labels on the narrowest phones', () => {
-  // Widest label, "Calendar" in Plus Jakarta Sans SemiBold 11 px.
-  const WIDEST = 48.5;
-  // The navigator pads each tab by 5 px on both sides.
-  const ITEM_PADDING = 10;
-
+  // Widest label, "Calendar" in Plus Jakarta Sans SemiBold 14 px.
   it.each([320, 360, 390])('leaves room for every label at %d px', (width) => {
-    const o = tabBarScreenOptions(light, tokens, 0, width);
-    const bar = o.tabBarStyle as { left: number; paddingHorizontal: number; borderWidth: number };
-    const item = o.tabBarItemStyle as { marginHorizontal: number };
-    const slot = (width - 2 * (bar.left + bar.paddingHorizontal + bar.borderWidth)) / TABS.length;
-    expect(slot - 2 * item.marginHorizontal - ITEM_PADDING).toBeGreaterThanOrEqual(WIDEST);
+    expect(tabWidth(width, tokens.hairline)).toBeGreaterThanOrEqual(62 + 4);
   });
 
-  it('keeps the labels at one size so the bar never cuts them off', () => {
-    expect(tabBarScreenOptions(light, tokens, 0, 320).tabBarAllowFontScaling).toBe(false);
+  it('keeps the labels at one size so the bar never cuts them off', async () => {
+    await show(0);
+    expect(screen.getByText('Calendar').props.allowFontScaling).toBe(false);
   });
 });

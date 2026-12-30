@@ -1,14 +1,8 @@
 import { formatInTimeZone } from 'date-fns-tz';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-  useWindowDimensions,
-  PixelRatio,
-} from 'react-native';
+import { FlatList, ScrollView, Text, View, useWindowDimensions, PixelRatio } from 'react-native';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { MonthScheduleDoc } from '../../../shared/schema';
 import { MASJID } from '../../config/masjid';
@@ -16,11 +10,11 @@ import { useMonthSchedule } from '../../data/useMonthSchedule';
 import { addMonths, localDateOf, monthOf } from '../../domain/time';
 import { useNow } from '../../hooks/useNow';
 import { useSettings } from '../../state/settings';
-import { Glass } from '../../ui/Glass';
+import { BackBar } from '../../ui/BackBar';
+import { SlideIn } from '../../ui/motion/SlideIn';
+import { Switcher } from '../../ui/Switcher';
 import { ScreenBackground } from '../../ui/ScreenBackground';
-import { ScreenHeader } from '../../ui/ScreenHeader';
 import { SegmentedControl } from '../../ui/SegmentedControl';
-import { useTabBarClearance } from '../../ui/tabs';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import { needsFreshnessNotice } from '../today/viewModel';
@@ -35,12 +29,18 @@ import {
   type MonthView,
 } from './table';
 
+type Sizes = { cell: number; heading: number };
+
 const VIEWS: { key: MonthView; label: string }[] = [
   { key: 'athan', label: 'Athan' },
   { key: 'iqamah', label: 'Iqamah' },
   { key: 'both', label: 'Both' },
 ];
 
+/** Seven columns on a phone leave no room for the usual text sizes. */
+const SMALL_PHONE: Sizes = { cell: 15, heading: 11 };
+const PHONE: Sizes = { cell: 16, heading: 11 };
+const ROOMY: Sizes = { cell: 18, heading: 14 };
 /** From this window width the table has room for larger times. */
 const ROOMY_WIDTH = 560;
 
@@ -57,7 +57,7 @@ function syncedText(iso: string | null): string {
 
 export function MonthScreen({ now: nowProp }: { now?: Date }) {
   const { palette, type, tokens } = useTheme();
-  const clearance = useTabBarClearance();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const fontScale = PixelRatio.getFontScale();
   const clock = useNow(60_000);
@@ -65,6 +65,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   const todayDate = localDateOf(now, MASJID.timeZone);
   const currentMonth = monthOf(todayDate);
   const [month, setMonth] = useState(currentMonth);
+  const [turned, setTurned] = useState<-1 | 0 | 1>(0);
   const [view, setView] = useState<MonthView>('athan');
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const hijriOffset = useSettings((s) => s.hijriOffsetDays);
@@ -106,7 +107,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   };
 
   const columns = columnsFor(view);
-  const roomy = width >= ROOMY_WIDTH;
+  const sizes = width >= ROOMY_WIDTH ? ROOMY : width >= 375 ? PHONE : SMALL_PHONE;
   const wide = fontScale > 1.3;
   const tableMinWidth = wide ? Math.round(width * (fontScale / 1.3)) : undefined;
 
@@ -126,55 +127,27 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
 
   const hasChanges = view !== 'athan' && rows.some((r) => r.iqamahChanged.length > 0);
 
-  const navButton = (label: string, glyph: string, delta: number) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => setMonth((m) => addMonths(m, delta))}
-      hitSlop={4}
-    >
-      <Glass
-        radius={tokens.radii.pill}
-        style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <Text style={{ fontSize: 26, color: palette.ink, lineHeight: 30 }}>{glyph}</Text>
-      </Glass>
-    </Pressable>
-  );
-
+  const goTo = (to: string) => {
+    setTurned(to > month ? 1 : -1);
+    setMonth(to);
+  };
   const header = (
     <View>
-      <ScreenHeader
-        overline="Timetable"
-        title={monthTitle(month)}
-        subtitle={rows.length > 0 ? hijriSpan(rows) : undefined}
-        accessory={
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {month !== currentMonth ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Go to current month"
-                onPress={() => setMonth(currentMonth)}
-                hitSlop={4}
-              >
-                <Glass
-                  radius={tokens.radii.pill}
-                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}
-                >
-                  <Text style={[type.callout, { color: palette.accent }]}>Today</Text>
-                </Glass>
-              </Pressable>
-            ) : null}
-            {navButton('Previous month', '\u2039', -1)}
-            {navButton('Next month', '\u203A', 1)}
-          </View>
-        }
-      />
-      <View style={{ paddingHorizontal: 20 }}>
+      <BackBar title="Prayer times" />
+      <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 12 }}>
+        <Switcher
+          title={monthTitle(month)}
+          details={[rows.length > 0 ? hijriSpan(rows) : null]}
+          previous={{ label: 'Previous month', onPress: () => goTo(addMonths(month, -1)) }}
+          next={{ label: 'Next month', onPress: () => goTo(addMonths(month, 1)) }}
+          back={
+            month === currentMonth
+              ? null
+              : { label: 'Back to this month', onPress: () => goTo(currentMonth) }
+          }
+        />
         <SegmentedControl options={VIEWS} value={view} onChange={setView} />
-        {banner ? (
-          <Text style={[type.caption, { color: palette.inkMuted, marginTop: 8 }]}>{banner}</Text>
-        ) : null}
+        {banner ? <Text style={[type.caption, { color: palette.ink }]}>{banner}</Text> : null}
       </View>
     </View>
   );
@@ -192,7 +165,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
     >
       <View style={{ width: 56 }}>
         <Text
-          style={[type.caption, { color: palette.inkMuted }]}
+          style={[type.caption, { color: palette.inkMuted, fontSize: 13, lineHeight: 18 }]}
           maxFontSizeMultiplier={maxFontSizeMultiplier}
         >
           Date
@@ -207,7 +180,8 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
               type.caption,
               {
                 color: c === 'sunrise' ? palette.inkMuted : palette.ink,
-                fontSize: roomy ? 13 : 11,
+                fontSize: sizes.heading,
+                lineHeight: 18,
               },
             ]}
           >
@@ -227,7 +201,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
             key={i}
             testID="skeleton-row"
             style={{
-              height: 52,
+              height: 56,
               marginHorizontal: 16,
               justifyContent: 'center',
               borderBottomWidth: tokens.hairline,
@@ -268,7 +242,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
         }
         data={rows}
         keyExtractor={(r) => r.date}
-        extraData={{ view, expanded, now, roomy }}
+        extraData={{ view, expanded, now, sizes }}
         initialNumToRender={31}
         renderItem={({ item }) => (
           <MonthRowView
@@ -278,7 +252,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
             expanded={expanded.has(item.date)}
             onToggle={() => toggle(item.date)}
             now={now}
-            roomy={roomy}
+            cellSize={sizes.cell}
           />
         )}
         ListHeaderComponent={
@@ -315,12 +289,14 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   const table = (
     <View style={{ flex: 1, minWidth: tableMinWidth, width: tableMinWidth }}>
       {state.status === 'ready' || rows.length > 0 ? columnHeader : null}
-      <View style={{ flex: 1 }}>{body}</View>
+      <SlideIn id={month} direction={turned} fill>
+        {body}
+      </SlideIn>
     </View>
   );
 
   return (
-    <ScreenBackground>
+    <ScreenBackground sky>
       {header}
       <View
         testID="month-sheet"
@@ -332,7 +308,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
           backgroundColor: palette.surface,
           marginHorizontal: 16,
           marginTop: 16,
-          marginBottom: clearance,
+          marginBottom: insets.bottom + 16,
         }}
       >
         {wide ? (

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Slide } from './motion/Slide';
 import { fontFamily, useTheme } from './theme';
+import { Press } from './motion/Press';
 
 const TRACK_PADDING = 2;
 const SLIDE_MS = 180;
@@ -75,7 +76,7 @@ export function SegmentedControl<T extends string>({
       {options.map((o) => {
         const selected = o.key === value;
         return (
-          <Pressable
+          <Press
             key={o.key}
             testID={testIDPrefix ? `${testIDPrefix}-${o.key}` : undefined}
             accessibilityRole="tab"
@@ -101,7 +102,7 @@ export function SegmentedControl<T extends string>({
             >
               {o.label}
             </Text>
-          </Pressable>
+          </Press>
         );
       })}
     </View>

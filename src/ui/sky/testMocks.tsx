@@ -63,7 +63,13 @@ function animatedText(props: Props) {
 export function reanimatedMock() {
   return {
     __esModule: true,
-    useSharedValue: <T,>(init: T) => useRef({ value: init }).current,
+    useSharedValue: <T,>(init: T) =>
+      useRef({
+        value: init,
+        set(next: T) {
+          this.value = next;
+        },
+      }).current,
     // Lazy, so tests can move the transition progress and read the result.
     useDerivedValue: <T,>(fn: () => T) => ({
       get value() {
@@ -93,6 +99,12 @@ export function reanimatedMock() {
       }
       return style;
     },
-    default: { View: animatedView, Text: animatedText, ScrollView: animatedScrollView },
+    Easing: { bezier: () => (t: number) => t },
+    default: {
+      View: animatedView,
+      Text: animatedText,
+      ScrollView: animatedScrollView,
+      createAnimatedComponent: <T,>(component: T): T => component,
+    },
   };
 }

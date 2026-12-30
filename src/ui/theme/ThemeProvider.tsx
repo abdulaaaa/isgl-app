@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { dark, light, skyPalettes, type Palette, type SkyPhase } from './palettes';
 import { tokens, type Tokens } from './tokens';
-import { type, type TypeScale } from './typography';
+import { typeFor, type TextSize, type TypeScale } from './typography';
 
 export type Appearance = 'auto' | 'light' | 'dark';
 
@@ -19,12 +19,16 @@ type Props = {
   appearance: Appearance;
   skyPhase: SkyPhase;
   systemScheme?: 'light' | 'dark' | null;
+  textSize?: TextSize;
   children?: ReactNode;
 };
 
-export function ThemeProvider({ appearance, skyPhase, children }: Props) {
+export function ThemeProvider({ appearance, skyPhase, textSize = 'normal', children }: Props) {
   const palette = resolvePalette(appearance, skyPhase);
-  const value = useMemo<Theme>(() => ({ palette, tokens, type }), [palette]);
+  const value = useMemo<Theme>(
+    () => ({ palette, tokens, type: typeFor(textSize) }),
+    [palette, textSize],
+  );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 

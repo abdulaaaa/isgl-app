@@ -40,6 +40,7 @@ const prayerNotification = z.object({
 
 const settingsSchema = z.object({
   appearance: z.enum(['auto', 'light', 'dark']),
+  textSize: z.enum(['normal', 'large']).default('normal'),
   hijriOffsetDays: z.number().int().min(-2).max(2),
   duhaOffsetMinutes: z.number().int().min(10).max(30),
   nightConvention: z.enum(['maghrib-fajr', 'sunset-sunrise']),
@@ -78,6 +79,7 @@ const defaultPrayer = (): PrayerNotification => ({
 
 export const getDefaults = (): SettingsData => ({
   appearance: 'auto',
+  textSize: 'normal',
   hijriOffsetDays: 0,
   duhaOffsetMinutes: 20,
   nightConvention: 'maghrib-fajr',
@@ -102,6 +104,7 @@ export const defaults: SettingsData = getDefaults();
 
 export interface SettingsActions {
   setAppearance: (v: SettingsData['appearance']) => void;
+  setTextSize: (v: SettingsData['textSize']) => void;
   setHijriOffset: (v: number) => void;
   setDuhaOffset: (v: number) => void;
   setNightConvention: (v: SettingsData['nightConvention']) => void;
@@ -153,6 +156,7 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       ...getDefaults(),
       setAppearance: (appearance) => set({ appearance }),
+      setTextSize: (textSize) => set({ textSize }),
       setHijriOffset: (v) => set({ hijriOffsetDays: clamp(v, -2, 2) }),
       setDuhaOffset: (v) => set({ duhaOffsetMinutes: clamp(v, 10, 30) }),
       setNightConvention: (nightConvention) => set({ nightConvention }),
@@ -195,6 +199,7 @@ export const useSettings = create<SettingsState>()(
       storage: createJSONStorage(() => zustandStorage),
       partialize: (s): SettingsData => ({
         appearance: s.appearance,
+        textSize: s.textSize,
         hijriOffsetDays: s.hijriOffsetDays,
         duhaOffsetMinutes: s.duhaOffsetMinutes,
         nightConvention: s.nightConvention,

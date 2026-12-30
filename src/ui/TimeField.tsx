@@ -1,8 +1,9 @@
 import { useImperativeHandle, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 
 import { fontFamily, tokens, useTheme } from './theme';
 import { timeLabel, timeOptions } from './time';
+import { Press } from './motion/Press';
 
 type KeyEvent = {
   key: string;
@@ -65,7 +66,7 @@ export function TimeField({
   return (
     <View style={{ gap: 6 }}>
       <Text style={[type.callout, { color: palette.ink }]}>{label}</Text>
-      <Pressable
+      <Press
         ref={row}
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${shown}`}
@@ -92,7 +93,7 @@ export function TimeField({
         }}
       >
         <Text style={[type.body, { color: value ? palette.ink : palette.inkMuted }]}>{shown}</Text>
-      </Pressable>
+      </Press>
       {open && options.length === 0 ? (
         <Text style={[type.caption, { color: palette.inkMuted }]}>No later times that day.</Text>
       ) : null}
@@ -123,7 +124,7 @@ export function TimeField({
               },
             };
             return (
-              <Pressable
+              <Press
                 key={time}
                 {...((Platform.OS === 'web' ? keyboard : {}) as object)}
                 role="radio"
@@ -156,7 +157,7 @@ export function TimeField({
                 >
                   {timeLabel(time)}
                 </Text>
-              </Pressable>
+              </Press>
             );
           })}
         </View>

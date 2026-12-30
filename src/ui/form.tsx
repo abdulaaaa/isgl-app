@@ -3,7 +3,6 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   Text,
   TextInput,
   View,
@@ -15,6 +14,7 @@ import {
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { fontFamily, tokens, useTheme } from './theme';
+import { Press } from './motion/Press';
 
 /** A labelled text box. The error is read out with the field and announced when it appears. */
 export function TextField({
@@ -112,7 +112,7 @@ export function Button({
   const fill = kind === 'primary' ? palette.accent : kind === 'danger' ? palette.danger : undefined;
   const color = fill ? palette.accentInk : quiet ? palette.ink : palette.accent;
   return (
-    <Pressable
+    <Press
       testID={testID}
       accessibilityRole={role}
       accessibilityLabel={label}
@@ -121,7 +121,7 @@ export function Button({
       aria-expanded={expanded}
       disabled={off}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         {
           minHeight: quiet ? tokens.minTouchTarget : 52,
           paddingHorizontal: 20,
@@ -134,7 +134,7 @@ export function Button({
           backgroundColor: fill ?? (quiet ? 'transparent' : palette.surface),
           borderWidth: fill || quiet ? 0 : 1,
           borderColor: color,
-          opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
+          opacity: disabled ? 0.45 : 1,
         },
         style,
       ]}
@@ -153,7 +153,7 @@ export function Button({
       >
         {label}
       </Text>
-    </Pressable>
+    </Press>
   );
 }
 

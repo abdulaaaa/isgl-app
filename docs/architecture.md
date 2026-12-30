@@ -24,7 +24,7 @@ Masjidal's raw fields are documented in [api-notes.md](api-notes.md).
 
 | Layer            | What it holds                                                                                                                                                                       |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`           | Expo Router routes only (tabs: Today, Month, Calendar, Services, Settings; plus `day/[date]`, `access/` and `display`; `jumuah` only sends old links to Today).                     |
+| `app/`           | Expo Router routes only (tabs: Today, Calendar, Services, Settings; plus `month`, `day/[date]`, `access/` and `display`; `jumuah` only sends old links to Today).                   |
 | `features/`      | Screens and their pure view-models. `access` is what members see under Services; `access-admin`, `services-admin`, `info-admin` and `lists` are for managers.                       |
 | `domain/`        | Pure logic with no React: time zones (`time.ts`), countdown, calculated times, Hijri and occasions, sky state, weather, how busy the masjid is (`crowd.ts`), and the calendar feed. |
 | `data/`          | Firestore source, TanStack Query with a persisted cache (MMKV), `useMonthSchedule` / `useDaySchedule`, and the callable functions' queries.                                         |
@@ -165,7 +165,7 @@ The first download is kept small so the page opens quickly on a slow phone.
 
 1. `public/index.html` shows a logo until the app is ready. `scripts/preload-web.js` lists the fonts and the first page's scripts there, so they download alongside the main scripts. It also adds a small script that asks Firestore for this month's and next month's times at once; `src/data/earlySchedule.web.ts` hands the answers to the app's first read, which checks them as usual and asks again if anything is wrong.
 2. The sky is drawn on a plain browser canvas (`src/ui/sky/Sky.web.tsx`, `skyCanvas.ts` and `paintSky.ts`), over a CSS gradient in the same colours. Phones draw it with Skia (`Sky.tsx`). Both take what to show from `look.ts` and the shapes from `shapes.ts`, so change those rather than one renderer.
-3. Skia and Reanimated are not used on the web at all; they would add about 2.7 MB. Small movements there use CSS: see `src/ui/motion` and `DigitColumn.web.tsx`.
+3. Skia and Reanimated are not used on the web at all; they would add about 2.7 MB. Movements there use CSS, and swiping between the tabs uses the browser's own scrolling: every part in `src/ui/motion` and `src/ui/pager` has a `.web.tsx` twin, and so has `DigitColumn`.
 
 `metro.config.js` leaves out code the web never runs, such as phone notifications.
 

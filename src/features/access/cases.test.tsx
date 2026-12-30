@@ -227,6 +227,7 @@ it.each([
 it('links Welfare to ISGL\u2019s own page about it', async () => {
   const site = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined as never);
   await render(<ServiceRows />, { wrapper: makeWrap() });
+  await fireEvent.press(await screen.findByLabelText('Ceremonies and support'));
   await fireEvent.press(await screen.findByLabelText('Welfare'));
   expect(site).toHaveBeenCalledWith('https://www.masjidisgl.org/services/welfare');
 });

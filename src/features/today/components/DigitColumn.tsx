@@ -38,6 +38,7 @@ function Numeral({
   }));
   return (
     <Animated.Text
+      allowFontScaling={false}
       importantForAccessibility="no"
       style={[
         style,
@@ -64,6 +65,7 @@ export function DigitColumn({ digit, height, style }: DigitColumnProps) {
     <View style={{ height, overflow: 'hidden' }}>
       {/* Invisible current digit sizes the column (tabular numerals keep the width fixed). */}
       <Text
+        allowFontScaling={false}
         testID="rn-char"
         importantForAccessibility="no"
         style={[style, timeText, { opacity: 0 }]}

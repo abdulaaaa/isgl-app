@@ -20,7 +20,7 @@ describe('PrayerListSkeleton', () => {
   it('is announced as loading and never shows a time', async () => {
     await show();
     expect(screen.getByLabelText('Loading prayer times')).toBeTruthy();
-    expect(screen.getAllByTestId('skeleton-row')).toHaveLength(7);
+    expect(screen.getAllByTestId('skeleton-row')).toHaveLength(5);
     expect(screen.queryByText(/./)).toBeNull();
     expect(reanimatedSpies.withRepeat).toHaveBeenCalled();
   });
