@@ -85,6 +85,8 @@ function toDoc(r: RawDay, i: number): DayScheduleDoc {
   };
 }
 
+/** Change it with the data below, or a browser keeps the copy it already has. */
+const HASH = 'demo-2';
 const FETCHED_AT = '2026-12-23T18:00:26.000Z';
 
 export function demoScheduleSource(): ScheduleSource {
@@ -95,7 +97,7 @@ export function demoScheduleSource(): ScheduleSource {
     month: '2026-12',
     timezone: raw.data.timezone,
     days: raw.data.timings.map((r, i) => withSchoolDhuhr(toDoc(r, i), DEFAULT_CONTENT.school)),
-    hash: 'demo',
+    hash: HASH,
     fetchedAt: FETCHED_AT,
     schemaVersion: SCHEMA_VERSION,
   });
@@ -103,7 +105,7 @@ export function demoScheduleSource(): ScheduleSource {
     getMonth: async (m) => (m === '2026-12' ? dec : null),
     getSyncMeta: async () => ({
       lastSyncedAt: FETCHED_AT,
-      months: { '2026-12': { hash: 'demo' } },
+      months: { '2026-12': { hash: HASH } },
       schemaVersion: SCHEMA_VERSION,
     }),
   };

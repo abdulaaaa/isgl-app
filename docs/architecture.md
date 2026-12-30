@@ -94,6 +94,8 @@ Allowed vehicles, parking violations, rooms, stays, repairs and staff links. `RE
 
 Giving links, Sunday School, documents, the magazine, announcements and the team page. The rules are in `shared/content.ts`, the function in `functions/src/content/`, the pages in `src/features/info/` and `src/features/info-admin/`.
 
+The Sunday School dates do more than show on their page. Each Sunday inside a term is on the calendar, and the nightly sync stores its Dhuhr iqamah as 2:10 PM if it would be before 2:00 PM, marked `dhuhrForSchool` so every screen, reminder and calendar feed can say why (`shared/school.ts`). A date changed by a lead reaches the calendar at once and the iqamah after the next sync.
+
 - **`meta/content`** is the published copy. Everyone reads it straight from Firestore, one read when the app opens, and it is kept for offline use. Until a lead first saves something it doesn't exist, and the app shows `DEFAULT_CONTENT`.
 - **`content/current`** is what leads edit, with what is hidden. It is closed to clients, like `contentEvents`, the record of who changed what.
 - **`contentAdmin`** (`read`, `save`) is for leads only. A save replaces one section and writes all three in one transaction. It names the version it was edited from, so two leads can't overwrite each other unseen.
