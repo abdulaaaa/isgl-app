@@ -28,28 +28,41 @@ ${only} { display: none; }
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   ${only} h1 { font-size: 17pt; margin: 0; text-align: center; }
   ${only} p { margin: 1mm 0 0; text-align: center; }
-  ${only} table { width: 100%; border-collapse: collapse; margin-top: 3mm;
+  ${only} table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 3mm;
     font-variant-numeric: tabular-nums; }
-  ${only} th, ${only} td { border: 0.2mm solid #999; padding: 0.9mm 1mm; text-align: center; }
+  ${only} th, ${only} td { border: 0.2mm solid #999; padding: 0.9mm 0; text-align: center; }
+  ${only} th { font-size: 9pt; }
   ${only} tr { break-inside: avoid; }
   ${only} .iqamah { font-weight: bold; }
+  ${only} .jumuah { font-size: 8.5pt; }
   ${only} .friday td { background: #e8e8e8; }
 }`;
 
 const escape = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const jumuahTimes = (row: MonthRow) => row.jumuah.map((j) => formatCellTime(j.time)).join(' and ');
+const jumuahTimes = (row: MonthRow, between: string) =>
+  row.jumuah.map((j) => formatCellTime(j.time)).join(between);
 
-/** "12:45 and 1:30", or by date when the Fridays differ. */
+/** What a Friday's Dhuhr Iqamah holds, with the times when every Friday has the same ones. */
 function jumuahLine(rows: MonthRow[]): string | null {
-  const fridays = rows.filter((r) => r.jumuah.length > 0);
-  if (fridays.length === 0) return null;
-  const same = fridays.every((r) => jumuahTimes(r) === jumuahTimes(fridays[0]!));
-  const times = same
-    ? jumuahTimes(fridays[0]!)
-    : fridays.map((r) => `${r.dayOfMonth}: ${jumuahTimes(r)}`).join('; ');
-  return `Jumu\u2019ah${same ? '' : ' by date'}: ${times}`;
+  const times = new Set(
+    rows.filter((r) => r.jumuah.length > 0).map((r) => jumuahTimes(r, ' and ')),
+  );
+  if (times.size === 0) return null;
+  return times.size === 1
+    ? `Fridays: Jumu\u2019ah at ${[...times][0]}`
+    : 'Fridays show the Jumu\u2019ah times under Dhuhr';
+}
+
+/** Every Athan column is as wide as the next, and so is every Iqamah column. */
+function columnWidths(hasIqamah: boolean): string {
+  const widths = hasIqamah
+    ? [8, 6, ...COLUMNS.flatMap((c) => (c === 'sunrise' ? [6.8] : [6.8, 9]))]
+    : [10, 8, ...COLUMNS.map(() => 13)];
+  const total = widths.reduce((sum, w) => sum + w, 0);
+  const cols = widths.map((w) => `<col style="width:${((w / total) * 100).toFixed(2)}%">`);
+  return `<colgroup>${cols.join('')}</colgroup>`;
 }
 
 export function printSheet(month: string, rows: MonthRow[], today: string): string {
@@ -74,6 +87,9 @@ export function printSheet(month: string, rows: MonthRow[], today: string): stri
       const cells = COLUMNS.map((c) => {
         const athan = `<td>${escape(formatCellTime(r.athan[c]))}</td>`;
         if (!split(c)) return athan;
+        if (c === 'dhuhr' && r.jumuah.length > 0) {
+          return `${athan}<td class="iqamah jumuah">${escape(jumuahTimes(r, ' / '))}</td>`;
+        }
         const mark = c === 'dhuhr' && r.dhuhrForSchool ? '*' : '';
         return `${athan}<td class="iqamah">${escape(formatCellTime(r.iqamah[c]))}${mark}</td>`;
       }).join('');
@@ -93,7 +109,7 @@ export function printSheet(month: string, rows: MonthRow[], today: string): stri
   return (
     `<h1>${escape(`${MASJID.shortName} prayer times, ${monthTitle(month)}`)}</h1>` +
     `<p>${escape(hijriSpan(rows))}</p>` +
-    `<table><thead>${head}</thead><tbody>${body}</tbody></table>` +
+    `<table>${columnWidths(hasIqamah)}<thead>${head}</thead><tbody>${body}</tbody></table>` +
     notes.map((n) => `<p>${escape(n)}</p>`).join('')
   );
 }

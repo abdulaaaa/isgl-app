@@ -10,9 +10,12 @@ const sheet = (doc: Doc) =>
     buildMonthRows(doc, { todayDate: '2027-01-05', hijriOffset: 0 }),
     '2027-01-05',
   );
-const withJumuah = (time: (date: string) => string): Doc => {
+const withJumuah = (times: (date: string) => string[]): Doc => {
   const doc = makeMonth('2027-01', days);
-  doc.days = doc.days.map((d) => ({ ...d, jumuah: [{ label: '1st', time: time(d.date) }] }));
+  doc.days = doc.days.map((d) => ({
+    ...d,
+    jumuah: times(d.date).map((time) => ({ label: 'Jumuah', time })),
+  }));
   return doc;
 };
 
@@ -35,11 +38,16 @@ describe('printSheet', () => {
     expect(html).toContain('aren\u2019t out yet');
   });
 
-  it('gives Jumu\u2019ah once when it is the same every Friday, by date when not', () => {
-    expect(sheet(withJumuah(() => '12:45'))).toContain('<p>Jumu\u2019ah: 12:45</p>');
-    expect(sheet(withJumuah((d) => (d < '2027-01-08' ? '12:45' : '13:00')))).toContain(
-      'Jumu\u2019ah by date: 1: 12:45; 8: 1:00; 15: 1:00',
-    );
+  it('gives every Jumu\u2019ah time in place of Dhuhr\u2019s Iqamah on Fridays', () => {
+    const html = sheet(withJumuah(() => ['12:45', '13:30']));
+    expect(html.match(/<td class="iqamah jumuah">12:45 \/ 1:30<\/td>/g)).toHaveLength(5);
+    expect(html).toContain('<p>Fridays: Jumu\u2019ah at 12:45 and 1:30</p>');
+  });
+
+  it('does not name one time when the Fridays differ', () => {
+    const html = sheet(withJumuah((d) => (d < '2027-01-08' ? ['12:45'] : ['13:00'])));
+    expect(html).toContain('Fridays show the Jumu\u2019ah times under Dhuhr');
+    expect(html).not.toContain('Jumu\u2019ah at');
   });
 
   it('marks and explains a Dhuhr moved for Sunday School', () => {
