@@ -186,6 +186,15 @@ describe('SettingsScreen', () => {
     expect(useSettings.getState().nightConvention).toBe('sunset-sunrise');
   });
 
+  it('about opens the address in maps', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await setup();
+    await unfold('fold-about');
+    await fireEvent.press(screen.getByRole('link', { name: MASJID.address }));
+    expect(open).toHaveBeenCalledWith(MASJID.gettingHere.mapUrl);
+    open.mockRestore();
+  });
+
   it('about shows the masjid and the privacy line', async () => {
     await setup();
     await unfold('fold-about');

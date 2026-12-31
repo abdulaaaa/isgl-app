@@ -9,6 +9,7 @@ import {
 import type { IconName } from '../../ui/Icon';
 
 export const INFO_PAGES = [
+  'directions',
   'give',
   'school',
   'documents',
@@ -20,6 +21,7 @@ export const INFO_PAGES = [
 export type InfoPage = (typeof INFO_PAGES)[number];
 
 export const PAGES: Record<InfoPage, { icon: IconName; label: string; detail: string }> = {
+  directions: { icon: 'home', label: 'Getting here', detail: 'Directions and entrances' },
   give: { icon: 'give', label: 'Give', detail: 'Sadaqah and Zakat' },
   school: { icon: 'school', label: 'Sunday School', detail: 'Islamic classes for ages 4 to 17' },
   documents: { icon: 'document', label: 'Documents', detail: 'Policies, forms and resources' },
@@ -44,6 +46,7 @@ export function hasPage(c: PublishedContent, page: InfoPage, today: string): boo
       return c.team.length > 0;
     case 'announcements':
       return currentAnnouncements(c.announcements, today).length > 0;
+    case 'directions':
     case 'msa':
       return true;
   }
