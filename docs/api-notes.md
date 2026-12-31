@@ -44,5 +44,5 @@ The nightly sync got HTTP 400 on 2026-12-25 for 2026-12-25 → 2027-01-31 (38 da
 ## Unknowns (handle defensively)
 
 - Error bodies and the status code when we are rate-limited: treat any non-200, or a body that fails zod, as a failed sync and keep the old data.
-- Whether future months are published far ahead. The function asks only for what it needs; days missing from the response count as unpublished.
+- Whether future months are published far ahead. The function asks for up to three months ahead, one a week, and keeps only their Athan times; days missing from the response count as unpublished.
 - Whether `"N/A"` can show up for the five daily prayers: the schema allows `null` and the UI shows "—" instead of a time.

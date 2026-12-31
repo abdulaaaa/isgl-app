@@ -78,8 +78,8 @@ export async function alertLeads(deps: NotifyDeps, trouble: Trouble, details: st
 }
 
 /**
- * One bad night is normal: every other night in the last week of a month asks for a month that
- * Masjidal may not have yet. Two in a row are not, and nor is a month about to start without times.
+ * One bad night is normal: every other night in the last week of a month, and one night in each
+ * week before it, asks for a month that Masjidal may not have yet. Two in a row are not, and nor is a month about to start without times.
  */
 export function worthAlerting(now: Date, lastSyncedAt: string | null): boolean {
   if (lastSyncedAt === null || now.getTime() - Date.parse(lastSyncedAt) > 36 * HOUR) return true;

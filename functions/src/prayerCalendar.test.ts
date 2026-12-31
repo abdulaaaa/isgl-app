@@ -35,6 +35,13 @@ describe('prayerCalendarReply', () => {
     getMonth.mockRestore();
   });
 
+  it('leaves out a month that has only its Athan times so far', async () => {
+    const store = await storeWithDecember();
+    const december = store.months.get('2026-12')!;
+    store.months.set('2026-12', { ...december, athanOnly: true });
+    expect((await prayerCalendarReply({}, store, NOW)).status).toBe(503);
+  });
+
   it('answers with a short-lived error when nothing is stored, so calendars keep their copy', async () => {
     const onError = jest.fn();
     const r = await prayerCalendarReply({}, new MemoryStore(), NOW, onError);

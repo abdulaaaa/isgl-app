@@ -91,6 +91,8 @@ export const MonthScheduleDocSchema = z
     days: z.array(DayScheduleDocSchema),
     hash: z.string().min(1),
     fetchedAt: IsoInstant,
+    /** Fetched well ahead, so its Iqamah and Jumu'ah times were left out for now. */
+    athanOnly: z.literal(true).optional(),
     schemaVersion: z.literal(SCHEMA_VERSION),
   })
   .superRefine((doc, ctx) => {

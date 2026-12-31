@@ -238,6 +238,7 @@ export function PrayerList({
   const { palette, type, tokens } = useTheme();
   const { columns, column } = useLayout();
   const [open, setOpen] = useState(false);
+  const noIqamah = rows.length > 0 && rows.every((r) => !r.iqamah && !r.congregations);
   const Card = bare ? View : Glass;
   const prayers = rows.filter((r) => r.id !== 'sunrise' && r.id !== 'duha');
   const extras: ExtraTime[] = [
@@ -291,6 +292,20 @@ export function PrayerList({
           hideCongregations={hideCongregations}
         />
       ))}
+      {noIqamah ? (
+        <Text
+          style={[
+            type.caption,
+            {
+              color: palette.inkMuted,
+              paddingHorizontal: tokens.spacing[4],
+              paddingVertical: tokens.spacing[2],
+            },
+          ]}
+        >
+          {'Iqamah times aren\u2019t out yet'}
+        </Text>
+      ) : null}
       {extras.length > 0 ? (
         <>
           <Press

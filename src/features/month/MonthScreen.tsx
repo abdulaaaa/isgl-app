@@ -125,6 +125,11 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
     banner = `${state.isOffline ? 'Offline' : 'Showing saved times'} \u2014 ${syncedText(state.lastSyncedAt)}`;
   }
 
+  const noIqamah =
+    rows.length > 0 && rows.every((r) => Object.values(r.iqamah).every((t) => t === null));
+  const noIqamahText = `Iqamah times for ${monthName(month)} aren\u2019t out yet`;
+  const onlyMissing = noIqamah && view === 'iqamah';
+
   const hasChanges = view !== 'athan' && rows.some((r) => r.iqamahChanged.length > 0);
 
   const goTo = (to: string) => {
@@ -221,6 +226,14 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
         </Text>
       </View>
     );
+  } else if (onlyMissing) {
+    body = (
+      <View style={{ padding: 32, alignItems: 'center' }}>
+        <Text style={[type.body, { color: palette.inkMuted, textAlign: 'center' }]}>
+          {noIqamahText}
+        </Text>
+      </View>
+    );
   } else if (rows.length === 0) {
     body = (
       <View style={{ padding: 32, alignItems: 'center' }}>
@@ -264,7 +277,9 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
               { color: palette.inkMuted, paddingHorizontal: TABLE_PADDING, paddingVertical: 6 },
             ]}
           >
-            Times in am / pm. Tap a day for more.
+            {noIqamah && view === 'both'
+              ? `${noIqamahText}. Tap a day for more.`
+              : 'Times in am / pm. Tap a day for more.'}
           </Text>
         }
         ListFooterComponent={
@@ -290,7 +305,7 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
 
   const table = (
     <View style={{ flex: 1, minWidth: tableMinWidth, width: tableMinWidth }}>
-      {state.status === 'ready' || rows.length > 0 ? columnHeader : null}
+      {!onlyMissing && (state.status === 'ready' || rows.length > 0) ? columnHeader : null}
       <SlideIn id={month} direction={turned} fill>
         {body}
       </SlideIn>

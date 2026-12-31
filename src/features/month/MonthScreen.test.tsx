@@ -83,7 +83,7 @@ describe('MonthScreen', () => {
     await waitFor(() => expect(screen.queryByTestId('row-2027-01-05')).toBeTruthy());
     expect(screen.getByTestId('month-list')).not.toBe(december);
     spy.mockClear();
-    await fireEvent.press(screen.getByLabelText('Go to current month'));
+    await fireEvent.press(screen.getByLabelText('Back to this month'));
     await waitFor(() => expect(spy).toHaveBeenCalled());
     expect(spy.mock.calls[0]![0]).toMatchObject({ index: 22 });
     spy.mockRestore();
@@ -148,6 +148,24 @@ describe('MonthScreen', () => {
     expect(screen.getByTestId('cell-2026-12-01-fajr-athan')).toHaveTextContent('6:08');
     expect(screen.getByTestId('cell-2026-12-01-fajr-iqamah')).toHaveTextContent('7:05');
     expect(screen.getByRole('tab', { name: 'Both' })).toBeSelected();
+  });
+
+  it('shows the Athan of a month whose Iqamah is not out yet, and says so', async () => {
+    const none = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null };
+    const february = makeMonth('2027-02', days(28));
+    february.days = february.days.map((d) => ({ ...d, iqamah: none, jumuah: [] }));
+    await setup({ '2027-02': february }, NOON('2027-02-10'));
+    expect(await screen.findByTestId('cell-2027-02-01-fajr-athan')).toHaveTextContent('6:08');
+    expect(screen.queryByText(/aren\u2019t out yet/)).toBeNull();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Both' }));
+    expect(screen.getByText(/^Iqamah times for February aren\u2019t out yet/)).toBeTruthy();
+    expect(rowCount()).toBe(28);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Iqamah' }));
+    expect(screen.getByText('Iqamah times for February aren\u2019t out yet')).toBeTruthy();
+    expect(rowCount()).toBe(0);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Athan' }));
+    await fireEvent.press(screen.getByLabelText(/^Tuesday, February 2\./));
+    expect(await screen.findByText('Iqamah times aren\u2019t out yet')).toBeTruthy();
   });
 
   it('shows the Jumu\u2019ah times under Fridays', async () => {
