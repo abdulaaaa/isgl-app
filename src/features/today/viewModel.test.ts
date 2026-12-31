@@ -201,6 +201,14 @@ describe('upcomingJumuahDate', () => {
 });
 
 describe('upcomingJumuah', () => {
+  it('is not published yet, rather than not held, while the day has only Athan times', () => {
+    const none = { ...dec25, jumuah: [] };
+    const iqamah = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null };
+    const status = (day: typeof dec25) =>
+      upcomingJumuah({ status: 'ready', day }, '2026-12-25').status;
+    expect(status(none)).toBe('none');
+    expect(status({ ...none, iqamah })).toBe('unpublished');
+  });
   it('summarises congregations and the date', () => {
     const j = upcomingJumuah({ status: 'ready', day: dec25 }, '2026-12-25');
     expect(j).toEqual({

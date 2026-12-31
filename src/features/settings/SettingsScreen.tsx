@@ -386,6 +386,13 @@ export function SettingsScreen() {
   const contact = (
     <Section title="Contact ISGL" name="contact">
       <LinkRow
+        icon="home"
+        label="Directions"
+        detail="Open in maps"
+        url={MASJID.gettingHere.mapUrl}
+        accessibilityLabel="Directions to ISGL"
+      />
+      <LinkRow
         icon="mail"
         label="Email"
         detail={MASJID.contact.email}
@@ -418,7 +425,15 @@ export function SettingsScreen() {
         <Row>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={[type.body, centered, { color: palette.ink }]}>{MASJID.name}</Text>
-            <Text style={[type.callout, centered, { color: palette.inkMuted }]}>
+            <Text
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(MASJID.gettingHere.mapUrl).catch(() => undefined)}
+              style={[
+                type.callout,
+                centered,
+                { color: palette.accent, textDecorationLine: 'underline', paddingVertical: 12 },
+              ]}
+            >
               {MASJID.address}
             </Text>
           </View>

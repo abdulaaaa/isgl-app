@@ -10,6 +10,13 @@ export const MASJID = {
   name: 'Islamic Society of Greater Lafayette',
   shortName: 'ISGL',
   address: '1022 1st Street, West Lafayette, IN 47906',
+  /** How to find the building and its entrances, in the words visitors need. */
+  gettingHere: {
+    corner: 'On the corner of Russell Street and 1st Street',
+    womensEntrance: 'Enter from the other side of the courtyard.',
+    mapUrl:
+      'https://www.google.com/maps/dir/?api=1&destination=Islamic+Society+of+Greater+Lafayette%2C+1022+1st+Street%2C+West+Lafayette%2C+IN+47906',
+  },
   latitude: 40.4254656,
   longitude: -86.9187807,
   timeZone: 'America/Indiana/Indianapolis',

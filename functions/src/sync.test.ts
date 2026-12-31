@@ -192,6 +192,112 @@ describe('syncSchedules near the end of the month', () => {
   });
 });
 
+describe('syncSchedules for later months', () => {
+  const at = (date: string) => new Date(`${date}T07:00:00Z`);
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /** Any whole or part month, with the December fixture's times. */
+  const answer = ({ start, end }: { start: string; end: string }) => {
+    const raw = loadFixture();
+    const [y, m] = start.split('-').map(Number) as [number, number];
+    const [from, to] = [start, end].map((d) => Number(d.slice(8))) as [number, number];
+    raw.data.timings = raw.data.timings.slice(from - 1, to);
+    raw.data.timings.forEach((t, i) => (t.date = `Someday, ${MON[m - 1]} ${from + i}, ${y}`));
+    return raw;
+  };
+  const started = async (f = jest.fn(async (r: { start: string; end: string }) => answer(r))) => {
+    const { store, run } = setup();
+    await run(at('2027-01-02'), f as never);
+    f.mockClear();
+    return { store, f, night: (date: string) => run(at(date), f as never) };
+  };
+
+  it('fetches one a week, without Iqamah or Jumuah, up to three months ahead', async () => {
+    const { store, f, night } = await started();
+    for (const d of ['06', '07', '08', '14', '21']) await night(`2027-01-${d}`);
+    expect(f.mock.calls.map(([r]) => `${r.start} ${r.end}`)).toEqual([
+      '2027-01-06 2027-01-31',
+      '2027-02-01 2027-02-28',
+      '2027-01-08 2027-01-31',
+      '2027-03-01 2027-03-31',
+      '2027-04-01 2027-04-30',
+    ]);
+    const february = store.months.get('2027-02')!;
+    expect(february.athanOnly).toBe(true);
+    expect(february.days).toHaveLength(28);
+    for (const day of february.days) {
+      expect(day.athan.fajr).not.toBeNull();
+      expect(Object.values(day.iqamah).every((t) => t === null)).toBe(true);
+      expect(day.jumuah).toEqual([]);
+    }
+    expect(store.meta!.months['2027-02']!.hash).toBe(february.hash);
+    expect(store.months.get('2027-01')!.athanOnly).toBeUndefined();
+  });
+
+  it('leaves the current month alone once all three are stored', async () => {
+    const { f, night } = await started();
+    for (const d of ['07', '14', '21']) await night(`2027-01-${d}`);
+    f.mockClear();
+    await night('2027-02-02'); // February was Athan only, so it is fetched whole first.
+    await night('2027-02-07');
+    await night('2027-02-14');
+    expect(f.mock.calls.map(([r]) => r.start)).toEqual(['2027-02-01', '2027-05-01', '2027-02-14']);
+  });
+
+  it('gets the Iqamah times in the last week, and then the month is complete', async () => {
+    const { store, f, night } = await started();
+    await night('2027-01-07');
+    const before = store.months.get('2027-02')!.hash;
+    f.mockClear();
+    for (const d of ['25', '26', '27']) await night(`2027-01-${d}`);
+    expect(f.mock.calls.map(([r]) => r.start)).toEqual(['2027-02-01', '2027-01-26', '2027-01-27']);
+    const february = store.months.get('2027-02')!;
+    expect(february.athanOnly).toBeUndefined();
+    expect(february.days[0]!.iqamah.fajr).not.toBeNull();
+    expect(february.hash).not.toBe(before);
+  });
+
+  it('a refused later month costs one night, and never one near the end of the month', async () => {
+    const { store, night } = await started(
+      jest.fn(async (r: { start: string; end: string }) => {
+        if (!r.start.startsWith('2027-01')) throw new MasjidalError('no', 400);
+        return answer(r);
+      }),
+    );
+    await expect(night('2027-01-07')).rejects.toBeInstanceOf(MasjidalError);
+    await night('2027-01-08');
+    expect(store.meta!.lastSyncedAt).toBe(at('2027-01-08').toISOString());
+    await night('2027-01-28');
+    expect(store.months.has('2027-02')).toBe(false);
+  });
+
+  it('does not tell leads about bad days that far ahead', async () => {
+    const { store, night } = await started(
+      jest.fn(async (r: { start: string; end: string }) => {
+        const raw = answer(r);
+        raw.data.timings[3]!.salah.fajr = '6:31 PM';
+        return raw;
+      }),
+    );
+    expect((await night('2027-01-07')).problems).toEqual([]);
+    expect(store.months.get('2027-02')!.days).toHaveLength(27);
+  });
+
+  it('stays Athan only when the khutbah sheet is read', async () => {
+    const { store, night } = await started();
+    await night('2027-01-07');
+    const refresh = createKhateebRefresh({
+      store,
+      sheetUrl: () => SHEET_URL,
+      fetch: (async () => csv('2/5/2027,Sh. Test,Sh. Two')) as typeof fetch,
+      clock: () => at('2027-01-08'),
+      log,
+    });
+    const before = store.months.get('2027-02');
+    expect(await refresh()).toMatchObject({ ok: true });
+    expect(store.months.get('2027-02')).toEqual(before);
+  });
+});
+
 describe('syncSchedules khateebs', () => {
   const FRIDAY = '2026-12-25';
   const kmap = () =>

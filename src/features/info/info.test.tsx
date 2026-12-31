@@ -12,6 +12,7 @@ import {
   type Section,
 } from '../../../shared/content';
 import type { AuthState } from '../../auth';
+import { MASJID } from '../../config/masjid';
 import { MSA_LINKS } from '../../config/msa';
 import { PERSIST_KEY, validatePersistedClient } from '../../data/persist';
 import { fakeSource } from '../../data/testUtils';
@@ -171,6 +172,18 @@ describe('Purdue MSA', () => {
       await fireEvent.press(await screen.findByLabelText(`Purdue MSA: ${l.label}`));
       expect(open).toHaveBeenLastCalledWith(l.url);
     }
+  });
+});
+
+describe('Getting here', () => {
+  it('gives the address, the entrance and directions, even offline', async () => {
+    await show(<InfoContent page="directions" />, new Error('offline'));
+    await screen.findByText(MASJID.address);
+    expect(screen.getByText('Women\u2019s entrance')).toBeTruthy();
+    expect(screen.getByText(MASJID.gettingHere.womensEntrance)).toBeTruthy();
+    await press('Get directions');
+    await fireEvent.press(screen.getByRole('link', { name: MASJID.address }));
+    expect(open.mock.calls).toEqual([[MASJID.gettingHere.mapUrl], [MASJID.gettingHere.mapUrl]]);
   });
 });
 
