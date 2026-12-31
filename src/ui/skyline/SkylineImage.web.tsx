@@ -6,7 +6,7 @@ import { FAR_RISE } from './motion';
 /**
  * Web: ordinary images, so they show at once and need no Skia. CSS moves them, so nothing is
  * redrawn and no script runs: the trees sway, and the far campus rises into place as it
- * scrolls into view. A browser without scroll-driven animations shows the campus in place.
+ * scrolls into view. Safari, and browsers without scroll-driven animations, show it in place.
  */
 export function SkylineImage({
   layers,
@@ -18,6 +18,9 @@ export function SkylineImage({
   height: number;
 }) {
   const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  // Safari on iPhone drew the rising campus in front of the masjid. Only Safari's engine, which
+  // every browser on an iPhone uses, has GestureEvent.
+  const rises = !('GestureEvent' in window);
   return (
     <View style={{ width, height }}>
       {layers.map(({ key, svg, top, height: tall, ground }) => (
@@ -31,7 +34,7 @@ export function SkylineImage({
             still
               ? null
               : key === 'far'
-                ? [styles.rise, scrolled]
+                ? rises && [styles.rise, scrolled]
                 : key === 'treesBehind'
                   ? styles.swayBehind
                   : key === 'treesFront'

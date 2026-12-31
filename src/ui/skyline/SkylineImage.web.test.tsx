@@ -39,3 +39,15 @@ it('keeps everything still with reduce motion on', async () => {
   await show(true);
   for (const { key } of layers) expect(css(key).animationKeyframes).toBeUndefined();
 });
+
+it('leaves the far campus in place in Safari, which drew it in front of the masjid', async () => {
+  Object.defineProperty(window, 'GestureEvent', { configurable: true, value: class {} });
+  try {
+    await show(false);
+    expect(css('far').animationKeyframes).toBeUndefined();
+    expect(css('far').animationTimeline).toBeUndefined();
+    expect(css('treesFront').animationIterationCount).toBe('infinite');
+  } finally {
+    delete (window as { GestureEvent?: unknown }).GestureEvent;
+  }
+});
