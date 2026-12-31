@@ -1,7 +1,7 @@
 // The managers' queue: requests, fobs and visitors, with search and filters.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../../auth';
@@ -22,6 +22,7 @@ import {
   type ViewKey,
 } from './list';
 import { Chips, gate, Loading, TestLabel } from './parts';
+import { Press } from '../../ui/motion/Press';
 
 /** The second list a view needs: door updates and missing numbers cross requests and fobs. */
 const ALSO: Record<ViewKey, ViewKey> = { requests: 'fobs', fobs: 'requests', visitors: 'visitors' };
@@ -30,13 +31,13 @@ function ItemRow({ item, first, last }: { item: ListItem; first: boolean; last: 
   const { palette, type, tokens } = useTheme();
   const radius = tokens.radii.lg;
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[item.name, item.pill.label, item.context, item.test && 'Test']
         .filter(Boolean)
         .join(', ')}
       onPress={() => router.push(`/access/manage/${item.id}`)}
-      style={({ pressed }) => ({
+      style={{
         marginHorizontal: 16,
         paddingHorizontal: 16,
         paddingVertical: 10,
@@ -44,14 +45,14 @@ function ItemRow({ item, first, last }: { item: ListItem; first: boolean; last: 
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        backgroundColor: pressed ? palette.glass : palette.glassStrong,
+        backgroundColor: palette.glassStrong,
         borderBottomWidth: last ? 0 : tokens.hairline,
         borderBottomColor: palette.glassBorder,
         borderTopLeftRadius: first ? radius : 0,
         borderTopRightRadius: first ? radius : 0,
         borderBottomLeftRadius: last ? radius : 0,
         borderBottomRightRadius: last ? radius : 0,
-      })}
+      }}
     >
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
@@ -64,7 +65,7 @@ function ItemRow({ item, first, last }: { item: ListItem; first: boolean; last: 
       <View>
         <StatusPill label={item.pill.label} tone={item.pill.tone} />
       </View>
-    </Pressable>
+    </Press>
   );
 }
 

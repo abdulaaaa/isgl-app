@@ -1,7 +1,7 @@
 // "Add to your calendar": subscribe to a live prayer-times calendar. A subscription (not a copy)
 // so the user's calendar follows ISGL when a time changes, with nothing to redo each month.
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, Share, Text, View } from 'react-native';
+import { Platform, Share, Text, View } from 'react-native';
 
 import {
   FEED_DURATIONS,
@@ -14,7 +14,8 @@ import {
 import { useSettings } from '../../state/settings';
 import { Icon } from '../../ui/Icon';
 import { tokens, useTheme } from '../../ui/theme';
-import { LinkRow, Row, Section, Segmented, StepperRow, SwitchRow } from './controls';
+import { FoldRow, LinkRow, Row, Section, Segmented, StepperRow, SwitchRow } from './controls';
+import { Press } from '../../ui/motion/Press';
 
 const ITEM_LABEL: Record<FeedItem, string> = {
   fajr: 'Fajr',
@@ -62,7 +63,6 @@ export function CalendarFeedSection() {
   const { palette, type } = useTheme();
   const feed = useSettings((s) => s.calendarFeed);
   const update = useSettings((s) => s.updateCalendarFeed);
-  const [open, setOpen] = useState(false);
   // A new object each time, so copying again restarts the 2 seconds.
   const [notice, setNotice] = useState<{ copied: boolean } | null>(null);
   // Counts option changes, so a copy that finishes late says nothing about the old link.
@@ -116,54 +116,54 @@ export function CalendarFeedSection() {
           : 'Couldn\u2019t copy the link';
 
   return (
-    <Section
-      title="Add to your calendar"
-      name="calendar-feed"
-      footer={
-        'Your calendar subscribes to ISGL\u2019s times, so it updates itself when a time ' +
-        'changes. Apple and Outlook check every few hours; Google can take up to a day. ' +
-        'To change the options later, remove the old calendar and subscribe again.'
-      }
-    >
-      <Text
-        style={[
-          type.callout,
-          {
-            color: palette.inkMuted,
-            paddingHorizontal: 16,
-            paddingTop: 10,
-            paddingBottom: 14,
-            borderBottomWidth: tokens.hairline,
-            borderBottomColor: palette.glassBorder,
-          },
-        ]}
+    <Section name="calendar-feed">
+      <FoldRow
+        icon="calendar"
+        label="Add to your calendar"
+        detail="Prayer times in Google, Apple or Outlook"
+        testID="feed"
       >
-        Prayer times as events in Google, Apple or Outlook Calendar.
-      </Text>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        aria-expanded={open}
-        testID="feed-options"
-        onPress={() => setOpen(!open)}
-      >
-        <Row>
-          <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-            <Text style={[type.body, { color: palette.ink }]}>Calendar options</Text>
-            <Text style={[type.caption, { color: palette.inkMuted }]}>{summary(feed)}</Text>
-          </View>
-          <View
-            testID="feed-options-chevron"
-            style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }}
-          >
-            <Icon name="chevron" size={16} color={palette.inkMuted} />
-          </View>
-        </Row>
-      </Pressable>
-
-      {open ? (
-        <>
+        <LinkRow
+          icon="calendar"
+          label="Google Calendar"
+          detail="Opens Google Calendar to subscribe"
+          url={links.google}
+          accessibilityLabel="Subscribe in Google Calendar"
+        />
+        {Platform.OS !== 'android' ? (
+          <LinkRow
+            icon="calendar"
+            label="Apple Calendar"
+            detail="iPhone, iPad and Mac"
+            url={links.webcal}
+            accessibilityLabel="Subscribe in Apple Calendar"
+          />
+        ) : null}
+        <LinkRow
+          icon="calendar"
+          label="Outlook"
+          detail="Outlook.com and Microsoft 365"
+          url={links.outlook}
+          accessibilityLabel="Subscribe in Outlook"
+        />
+        <Press
+          accessibilityRole="button"
+          accessibilityLabel={Platform.OS === 'web' ? 'Copy calendar link' : 'Share calendar link'}
+          accessibilityHint="For any other calendar app that can subscribe to a link"
+          testID="feed-share"
+          onPress={onShare}
+        >
+          <Row>
+            <Icon name="external" size={20} color={palette.accent} />
+            <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+              <Text style={[type.body, { color: palette.ink }]}>{shareText}</Text>
+              <Text style={[type.caption, { color: palette.inkMuted }]}>
+                For any other calendar app
+              </Text>
+            </View>
+          </Row>
+        </Press>
+        <FoldRow label="Calendar options" detail={summary(feed)} testID="feed-options">
           {FEED_ITEMS.map((item) => {
             const last = feed.items.length === 1 && feed.items.includes(item);
             const note = item === 'jumuah' ? 'Replaces Dhuhr on Fridays' : undefined;
@@ -214,49 +214,23 @@ export function CalendarFeedSection() {
             onDecrement={() => change({ durationMinutes: step(FEED_DURATIONS, len, -1) })}
             onIncrement={() => change({ durationMinutes: step(FEED_DURATIONS, len, 1) })}
           />
-        </>
-      ) : null}
-
-      <LinkRow
-        icon="calendar"
-        label="Google Calendar"
-        detail="Opens Google Calendar to subscribe"
-        url={links.google}
-        accessibilityLabel="Subscribe in Google Calendar"
-      />
-      {Platform.OS !== 'android' ? (
-        <LinkRow
-          icon="calendar"
-          label="Apple Calendar"
-          detail="iPhone, iPad and Mac"
-          url={links.webcal}
-          accessibilityLabel="Subscribe in Apple Calendar"
-        />
-      ) : null}
-      <LinkRow
-        icon="calendar"
-        label="Outlook"
-        detail="Outlook.com and Microsoft 365"
-        url={links.outlook}
-        accessibilityLabel="Subscribe in Outlook"
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={Platform.OS === 'web' ? 'Copy calendar link' : 'Share calendar link'}
-        accessibilityHint="For any other calendar app that can subscribe to a link"
-        testID="feed-share"
-        onPress={onShare}
-      >
-        <Row>
-          <Icon name="external" size={20} color={palette.accent} />
-          <View style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
-            <Text style={[type.body, { color: palette.ink }]}>{shareText}</Text>
-            <Text style={[type.caption, { color: palette.inkMuted }]}>
-              For any other calendar app
-            </Text>
-          </View>
-        </Row>
-      </Pressable>
+        </FoldRow>
+        <Text
+          style={[
+            type.caption,
+            {
+              color: palette.inkMuted,
+              padding: 16,
+              borderBottomWidth: tokens.hairline,
+              borderBottomColor: palette.glassBorder,
+            },
+          ]}
+        >
+          {'Your calendar subscribes to ISGL\u2019s times, so it updates itself when a time ' +
+            'changes. Apple and Outlook check every few hours; Google can take up to a day. ' +
+            'To change the options later, remove the old calendar and subscribe again.'}
+        </Text>
+      </FoldRow>
       {/* Read out from here: the button's own label hides text changes inside it. */}
       <Text
         testID="feed-announce"

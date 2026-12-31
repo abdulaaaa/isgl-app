@@ -2,16 +2,19 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MASJID } from '../../../config/masjid';
 import { formatRemaining } from '../../../domain/countdown';
+import { localDateOf } from '../../../domain/time';
 import type { PrayerEvent } from '../../../domain/types';
 import { weatherLabel, type Weather } from '../../../domain/weather';
 import { useCountdown } from '../../../hooks/useCountdown';
 import { TopBar } from '../../../ui/TopBar';
 import type { IconName } from '../../../ui/Icon';
-import { useTheme } from '../../../ui/theme';
+import { fontFamily, timeText, useTheme } from '../../../ui/theme';
+import { Glass } from '../../../ui/Glass';
 import { formatTime } from '../viewModel';
 import { Chip } from './Chip';
-import { RollingNumber } from './RollingNumber';
+import { Countdown } from './Countdown';
 
 type Props = {
   weather: Weather | null;
@@ -32,9 +35,8 @@ function weatherIcon(w: Weather): IconName {
 }
 
 /**
- * Top of Today: where we are in the day, the time left to what is next, and the weather at the
- * masjid. Kept short so the timetable is on the first screen. Always reflects now, not the
- * browsed date.
+ * Top of Today: the time left to the next prayer, down to the second, and the weather at the
+ * masjid. Always reflects now, not the browsed date.
  */
 export function Hero({ weather, timeline }: Props) {
   const { palette, type, tokens } = useTheme();
@@ -42,6 +44,9 @@ export function Hero({ weather, timeline }: Props) {
   const cd = useCountdown(timeline);
   const next = cd.next;
   const remaining = next && cd.remainingMs !== null ? formatRemaining(cd.remainingMs) : null;
+
+  const tomorrow = next !== null && next.localDate !== localDateOf(cd.now, MASJID.timeZone);
+  const when = next ? `${tomorrow ? 'tomorrow ' : ''}at ${formatTime(next.at)}` : '';
 
   // Announce only when the target changes, never every minute.
   const targetId = next?.id ?? null;
@@ -56,15 +61,12 @@ export function Hero({ weather, timeline }: Props) {
     if (Platform.OS === 'ios' && targetText) AccessibilityInfo.announceForAccessibility(targetText);
   }, [targetId, targetText]);
 
-  const digit = { ...type.numeralSmall, color: palette.ink };
-  const unit = { ...type.body, color: palette.inkMuted, marginBottom: 4, marginRight: 2 };
-
   return (
     <View
       style={{
         paddingTop: insets.top + tokens.spacing[2],
-        paddingHorizontal: tokens.spacing[5],
-        paddingBottom: tokens.spacing[3],
+        paddingHorizontal: tokens.spacing[4],
+        paddingBottom: tokens.spacing[4],
       }}
     >
       <TopBar
@@ -80,46 +82,50 @@ export function Hero({ weather, timeline }: Props) {
         }
       />
 
-      {/* Side by side to save height; large text sizes wrap onto two lines. */}
-      <View
+      <Glass
+        strong
+        radius={tokens.radii.xl}
         style={{
-          flexDirection: 'row',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          columnGap: tokens.spacing[4],
-          rowGap: tokens.spacing[1],
-          paddingTop: tokens.spacing[3],
+          marginTop: tokens.spacing[4],
+          paddingHorizontal: tokens.spacing[4],
+          paddingVertical: tokens.spacing[5],
+          alignItems: 'center',
+          gap: tokens.spacing[1],
         }}
       >
-        <View>
-          <Text style={[type.callout, { color: palette.inkMuted }]}>Now</Text>
-          <Text
-            accessibilityRole="header"
-            style={[type.title, { lineHeight: 40, color: palette.ink }]}
-          >
-            {cd.period?.label ?? 'Today'}
-          </Text>
-        </View>
         {next && remaining ? (
           <View
             accessible
-            accessibilityLabel={`${next.label} in ${remaining.a11y}`}
-            style={{ alignItems: 'flex-end' }}
+            accessibilityRole="header"
+            accessibilityLabel={`${next.label} in ${remaining.a11y}, ${when}`}
+            style={{ alignItems: 'center', gap: tokens.spacing[1] }}
           >
             <Text
               testID="countdown-label"
-              importantForAccessibility="no"
-              style={[type.callout, { color: palette.inkMuted }]}
+              style={[type.headline, { color: palette.ink, textAlign: 'center' }]}
             >{`${next.label} in`}</Text>
-            <RollingNumber
-              testID="countdown-time"
-              text={remaining.text}
-              style={digit}
-              unitStyle={unit}
-            />
+            <Countdown ms={cd.remainingMs ?? 0} />
+            <Text
+              style={[
+                type.body,
+                timeText,
+                {
+                  color: palette.ink,
+                  fontFamily: fontFamily.semibold,
+                  paddingTop: tokens.spacing[2],
+                  textAlign: 'center',
+                },
+              ]}
+            >
+              {when}
+            </Text>
           </View>
-        ) : null}
-      </View>
+        ) : (
+          <Text accessibilityRole="header" style={[type.title, { color: palette.ink }]}>
+            {cd.period?.label ?? 'Today'}
+          </Text>
+        )}
+      </Glass>
 
       <Text
         accessibilityLiveRegion="polite"

@@ -18,7 +18,7 @@ import { Earlier, RequestCard } from './cards';
 import { actionsFor, splitRequests } from './items';
 import { MyServices } from './MyServices';
 import { useOnline } from './parts';
-import { NavRow, RowGroup, ServiceRows } from './rows';
+import { ContactButtons, NavRow, RowGroup, ServiceRows } from './rows';
 import { SignedOut } from './SignedOut';
 
 export function Loading() {
@@ -149,7 +149,8 @@ export function AccessScreen({ asked }: { asked?: InfoPage }) {
   return (
     <ScreenBackground>
       <ScrollView contentContainerStyle={{ paddingBottom: clearance + 16 }}>
-        <ScreenHeader title="Services" overline="Your masjid" />
+        <ScreenHeader title="Services" />
+        <ContactButtons />
         {asked ? <AskedInfo page={asked} /> : null}
         {auth.status === 'loading' ? (
           <Loading />

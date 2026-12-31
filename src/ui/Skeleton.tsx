@@ -24,12 +24,12 @@ export function Bone({ width, height = 14 }: { width?: DimensionValue; height?: 
   );
 }
 
-// Fajr, Sunrise, Duha, Dhuhr, Asr, Maghrib, Isha: name widths vary like the real ones.
-const NAME_WIDTHS = [44, 66, 50, 58, 36, 76, 42];
+// Fajr, Dhuhr, Asr, Maghrib, Isha: name widths vary like the real ones.
+const NAME_WIDTHS = [44, 66, 40, 88, 46];
 
 /** The day's prayer card before its times arrive: same card and row height, no invented times. */
 export function PrayerListSkeleton() {
-  const { palette, tokens } = useTheme();
+  const { tokens } = useTheme();
   return (
     <Skeleton label="Loading prayer times">
       <Glass style={{ marginHorizontal: tokens.spacing[4], paddingVertical: tokens.spacing[2] }}>
@@ -38,13 +38,11 @@ export function PrayerListSkeleton() {
             key={i}
             testID="skeleton-row"
             style={{
-              height: 67,
-              marginHorizontal: tokens.spacing[5],
+              height: 68,
+              marginHorizontal: tokens.spacing[4],
               flexDirection: 'row',
               alignItems: 'center',
               gap: tokens.spacing[5],
-              borderTopWidth: i === 0 ? 0 : tokens.hairline,
-              borderTopColor: palette.glassBorder,
             }}
           >
             <View style={{ flex: 1 }}>

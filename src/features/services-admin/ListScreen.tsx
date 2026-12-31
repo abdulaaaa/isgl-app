@@ -1,7 +1,7 @@
 // The managers' queue of requests, one kind at a time: what needs doing, then what is finished.
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ServiceOverviewReply, ServiceRow } from '../../../shared/serviceReplies';
@@ -10,7 +10,6 @@ import { useAuth } from '../../auth';
 import { serviceErrorMessage, useServiceList, useServiceOverview } from '../../data/services';
 import { BackBar } from '../../ui/BackBar';
 import { Button, Notice, StatusPill, TextField } from '../../ui/form';
-import { Icon } from '../../ui/Icon';
 import { ScreenBackground } from '../../ui/ScreenBackground';
 import { fontFamily, useTheme } from '../../ui/theme';
 import { Chips, Loading, Page } from '../access-admin/parts';
@@ -26,6 +25,8 @@ import {
   split,
   statusPill,
 } from './words';
+import { Press } from '../../ui/motion/Press';
+import { Chevron } from '../../ui/Chevron';
 
 const MAX_KINDS = 5;
 
@@ -60,7 +61,7 @@ function RequestRow({
   const safety = isSafety(r);
   const passed = datePassed(r, now);
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[
         title,
@@ -72,20 +73,20 @@ function RequestRow({
         .filter(Boolean)
         .join(', ')}
       onPress={() => router.push(`/access/manage-services/${r.id}` as Href)}
-      style={({ pressed }) => ({
+      style={{
         marginHorizontal: 16,
         paddingHorizontal: 16,
         paddingVertical: 12,
         minHeight: 60,
         gap: 6,
-        backgroundColor: pressed ? palette.glass : palette.glassStrong,
+        backgroundColor: palette.glassStrong,
         borderBottomWidth: last ? 0 : tokens.hairline,
         borderBottomColor: palette.glassBorder,
         borderTopLeftRadius: first ? radius : 0,
         borderTopRightRadius: first ? radius : 0,
         borderBottomLeftRadius: last ? radius : 0,
         borderBottomRightRadius: last ? radius : 0,
-      })}
+      }}
     >
       <Text
         testID="request-title"
@@ -100,7 +101,7 @@ function RequestRow({
         {safety ? <StatusPill label="Safety concern" tone="bad" /> : null}
         {passed ? <StatusPill label="Date passed" tone="bad" /> : null}
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -115,7 +116,7 @@ function EarlierToggle({
 }) {
   const { palette, type, tokens } = useTheme();
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={`Earlier, ${count}`}
       accessibilityState={{ expanded: open }}
@@ -133,10 +134,8 @@ function EarlierToggle({
       }}
     >
       <Text style={[type.overline, { color: palette.inkMuted }]}>{`Earlier ${count}`}</Text>
-      <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-        <Icon name="chevron" size={16} color={palette.inkMuted} />
-      </View>
-    </Pressable>
+      <Chevron open={open} />
+    </Press>
   );
 }
 

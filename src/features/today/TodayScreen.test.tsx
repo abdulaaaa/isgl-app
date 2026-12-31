@@ -138,13 +138,17 @@ afterEach(() => {
 });
 
 describe('TodayScreen', () => {
-  it('fills the time rail to now: solid through passed periods, a dot in the current one', async () => {
+  it('lists the five prayers, and highlights only the one counted down to', async () => {
     await renderToday();
     await screen.findByLabelText(/^Fajr\. /);
-    // 11:30: Fajr and Sunrise have passed, we are in Duha, Dhuhr is next.
-    const solid = screen.getAllByTestId('rail-solid', { includeHiddenElements: true });
-    expect(solid).toHaveLength(3); // tops of Fajr, Sunrise, Duha
-    expect(screen.getAllByTestId('rail-now', { includeHiddenElements: true })).toHaveLength(1);
+    const names = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+    const list = within(screen.getByTestId('prayer-list'));
+    for (const name of names) expect(list.getByLabelText(new RegExp(`^${name}\\. `))).toBeTruthy();
+    expect(list.queryByText('Sunrise')).toBeNull();
+    expect(list.queryByText('Duha')).toBeNull();
+    expect(within(screen.getByTestId('row-highlight')).getByText('Dhuhr')).toBeTruthy();
+    // In words as well as in colour.
+    expect(within(screen.getByTestId('row-highlight')).getByText('Next')).toBeTruthy();
   });
 
   it('keeps passed prayer times readable', async () => {
@@ -154,13 +158,12 @@ describe('TodayScreen', () => {
     expect(within(fajr).getByText('7:15 AM')).toBeTruthy();
   });
 
-  it('draws no rail on a browsed day', async () => {
+  it('highlights nothing on another day', async () => {
     await renderToday();
     await screen.findByLabelText(/^Fajr\. /);
     await fireEvent.press(screen.getByLabelText('Next day'));
     await screen.findByText('Thursday 24 December');
-    expect(screen.queryAllByTestId('rail-now', { includeHiddenElements: true })).toHaveLength(0);
-    expect(screen.queryAllByTestId('rail-solid', { includeHiddenElements: true })).toHaveLength(0);
+    expect(screen.queryByTestId('row-highlight')).toBeNull();
   });
 
   it('leaves the weather out until it is known', async () => {
@@ -180,11 +183,11 @@ describe('TodayScreen', () => {
   ])('names the moon only at night: %s', async (_, at, shown) => {
     jest.setSystemTime(new Date(at));
     await renderToday();
-    await screen.findByLabelText(/^Fajr\. /);
+    await fireEvent.press(await screen.findByLabelText('More times'));
     expect(screen.queryAllByLabelText(/moon, \d+ percent lit$/)).toHaveLength(shown ? 1 : 0);
     if (!shown) return;
     const page = JSON.stringify(screen.toJSON());
-    const found = ['"prayer-list"', '"moon-chip"', '"skyline"'].map((id) => page.indexOf(id));
+    const found = ['"prayer-list"', '"moon-row"', '"skyline"'].map((id) => page.indexOf(id));
     expect(found).toEqual([...found].sort((a, b) => a - b));
   });
 
@@ -215,19 +218,18 @@ describe('TodayScreen', () => {
     ).toBeTruthy();
   });
 
-  it('shows the current period, live countdown and row states', async () => {
+  it('shows the live countdown and row states', async () => {
     await renderToday();
-    expect(await screen.findByRole('header', { name: 'Duha' })).toBeTruthy();
     // 11:30 -> Dhuhr athan 12:47 = 1h 17m
-    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes')).toBeTruthy();
+    const countdown = 'Dhuhr Athan in 1 hour, 17 minutes, at 12:47 PM';
+    expect(await screen.findByRole('header', { name: countdown })).toBeTruthy();
     expect(rolledText(screen.getByTestId('countdown-time', { includeHiddenElements: true }))).toBe(
-      '1h 17m',
+      '1:17:00',
     );
 
     expect(
       screen.getByLabelText('Fajr. Athan 6:46 AM, Iqamah 7:15 AM. Time has passed.'),
     ).toBeTruthy();
-    expect(screen.getByLabelText(/^Duha\. .*, calculated\. Now\.$/)).toBeTruthy();
     expect(screen.getByLabelText('Dhuhr. Athan 12:47 PM, Iqamah 1:30 PM. Next.')).toBeTruthy();
     expect(screen.getByLabelText('Asr. Athan 3:08 PM, Iqamah 3:30 PM.')).toBeTruthy();
     expect(screen.getByText('Athan', { includeHiddenElements: true })).toBeTruthy();
@@ -241,7 +243,7 @@ describe('TodayScreen', () => {
     const label = await screen.findByTestId('countdown-label', { includeHiddenElements: true });
     const root = screen.getByTestId('countdown-time', { includeHiddenElements: true });
     expect(label.props.children).toBe('Dhuhr Athan in');
-    expect(rolledText(root)).toBe('1h 17m');
+    expect(rolledText(root)).toBe('1:17:00');
     // The first rolled character is a digit, drawn larger than the label.
     const time = within(root).getAllByTestId('rn-char', { includeHiddenElements: true })[0]!;
     const size = (n: { props: Record<string, any> }) =>
@@ -249,7 +251,7 @@ describe('TodayScreen', () => {
         .fontSize;
     expect(size(time)).toBeGreaterThan(size(label));
     // Screen readers still hear one sentence, exactly as before the visual split.
-    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes')).toBeTruthy();
+    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, at 12:47 PM')).toBeTruthy();
   });
 
   it.each([
@@ -284,12 +286,21 @@ describe('TodayScreen', () => {
     expect(found).toEqual([...found].sort((a, b) => a - b));
   });
 
-  it('keeps the countdown smaller than a page title', async () => {
+  it('counts the seconds', async () => {
+    await renderToday();
+    const time = () =>
+      rolledText(screen.getByTestId('countdown-time', { includeHiddenElements: true }));
+    await screen.findByTestId('countdown-time', { includeHiddenElements: true });
+    jest.setSystemTime(new Date(NOW.getTime() + 5000));
+    await waitFor(() => expect(time()).toBe('1:16:55'), { timeout: 3000 });
+  });
+
+  it('makes the countdown the largest thing on the page', async () => {
     await renderToday();
     const root = await screen.findByTestId('countdown-time', { includeHiddenElements: true });
     const digit = within(root).getAllByTestId('rn-char', { includeHiddenElements: true })[0]!;
     const style = StyleSheet.flatten(digit.props.style) as { fontSize: number };
-    expect(style.fontSize).toBeLessThan(40);
+    expect(style.fontSize).toBeGreaterThanOrEqual(60);
   });
 
   it('shows the Gregorian and calculated Hijri date', async () => {
@@ -297,7 +308,7 @@ describe('TodayScreen', () => {
     expect(await screen.findByText('Wednesday 23 December')).toBeTruthy();
     expect(await screen.findByText(/14 Rajab 1448/)).toBeTruthy();
     expect(screen.getByText(/1448 · calculated$/)).toBeTruthy();
-    expect(screen.queryByLabelText('Go to today')).toBeNull();
+    expect(screen.queryByLabelText('Back to today')).toBeNull();
   });
 
   it('browses dates with the arrows and returns with Today, leaving the countdown on now', async () => {
@@ -322,9 +333,9 @@ describe('TodayScreen', () => {
     await fireEvent.press(screen.getByLabelText('Previous day'));
     await fireEvent.press(screen.getByLabelText('Previous day'));
     expect(await screen.findByText('Tuesday 22 December')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Go to today'));
+    await fireEvent.press(screen.getByLabelText('Back to today'));
     expect(await screen.findByText('Wednesday 23 December')).toBeTruthy();
-    expect(screen.queryByLabelText('Go to today')).toBeNull();
+    expect(screen.queryByLabelText('Back to today')).toBeNull();
   });
 
   it('opens and closes the upcoming Jumu\u2019ah in place', async () => {
@@ -360,20 +371,24 @@ describe('TodayScreen', () => {
     expect(screen.queryByRole('button', { name: /^Jumu.ah/ })).toBeNull();
   });
 
-  it('leaves the monthly timetable to the tab bar', async () => {
+  it('links to the timetable of the month', async () => {
     await renderToday();
     await screen.findByLabelText(/^Fajr\. /);
-    expect(screen.queryByText('Monthly timetable')).toBeNull();
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Prayer times for the month' })).toBeTruthy();
   });
 
-  it('hides night times until expanded', async () => {
+  it('keeps sunrise, Duha and the night away until asked for', async () => {
     await renderToday();
+    const more = await screen.findByRole('button', { name: 'More times' });
+    expect(more).toBeCollapsed();
     expect(screen.queryByText('Islamic midnight')).toBeNull();
-    await fireEvent.press(await screen.findByLabelText('Show night times'));
-    expect(screen.getByText('Islamic midnight')).toBeTruthy();
-    expect(screen.getByText('Last third of the night')).toBeTruthy();
-    expect(screen.getByLabelText('Hide night times')).toBeTruthy();
+    await fireEvent.press(more);
+    for (const name of ['Sunrise', 'Duha', 'Islamic midnight', 'Last third of the night'])
+      expect(screen.getByText(name)).toBeTruthy();
+    expect(screen.getByLabelText(/^Duha\. .*, calculated\. Now\.$/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More times' })).toBeExpanded();
+    await fireEvent.press(more);
+    expect(screen.queryByText('Islamic midnight')).toBeNull();
   });
 
   function cachedOnly(lastSyncedAt: string) {

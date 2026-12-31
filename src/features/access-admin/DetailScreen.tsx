@@ -1,7 +1,7 @@
 // One request or fob: what can be done now, then the details, then what has happened.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { DetailReply } from '../../../shared/fobReplies';
 import { GENDERS } from '../../../shared/fobs';
@@ -17,6 +17,7 @@ import { DetailActions, Panel, type Failure, type Send } from './DetailActions';
 import { gate, Loading, Page, TestLabel } from './parts';
 import { useSend } from './useSend';
 import { dateOf, eventNote, eventSentence, shortDate, statusPill, whenText } from './words';
+import { Press } from '../../ui/motion/Press';
 
 const SOURCES = {
   app: 'From the app',
@@ -101,7 +102,7 @@ function Others({ others }: { others: DetailReply['others'] }) {
         const status = statusPill(o.status).label;
         const asked = `asked ${dateOf(o.createdAt, new Date())}`;
         return (
-          <Pressable
+          <Press
             key={o.id}
             accessibilityRole="button"
             accessibilityLabel={`${kind}, ${status}, ${asked}`}
@@ -113,7 +114,7 @@ function Others({ others }: { others: DetailReply['others'] }) {
               </Text>
               <Icon name="chevron" size={16} color={palette.inkMuted} />
             </Row>
-          </Pressable>
+          </Press>
         );
       })}
     </Section>

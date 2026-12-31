@@ -68,6 +68,11 @@ async function setup(
   );
 }
 
+/** Opens rows that start closed. */
+const unfold = async (...names: string[]) => {
+  for (const name of names) await fireEvent.press(screen.getByTestId(name));
+};
+
 beforeEach(() => {
   useSettings.setState(getDefaults());
   mockEnsure.mockReset();
@@ -86,6 +91,7 @@ describe('SettingsScreen', () => {
     expect(useSettings.getState().notifications.enabled).toBe(true);
     await waitFor(() => expect(mockReplan).toHaveBeenCalled());
     expect(mockReplan.mock.calls[0][0].settings.enabled).toBe(true);
+    await unfold('fold-fajr');
     expect(screen.getByTestId('switch-fajr-athan')).toBeTruthy();
   });
 
@@ -117,6 +123,7 @@ describe('SettingsScreen', () => {
   it('per-prayer toggles and lead stepper update the store', async () => {
     useSettings.getState().setNotificationsEnabled(true);
     await setup();
+    await unfold('fold-asr', 'fold-more');
     await fireEvent(screen.getByTestId('switch-asr-iqamah'), 'valueChange', true);
     expect(useSettings.getState().notifications.prayers.asr.iqamah).toBe(true);
     await fireEvent.press(screen.getByTestId('lead-asr-iqamah-inc'));
@@ -137,6 +144,7 @@ describe('SettingsScreen', () => {
 
   it('duha stepper stays within 10-30 in 5 minute steps', async () => {
     await setup();
+    await unfold('fold-adjust');
     await fireEvent.press(screen.getByTestId('stepper-duha-inc'));
     expect(useSettings.getState().duhaOffsetMinutes).toBe(25);
     await fireEvent.press(screen.getByTestId('stepper-duha-inc'));
@@ -148,6 +156,7 @@ describe('SettingsScreen', () => {
 
   it('hijri stepper is bounded -2..2 and the preview follows it', async () => {
     await setup();
+    await unfold('fold-adjust');
     const hijri = () => screen.getByText(/^Today: /).props.children as string;
     const before = hijri();
     for (let i = 0; i < 4; i++) await fireEvent.press(screen.getByTestId('stepper-hijri-inc'));
@@ -164,6 +173,7 @@ describe('SettingsScreen', () => {
     appStorage.remove(PERSIST_KEY);
     // The fixture says 10 Rajab 1448, whatever today is.
     await setup({ [month]: makeMonth(month, [Number(today.slice(8, 10))]) });
+    await unfold('fold-adjust');
     expect(await screen.findByText('Today: 10 Rajab 1448')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('stepper-hijri-inc'));
     expect(screen.getByText('Today: 11 Rajab 1448')).toBeTruthy();
@@ -171,12 +181,14 @@ describe('SettingsScreen', () => {
 
   it('night convention updates the store', async () => {
     await setup();
+    await unfold('fold-adjust');
     await fireEvent.press(screen.getByTestId('night-sunset-sunrise'));
     expect(useSettings.getState().nightConvention).toBe('sunset-sunrise');
   });
 
   it('about shows the masjid and the privacy line', async () => {
     await setup();
+    await unfold('fold-about');
     expect(screen.getByText(MASJID.name)).toBeTruthy();
     expect(screen.getByText(MASJID.address)).toBeTruthy();
     expect(screen.getByText('Times from ISGL via Masjidal')).toBeTruthy();
@@ -187,6 +199,7 @@ describe('SettingsScreen', () => {
 
   it('says when ISGL\u2019s times were updated and when the app last checked', async () => {
     await setup();
+    await unfold('fold-about');
     expect(await screen.findByText(/^Times updated Dec 22, 12:00 AM$/)).toHaveStyle({
       textAlign: 'center',
     });
@@ -195,6 +208,7 @@ describe('SettingsScreen', () => {
 
   it('centres every line of information in about', async () => {
     await setup();
+    await unfold('fold-about');
     for (const text of [
       MASJID.name,
       MASJID.address,
@@ -216,32 +230,33 @@ describe('SettingsScreen', () => {
     await setup();
     expect(sections()).toEqual([
       'reminders',
-      'times',
-      'calendar-feed',
       'appearance',
       'contact',
+      'calendar-feed',
+      'times',
       'about',
     ]);
   });
 
-  it('puts the reminders note after the calendar where reminders do nothing (web)', async () => {
+  it('puts the reminders note second where reminders do nothing (web)', async () => {
     (remindersSupported as jest.Mock).mockReturnValue(false);
     await setup();
     expect(sections()).toEqual([
-      'times',
-      'calendar-feed',
-      'reminders',
       'appearance',
+      'reminders',
       'contact',
+      'calendar-feed',
+      'times',
       'about',
     ]);
     (remindersSupported as jest.Mock).mockReturnValue(true);
   });
 
-  it('calls the times section Prayer times: Hijri, then midnight, then Duha', async () => {
+  it('keeps the adjustments that few people need behind one row', async () => {
     await setup();
+    expect(screen.queryByTestId('stepper-hijri')).toBeNull();
+    await unfold('fold-adjust');
     const group = within(screen.getByTestId('settings-group-times'));
-    expect(screen.getByRole('header', { name: 'Prayer times' })).toBeTruthy();
     expect(
       group
         .getAllByTestId(/^(stepper-hijri|night-maghrib-fajr|stepper-duha)$/)
@@ -277,6 +292,7 @@ describe('SettingsScreen', () => {
     ])('%s opens %s', async (label, url) => {
       const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
       await setup();
+      if (label.startsWith('Source')) await unfold('fold-about');
       const link = screen.getByRole('link', { name: label });
       await fireEvent.press(link);
       expect(open).toHaveBeenCalledWith(url);
@@ -294,6 +310,7 @@ describe('SettingsScreen', () => {
       ['Source code on GitHub', 'code'],
     ] as const)('%s has a leading %s icon and a trailing external glyph', async (label, icon) => {
       await setup();
+      if (label.startsWith('Source')) await unfold('fold-about');
       const link = screen.getByRole('link', { name: label });
       const symbols = within(link).getAllByTestId('symbol', { includeHiddenElements: true });
       expect(symbols.map((el) => el.props.name)).toEqual([ICONS[icon], ICONS.external]);
@@ -347,9 +364,32 @@ describe('SettingsScreen', () => {
   it('time-change alerts are on by default and can be turned off', async () => {
     useSettings.getState().setNotificationsEnabled(true);
     await setup();
+    await unfold('fold-more');
     expect(screen.getByTestId('switch-time-changes').props.value).toBe(true);
     await fireEvent(screen.getByTestId('switch-time-changes'), 'valueChange', false);
     expect(useSettings.getState().notifications.timeChanges).toBe(false);
+  });
+
+  it('sums up what each prayer reminds of, before it is opened', async () => {
+    useSettings.getState().setNotificationsEnabled(true);
+    useSettings.getState().updatePrayerNotification('isha', { athan: false, iqamah: false });
+    useSettings.getState().updatePrayerNotification('asr', {
+      athan: true,
+      athanLeadMinutes: 0,
+      iqamah: true,
+      iqamahLeadMinutes: 10,
+    });
+    await setup();
+    expect(within(screen.getByTestId('fold-isha')).getByText('No reminder')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('fold-asr')).getByText('At the Athan \u00b7 10 min before Iqamah'),
+    ).toBeTruthy();
+  });
+
+  it('makes the text larger for those who ask', async () => {
+    await setup();
+    await fireEvent.press(screen.getByTestId('text-size-large'));
+    expect(useSettings.getState().textSize).toBe('large');
   });
 
   describe('add to your calendar', () => {
@@ -367,6 +407,7 @@ describe('SettingsScreen', () => {
     it('is available without turning reminders on, on every platform', async () => {
       (remindersSupported as jest.Mock).mockReturnValue(false);
       await setup();
+      await unfold('feed');
       expect(screen.getByRole('link', { name: 'Subscribe in Google Calendar' })).toBeTruthy();
       expect(screen.getByRole('link', { name: 'Subscribe in Outlook' })).toBeTruthy();
       (remindersSupported as jest.Mock).mockReturnValue(true);
@@ -374,6 +415,7 @@ describe('SettingsScreen', () => {
 
     it('subscribes to a feed that follows the chosen options', async () => {
       await setup();
+      await unfold('feed');
       expect((await googleFeed()).searchParams.get('p')).toBe('fajr,dhuhr,asr,maghrib,isha,jumuah');
 
       await openOptions();
@@ -395,6 +437,7 @@ describe('SettingsScreen', () => {
     it('keeps at least one prayer in the calendar', async () => {
       useSettings.getState().updateCalendarFeed({ items: ['fajr'] });
       await setup();
+      await unfold('feed');
       await openOptions();
       await fireEvent(screen.getByTestId('feed-fajr'), 'valueChange', false);
       expect(useSettings.getState().calendarFeed.items).toEqual(['fajr']);
@@ -403,6 +446,7 @@ describe('SettingsScreen', () => {
     it('disables the last chosen prayer and says why', async () => {
       useSettings.getState().updateCalendarFeed({ items: ['jumuah'] });
       await setup();
+      await unfold('feed');
       await openOptions();
       expect(screen.getByTestId('feed-jumuah').props.disabled).toBe(true);
       expect(screen.getByTestId('feed-fajr').props.disabled).toBeFalsy();
@@ -414,21 +458,22 @@ describe('SettingsScreen', () => {
       expect(screen.queryByText('Keep at least one')).toBeNull();
     });
 
-    it('folds the options away behind one row, above the links', async () => {
+    it('folds the options away behind one row, below the links', async () => {
       await setup();
+      await unfold('feed');
       expect(screen.queryByTestId('feed-fajr')).toBeNull();
       expect(screen.queryByTestId('feed-before')).toBeNull();
       expect(options().props.accessibilityState).toMatchObject({ expanded: false });
       const group = within(screen.getByTestId('settings-group-calendar-feed'));
       const order = () =>
         group.getAllByTestId(/^(feed-options|feed-fajr|feed-share)$/).map((el) => el.props.testID);
-      expect(order()).toEqual(['feed-options', 'feed-share']);
+      expect(order()).toEqual(['feed-share', 'feed-options']);
 
       await openOptions();
       expect(options().props.accessibilityState).toMatchObject({ expanded: true });
-      expect(order()).toEqual(['feed-options', 'feed-fajr', 'feed-share']);
+      expect(order()).toEqual(['feed-share', 'feed-options', 'feed-fajr']);
       expect(screen.getByTestId('feed-options-chevron')).toHaveStyle({
-        transform: [{ rotate: '90deg' }],
+        transform: [{ rotate: '-90deg' }],
       });
 
       await openOptions();
@@ -448,6 +493,7 @@ describe('SettingsScreen', () => {
     ] as const)('sums up the choice %j', async (choice, summary) => {
       useSettings.getState().updateCalendarFeed(choice as never);
       await setup();
+      await unfold('feed');
       expect(within(options()).getByText(summary)).toBeTruthy();
     });
 
@@ -480,6 +526,7 @@ describe('SettingsScreen', () => {
 
       it('says it copied, politely, for 2 seconds', async () => {
         await setup();
+        await unfold('feed');
         await copy();
         expect(writeText).toHaveBeenCalledWith(expect.stringContaining('/api/prayer-times.ics?p='));
         expect(screen.getByTestId('feed-announce')).toHaveTextContent('Link copied');
@@ -492,6 +539,7 @@ describe('SettingsScreen', () => {
 
       it('starts the 2 seconds again on another copy', async () => {
         await setup();
+        await unfold('feed');
         await copy();
         await wait(1500);
         await copy();
@@ -501,6 +549,7 @@ describe('SettingsScreen', () => {
 
       it('takes it back at once when an option changes', async () => {
         await setup();
+        await unfold('feed');
         await openOptions();
         for (const change of [
           () => fireEvent(screen.getByTestId('feed-dhuhr'), 'valueChange', false),
@@ -519,6 +568,7 @@ describe('SettingsScreen', () => {
         let finish = () => {};
         writeText.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
         await setup();
+        await unfold('feed');
         await openOptions();
         await copy();
         await fireEvent.press(screen.getByTestId('feed-anchor-athan'));
@@ -532,6 +582,7 @@ describe('SettingsScreen', () => {
       ])('says it couldn\u2019t copy when %s', async (_, arrange) => {
         arrange();
         await setup();
+        await unfold('feed');
         await copy();
         expect(screen.getByTestId('feed-announce')).toHaveTextContent(
           'Couldn\u2019t copy the link',
@@ -542,6 +593,7 @@ describe('SettingsScreen', () => {
 
       it('leaves no timer behind when the screen closes', async () => {
         await setup();
+        await unfold('feed');
         await copy();
         const clear = jest.spyOn(globalThis, 'clearTimeout');
         const set = jest.spyOn(globalThis, 'setTimeout');
@@ -556,6 +608,7 @@ describe('SettingsScreen', () => {
     it('shares the link on phones, with no copy message', async () => {
       const share = jest.spyOn(Share, 'share').mockRejectedValue(new Error('closed'));
       await setup();
+      await unfold('feed');
       await act(async () => {
         await fireEvent.press(screen.getByTestId('feed-share'));
       });

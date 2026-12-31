@@ -1,24 +1,24 @@
-import { Platform, View, type ColorValue, type ViewStyle } from 'react-native';
+import { Platform, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from './Icon';
-import { fontFamily, type Palette, type Tokens } from './theme';
+import { Press } from './motion/Press';
+import { PagerIndicator, type PagerPosition } from './pager/Pager';
+import { fontFamily, useTheme } from './theme';
 
+/** Left to right, which is also the order of swiping. */
 export const TABS = [
   { name: 'index', title: 'Today', icon: 'today' },
-  { name: 'month', title: 'Month', icon: 'month' },
   { name: 'calendar', title: 'Calendar', icon: 'calendar' },
   { name: 'access', title: 'Services', icon: 'services' },
   { name: 'settings', title: 'Settings', icon: 'settings' },
 ] as const satisfies readonly { name: string; title: string; icon: IconName }[];
 
-export const TAB_ICON_SIZE = 20;
-// The icon slot is trimmed so icon plus label fit inside the pill.
-const TAB_ICON_SLOT = 22;
-
-export const TAB_BAR_HEIGHT = 64;
+export const TAB_ICON_SIZE = 26;
+export const TAB_BAR_HEIGHT = 72;
 const TAB_BAR_MARGIN = 16;
 const TAB_BAR_GAP = 16;
+const TAB_BAR_PADDING = 5;
 const MIN_BOTTOM_INSET = 12;
 
 function bottomOffset(inset: number) {
@@ -37,7 +37,7 @@ export function useTabBarClearance() {
 const webBlur =
   Platform.OS === 'web' ? ({ backdropFilter: 'blur(24px) saturate(160%)' } as ViewStyle) : null;
 
-/** Below this width five labels only fit with the bar pulled out towards the edges. */
+/** Below this width the labels only fit with the bar pulled out towards the edges. */
 const NARROW_WIDTH = 360;
 
 /** Content and the tab bar never grow wider than a large phone; wide screens centre them. */
@@ -45,75 +45,103 @@ export const MAX_CONTENT_WIDTH = 560;
 
 /** Side inset that keeps a bar of at most MAX_CONTENT_WIDTH centred on wide screens. */
 export function barSideInset(windowWidth: number): number {
+  if (windowWidth < NARROW_WIDTH) return TAB_BAR_MARGIN / 2;
   return Math.max(TAB_BAR_MARGIN, (windowWidth - MAX_CONTENT_WIDTH) / 2);
 }
 
-/** Floating glass pill, lifted above the home indicator. */
-export function tabBarScreenOptions(
-  palette: Palette,
-  tokens: Tokens,
-  bottomInset: number,
-  windowWidth = 0,
-) {
-  const pill = tokens.radii.pill;
-  const narrow = windowWidth > 0 && windowWidth < NARROW_WIDTH;
-  const side = narrow ? TAB_BAR_MARGIN / 2 : barSideInset(windowWidth);
-  return {
-    headerShown: false,
-    tabBarActiveTintColor: palette.accent,
-    tabBarInactiveTintColor: palette.inkMuted,
-    tabBarActiveBackgroundColor: `${palette.accent}26`,
-    tabBarStyle: {
-      position: 'absolute',
-      left: side,
-      right: side,
-      bottom: bottomOffset(bottomInset),
-      height: TAB_BAR_HEIGHT,
-      paddingTop: 0,
-      paddingBottom: 0,
-      paddingHorizontal: narrow ? 2 : 4,
-      borderRadius: pill,
-      borderTopWidth: 0,
-      borderWidth: tokens.hairline,
-      borderColor: palette.glassBorder,
-      backgroundColor: palette.glass,
-      elevation: 0,
-      ...tokens.elevation.glow,
-      ...webBlur,
-    } as ViewStyle,
-    // Fill and blur come from the bar style; this keeps the pill clipped when the system adds one.
-    tabBarBackground: () => (
-      <View
-        testID="tab-bar-glass"
-        style={{ flex: 1, borderRadius: pill, backgroundColor: palette.glass }}
-      />
-    ),
-    // 64 px bar - 2 x 5 px margins leaves 54 px: icon slot (22) + gap + 16 px label fit unclipped.
-    tabBarItemStyle: {
-      borderRadius: pill,
-      overflow: 'hidden',
-      marginVertical: 5,
-      marginHorizontal: narrow ? 0 : 1,
-      paddingVertical: 0,
-      justifyContent: 'center',
-    } as ViewStyle,
-    tabBarIconStyle: { height: TAB_ICON_SLOT },
-    // The bar has a fixed height: scaled labels would be cut off. Each tab keeps its icon and
-    // accessible name.
-    tabBarAllowFontScaling: false,
-    tabBarLabelStyle: {
-      fontFamily: fontFamily.semibold,
-      fontSize: 11,
-      lineHeight: 14,
-      marginTop: 2,
-    },
-  } as const;
+/** Width of one tab. */
+export function tabWidth(windowWidth: number, hairline: number): number {
+  const bar = windowWidth - 2 * barSideInset(windowWidth);
+  return (bar - 2 * (TAB_BAR_PADDING + hairline)) / TABS.length;
 }
 
-// The tab bar passes the active or inactive tint; the label below the icon names the tab, so the
-// icon itself stays hidden from screen readers.
-export function tabBarIcon(name: IconName) {
-  return function TabBarIcon({ color }: { focused: boolean; color: ColorValue; size: number }) {
-    return <Icon name={name} size={TAB_ICON_SIZE} color={color} />;
-  };
+/**
+ * Floating glass pill, lifted above the home indicator. The highlight slides along with the
+ * pages, so it follows a swipe and runs across to a tab that is tapped.
+ */
+export function TabBar({
+  index,
+  position,
+  onPress,
+}: {
+  index: number;
+  position: PagerPosition;
+  onPress: (index: number) => void;
+}) {
+  const { palette, tokens } = useTheme();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const side = barSideInset(width);
+  const step = tabWidth(width, tokens.hairline);
+  return (
+    <View
+      testID="tab-bar"
+      role="tablist"
+      style={[
+        {
+          position: 'absolute',
+          left: side,
+          right: side,
+          bottom: bottomOffset(insets.bottom),
+          height: TAB_BAR_HEIGHT,
+          padding: TAB_BAR_PADDING,
+          flexDirection: 'row',
+          borderRadius: tokens.radii.pill,
+          borderWidth: tokens.hairline,
+          borderColor: palette.glassBorder,
+          // Opaque enough that what scrolls underneath never mixes with the labels.
+          backgroundColor: palette.glassStrong,
+        },
+        tokens.elevation.glow,
+        webBlur,
+      ]}
+    >
+      <PagerIndicator
+        position={position}
+        step={step}
+        style={{
+          position: 'absolute',
+          left: TAB_BAR_PADDING,
+          top: TAB_BAR_PADDING,
+          bottom: TAB_BAR_PADDING,
+          width: step,
+          borderRadius: tokens.radii.pill,
+          backgroundColor: `${palette.accent}2B`,
+        }}
+      />
+      {TABS.map((tab, i) => {
+        const selected = i === index;
+        return (
+          <Press
+            key={tab.name}
+            role="tab"
+            aria-selected={selected}
+            accessibilityLabel={tab.title}
+            onPress={() => onPress(i)}
+            sink={0.9}
+            style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
+          >
+            <Icon
+              name={tab.icon}
+              size={TAB_ICON_SIZE}
+              color={selected ? palette.accent : palette.inkMuted}
+            />
+            {/* The bar has a fixed height: scaled labels would be cut off. */}
+            <Text
+              allowFontScaling={false}
+              numberOfLines={1}
+              style={{
+                fontFamily: fontFamily.semibold,
+                fontSize: 14,
+                lineHeight: 18,
+                color: selected ? palette.ink : palette.inkMuted,
+              }}
+            >
+              {tab.title}
+            </Text>
+          </Press>
+        );
+      })}
+    </View>
+  );
 }

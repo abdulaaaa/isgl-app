@@ -24,6 +24,7 @@ export function DigitColumn({ digit, height, style }: DigitColumnProps) {
   return (
     <View style={{ height, overflow: 'hidden' }}>
       <Text
+        allowFontScaling={false}
         key={`in-${digit}`}
         testID="rn-char"
         style={[style, timeText, previous === null ? null : up ? styles.inUp : styles.inDown]}
@@ -32,6 +33,7 @@ export function DigitColumn({ digit, height, style }: DigitColumnProps) {
       </Text>
       {previous === null ? null : (
         <Text
+          allowFontScaling={false}
           key={`out-${previous}`}
           testID="rn-old"
           style={[style, timeText, styles.old, up ? styles.outUp : styles.outDown]}

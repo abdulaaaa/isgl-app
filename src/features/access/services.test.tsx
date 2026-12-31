@@ -329,8 +329,14 @@ describe('on the Services tab', () => {
   it('offers every form, signed in or not', async () => {
     mockAuth = { status: 'signedOut' };
     await show();
-    for (const kind of ['maintenance', 'space', 'volunteer', 'general']) {
-      expect(screen.getByTestId(`link:/access/service?kind=${kind}`)).toBeOnTheScreen();
+    for (const [group, kinds] of [
+      ['Ask, report or help', ['maintenance', 'space', 'volunteer', 'general']],
+      ['Ceremonies and support', ['nikah', 'janazah', 'housing']],
+      ['Email list and teams', ['emailList', 'reimbursement', 'media']],
+    ] as const) {
+      await fireEvent.press(screen.getByRole('button', { name: group }));
+      for (const kind of kinds)
+        expect(screen.getByTestId(`link:/access/service?kind=${kind}`)).toBeOnTheScreen();
     }
   });
 

@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
+import { Chevron } from '../../../ui/Chevron';
 import { Glass } from '../../../ui/Glass';
-import { timeText, useTheme } from '../../../ui/theme';
+import { Expand } from '../../../ui/motion/Expand';
+import { Press } from '../../../ui/motion/Press';
+import { fontFamily, timeText, useTheme } from '../../../ui/theme';
 import { spokenTalk, type Congregation, type JumuahInfo } from '../viewModel';
 import { TalkLines } from './TalkLines';
 
@@ -12,9 +15,13 @@ function CongregationRow({ congregation: c }: { congregation: Congregation }) {
     <View accessible accessibilityLabel={`${c.label} ${c.time}, ${spokenTalk(c)}`}>
       <View style={{ flexDirection: 'row' }}>
         <Text style={[type.body, { flex: 1, color: palette.ink }]}>{c.label}</Text>
-        <Text style={[type.body, timeText, { color: palette.ink }]}>{c.time}</Text>
+        <Text
+          style={[type.body, timeText, { color: palette.ink, fontFamily: fontFamily.semibold }]}
+        >
+          {c.time}
+        </Text>
       </View>
-      <TalkLines talk={c} style={type.caption} />
+      <TalkLines talk={c} style={type.callout} />
     </View>
   );
 }
@@ -55,7 +62,7 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
           gap: tokens.spacing[2],
         }}
       >
-        <Text style={[type.overline, { color: palette.accent }]}>
+        <Text accessibilityRole="header" style={[type.headline, { color: palette.ink }]}>
           {`Jumu\u2019ah \u00b7 ${info.dateLabel}`}
         </Text>
         {congregations}
@@ -64,39 +71,44 @@ export function JumuahSection({ info, prominent }: { info: JumuahInfo; prominent
   }
 
   const times = info.congregations.map((c) => c.time);
-  const heading = ['Jumu\u2019ah', info.dateLabel, ...(open ? [] : times)].join(' \u00b7 ');
   return (
     <Glass style={{ marginHorizontal: tokens.spacing[4], marginTop: tokens.spacing[3] }}>
-      <Pressable
+      <Press
         accessibilityRole="button"
         accessibilityLabel={`Jumu\u2019ah, ${info.dateLabel}, ${times.join(' and ')}`}
         accessibilityState={{ expanded: open }}
         aria-expanded={open}
         onPress={() => setOpen(!open)}
+        sink={0.98}
         style={{
-          minHeight: tokens.minTouchTarget + 12,
+          minHeight: 72,
           flexDirection: 'row',
           alignItems: 'center',
           gap: tokens.spacing[2],
-          paddingHorizontal: tokens.spacing[5],
+          paddingVertical: tokens.spacing[3],
+          paddingHorizontal: tokens.spacing[4],
         }}
       >
-        <Text style={[type.callout, timeText, { flex: 1, color: palette.ink }]}>{heading}</Text>
-        <Text style={[type.headline, { color: palette.inkMuted }]}>
-          {open ? '\u25B4' : '\u25BE'}
-        </Text>
-      </Pressable>
-      {open ? (
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={[type.headline, { color: palette.ink }]}>{'Jumu\u2019ah'}</Text>
+          <Text style={[type.callout, timeText, { color: palette.inkMuted }]}>
+            {/* Once open, the times are listed below. */}
+            {[info.dateLabel, ...(open ? [] : times)].join(' \u00b7 ')}
+          </Text>
+        </View>
+        <Chevron open={open} />
+      </Press>
+      <Expand open={open}>
         <View
           style={{
             gap: tokens.spacing[3],
-            paddingHorizontal: tokens.spacing[5],
+            paddingHorizontal: tokens.spacing[4],
             paddingBottom: tokens.spacing[4],
           }}
         >
           {congregations}
         </View>
-      ) : null}
+      </Expand>
     </Glass>
   );
 }

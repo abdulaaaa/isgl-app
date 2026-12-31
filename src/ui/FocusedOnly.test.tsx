@@ -7,31 +7,26 @@ import { FocusedOnly } from './FocusedOnly';
 const mockFocused = { current: true };
 jest.mock('expo-router', () => ({ useIsFocused: () => mockFocused.current }));
 
-const display = () =>
-  Object.assign(
-    {},
-    ...[screen.getByTestId('focus-gate', { includeHiddenElements: true }).props.style].flat(),
-  ).display;
-
 describe('FocusedOnly', () => {
-  it('shows the focused tab', async () => {
+  it('lets screen readers into the tab in view', async () => {
     mockFocused.current = true;
     await render(
       <FocusedOnly>
         <Text>page</Text>
       </FocusedOnly>,
     );
-    expect(display()).toBe('flex');
+    expect(screen.getByText('page')).toBeTruthy();
   });
 
-  it('hides a tab you have left, so it cannot show through the transparent current one', async () => {
+  it('keeps them out of the tabs beside it, which are drawn ready for a swipe', async () => {
     mockFocused.current = false;
     await render(
       <FocusedOnly>
         <Text>page</Text>
       </FocusedOnly>,
     );
-    expect(display()).toBe('none');
+    expect(screen.queryByText('page')).toBeNull();
+    expect(screen.getByText('page', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('reports each time the tab becomes focused', async () => {

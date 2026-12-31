@@ -1,7 +1,7 @@
 // Pieces shared by the three manager screens.
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { AuthState } from '../../auth';
@@ -14,6 +14,7 @@ import { ScreenBackground } from '../../ui/ScreenBackground';
 import { Bone, Skeleton } from '../../ui/Skeleton';
 import { fontFamily, useTheme } from '../../ui/theme';
 import { END_CHOICES, type EndDateInput } from './endDate';
+import { Press } from '../../ui/motion/Press';
 
 /** A pushed page: the sky, a back button and scrolling content. */
 export function Page({ title, children }: { title?: string; children: ReactNode }) {
@@ -111,7 +112,7 @@ export function Chips<T extends string>({
         const selected = o.key === value;
         const color = selected ? palette.accent : palette.ink;
         return (
-          <Pressable
+          <Press
             key={o.key}
             accessibilityRole="button"
             accessibilityLabel={o.count === undefined ? o.label : `${o.label}, ${o.count}`}
@@ -137,7 +138,7 @@ export function Chips<T extends string>({
             >
               {o.count === undefined ? o.label : `${o.label} ${o.count}`}
             </Text>
-          </Pressable>
+          </Press>
         );
       })}
     </View>

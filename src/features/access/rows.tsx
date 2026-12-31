@@ -1,13 +1,16 @@
 // The lists of links on the Services tab.
 import { Link, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { Linking, Text, View, type ViewStyle } from 'react-native';
 
 import type { ServiceKind } from '../../../shared/services';
 import { MASJID } from '../../config/masjid';
 import { Glass } from '../../ui/Glass';
+import { Chevron } from '../../ui/Chevron';
 import { Icon, type IconName } from '../../ui/Icon';
+import { Expand } from '../../ui/motion/Expand';
 import { fontFamily, tokens, useTheme } from '../../ui/theme';
+import { Press } from '../../ui/motion/Press';
 
 export function GroupTitle({ children }: { children: string }) {
   const { palette, type } = useTheme();
@@ -38,8 +41,8 @@ type RowWords = { icon: IconName; label: string; detail: string };
 function useRowStyle(): ViewStyle {
   const { palette } = useTheme();
   return {
-    minHeight: 68,
-    paddingHorizontal: 20,
+    minHeight: 72,
+    paddingHorizontal: 16,
     paddingVertical: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -49,26 +52,23 @@ function useRowStyle(): ViewStyle {
   };
 }
 
-function RowContent({
-  icon,
-  label,
-  detail,
-  end,
-  turn = '0deg',
-}: RowWords & { end: IconName; turn?: string }) {
+function End({ name }: { name: IconName }) {
+  const { palette } = useTheme();
+  return <Icon name={name} size={20} color={palette.inkMuted} />;
+}
+
+function RowContent({ icon, label, detail, end }: RowWords & { end: ReactNode }) {
   const { palette, type } = useTheme();
   return (
     <>
-      <Icon name={icon} size={22} color={palette.accent} />
+      <Icon name={icon} size={26} color={palette.accent} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[type.body, { color: palette.ink, fontFamily: fontFamily.semibold }]}>
           {label}
         </Text>
         <Text style={[type.callout, { color: palette.inkMuted }]}>{detail}</Text>
       </View>
-      <View style={{ transform: [{ rotate: turn }] }}>
-        <Icon name={end} size={16} color={palette.inkMuted} />
-      </View>
+      {end}
     </>
   );
 }
@@ -77,14 +77,14 @@ export function NavRow({ href, ...words }: RowWords & { href: string }) {
   const style = useRowStyle();
   return (
     <Link href={href as Href} asChild>
-      <Pressable
+      <Press
         accessibilityRole="link"
         accessibilityLabel={words.label}
         accessibilityHint={words.detail}
         style={style}
       >
-        <RowContent {...words} end="chevron" />
-      </Pressable>
+        <RowContent {...words} end={<End name="chevron" />} />
+      </Press>
     </Link>
   );
 }
@@ -100,7 +100,7 @@ export function DropRow({
   const style = useRowStyle();
   return (
     <>
-      <Pressable
+      <Press
         accessibilityRole="button"
         accessibilityLabel={words.label}
         accessibilityHint={words.detail}
@@ -109,15 +109,15 @@ export function DropRow({
         onPress={() => setOpen(!open)}
         style={[style, open ? { borderBottomWidth: 0 } : null]}
       >
-        <RowContent {...words} end="chevron" turn={open ? '-90deg' : '90deg'} />
-      </Pressable>
-      {open ? (
+        <RowContent {...words} end={<Chevron open={open} />} />
+      </Press>
+      <Expand open={open}>
         <View
           style={{ borderBottomWidth: tokens.hairline, borderBottomColor: palette.glassBorder }}
         >
           {children}
         </View>
-      ) : null}
+      </Expand>
     </>
   );
 }
@@ -126,15 +126,15 @@ export function DropRow({
 export function OutsideRow({ url, ...words }: RowWords & { url: string }) {
   const style = useRowStyle();
   return (
-    <Pressable
+    <Press
       accessibilityRole="link"
       accessibilityLabel={words.label}
       accessibilityHint={words.detail}
       onPress={() => void Linking.openURL(url).catch(() => undefined)}
       style={style}
     >
-      <RowContent {...words} end="external" />
-    </Pressable>
+      <RowContent {...words} end={<End name="external" />} />
+    </Press>
   );
 }
 
@@ -171,31 +171,97 @@ export const SERVICES: Record<
   media: { icon: 'announce', label: 'Ask for an announcement', detail: 'For ISGL\u2019s teams' },
 };
 
-const CARE = 'Ceremonies and support';
-const GROUPS: [title: string, kinds: (keyof typeof SERVICES)[]][] = [
-  ['Ask, report or help', ['maintenance', 'space', 'volunteer', 'general']],
-  [CARE, ['nikah', 'janazah', 'housing']],
-  ['Email list and teams', ['emailList', 'reimbursement', 'media']],
+type Group = {
+  icon: IconName;
+  label: string;
+  detail: string;
+  kinds: (keyof typeof SERVICES)[];
+  welfare?: boolean;
+};
+
+const GROUPS: Group[] = [
+  {
+    icon: 'repair',
+    label: 'Ask, report or help',
+    detail: 'Repairs, rooms, volunteering, feedback',
+    kinds: ['maintenance', 'space', 'volunteer', 'general'],
+  },
+  {
+    icon: 'heart',
+    label: 'Ceremonies and support',
+    detail: 'Nikah, Janazah, housing, welfare',
+    kinds: ['nikah', 'janazah', 'housing'],
+    welfare: true,
+  },
+  {
+    icon: 'mail',
+    label: 'Email list and teams',
+    detail: 'Join the list, reimbursements, announcements',
+    kinds: ['emailList', 'reimbursement', 'media'],
+  },
 ];
 
+/** Three plain choices, each opening to its own forms, so that nobody faces all ten at once. */
 export function ServiceRows() {
+  const { palette } = useTheme();
   return (
-    <>
-      {GROUPS.map(([title, kinds]) => (
-        <RowGroup key={title} title={title}>
-          {kinds.map((kind) => (
-            <NavRow key={kind} {...SERVICES[kind]} href={`/access/service?kind=${kind}`} />
-          ))}
-          {title === CARE ? (
-            <OutsideRow
-              icon="volunteer"
-              label="Welfare"
-              detail="Zakat assistance for people in need"
-              url={MASJID.pages.welfare}
-            />
-          ) : null}
-        </RowGroup>
+    <RowGroup title="What do you need?">
+      {GROUPS.map(({ kinds, welfare, ...words }) => (
+        <DropRow key={words.label} {...words}>
+          <View style={{ backgroundColor: palette.glass }}>
+            {kinds.map((kind) => (
+              <NavRow key={kind} {...SERVICES[kind]} href={`/access/service?kind=${kind}`} />
+            ))}
+            {welfare ? (
+              <OutsideRow
+                icon="volunteer"
+                label="Welfare"
+                detail="Zakat assistance for people in need"
+                url={MASJID.pages.welfare}
+              />
+            ) : null}
+          </View>
+        </DropRow>
       ))}
-    </>
+    </RowGroup>
+  );
+}
+
+/** The quickest help there is, at the top of the page. */
+export function ContactButtons() {
+  const { palette, type } = useTheme();
+  const { phoneDisplay, phoneE164, email } = MASJID.contact;
+  const button = (icon: IconName, label: string, short: string, detail: string, url: string) => (
+    <Press
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      accessibilityHint={detail}
+      onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      style={{
+        flex: 1,
+        minHeight: 64,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        paddingHorizontal: 12,
+        borderRadius: tokens.radii.lg,
+        backgroundColor: palette.accent,
+      }}
+    >
+      <Icon name={icon} size={24} color={palette.accentInk} />
+      <Text style={[type.headline, { color: palette.accentInk }]}>{short}</Text>
+    </Press>
+  );
+  return (
+    <View style={{ paddingHorizontal: 16, gap: 10 }}>
+      <Text style={[type.body, { color: palette.ink, paddingHorizontal: 4 }]}>
+        Need help? Call or write to the office.
+      </Text>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        {button('phone', 'Call the office', 'Call', phoneDisplay, `tel:${phoneE164}`)}
+        {button('mail', 'Email the office', 'Email', email, `mailto:${email}`)}
+      </View>
+    </View>
   );
 }

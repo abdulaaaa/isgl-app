@@ -63,9 +63,10 @@ export type PeriodKind =
 export interface CountdownState {
   now: Date;
   period: { kind: PeriodKind; label: string; startedAt: Date } | null;
+  /** The next athan, iqamah or Jumu'ah. Nobody waits for sunrise or Duha, so they don't count. */
   next: PrayerEvent | null;
   remainingMs: number | null;
-  phase: 'toAthan' | 'toIqamah' | 'toJumuah' | 'toSunrise' | 'toDuha' | null;
+  phase: 'toAthan' | 'toIqamah' | 'toJumuah' | null;
   upcomingPrayer: PrayerName | 'jumuah' | null;
 }
 
@@ -84,6 +85,8 @@ function periodOf(
   return { kind: ev.prayer, label: PRAYER_LABEL[ev.prayer] };
 }
 
+const isPrayer = (ev: PrayerEvent) => ev.kind !== 'sunrise' && ev.kind !== 'duha';
+
 export function getCountdownState(now: Date, timeline: PrayerEvent[]): CountdownState {
   const t = now.getTime();
   const jumuahDates = new Set(timeline.filter((e) => e.kind === 'jumuah').map((e) => e.localDate));
@@ -92,7 +95,7 @@ export function getCountdownState(now: Date, timeline: PrayerEvent[]): Countdown
   let next: PrayerEvent | null = null;
   for (const ev of timeline) {
     if (ev.at.getTime() > t) {
-      if (!next || ev.at.getTime() < next.at.getTime()) next = ev;
+      if (isPrayer(ev) && (!next || ev.at.getTime() < next.at.getTime())) next = ev;
       continue;
     }
     const p = periodOf(ev, jumuahDates);
@@ -118,12 +121,6 @@ export function getCountdownState(now: Date, timeline: PrayerEvent[]): Countdown
       case 'jumuah':
         phase = 'toJumuah';
         upcomingPrayer = 'jumuah';
-        break;
-      case 'sunrise':
-        phase = 'toSunrise';
-        break;
-      case 'duha':
-        phase = 'toDuha';
         break;
       default:
         break;
@@ -164,4 +161,13 @@ export function formatRemaining(ms: number): {
   if (h > 0) parts.push(unit(h, 'hour'));
   if (m > 0 || h === 0) parts.push(unit(m, 'minute'));
   return { h, m, text, a11y: parts.join(', ') };
+}
+
+/**
+ * Time left split for a clock face. A started second counts, so it only reads 0:00 when the time
+ * has come.
+ */
+export function splitRemaining(ms: number): { h: number; m: number; s: number } {
+  const total = Math.ceil(Math.max(0, ms) / 1000);
+  return { h: Math.floor(total / 3600), m: Math.floor(total / 60) % 60, s: total % 60 };
 }

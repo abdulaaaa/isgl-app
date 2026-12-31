@@ -1,7 +1,7 @@
 // Where leads change what the masjid tells people.
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { SECTIONS, type Content, type ContentState, type Section } from '../../../shared/content';
 import { useAuth } from '../../auth';
@@ -29,6 +29,8 @@ import {
   type ListSection,
 } from './fields';
 import { ItemForm } from './ItemForm';
+import { Press } from '../../ui/motion/Press';
+import { Expand } from '../../ui/motion/Expand';
 
 const TITLE = 'Update information';
 const specOf = (s: Section) => (s === 'school' ? SCHOOL : LISTS[s]);
@@ -94,7 +96,7 @@ function ItemList({
         const isOpen = open === item.id;
         return (
           <Panel key={item.id}>
-            <Pressable
+            <Press
               accessibilityRole="button"
               accessibilityLabel={`${name}${item.hidden ? ', hidden' : ''}`}
               accessibilityState={{ expanded: isOpen }}
@@ -115,9 +117,9 @@ function ItemList({
                 {item.hidden ? <StatusPill label="Hidden" tone="neutral" /> : null}
               </View>
               <Icon name="edit" size={18} color={palette.accent} />
-            </Pressable>
-            {isOpen ? (
-              <>
+            </Press>
+            <Expand open={isOpen}>
+              <View style={{ gap: 12 }}>
                 <ItemForm
                   fields={fields}
                   schema={spec.schema}
@@ -152,8 +154,8 @@ function ItemList({
                   busy={busy}
                   onConfirm={() => saveAll(items.filter((x) => x.id !== item.id))}
                 />
-              </>
-            ) : null}
+              </View>
+            </Expand>
           </Panel>
         );
       })}

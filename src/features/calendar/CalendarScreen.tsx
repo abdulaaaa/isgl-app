@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Linking,
-  Pressable,
   ScrollView,
   Text,
   useWindowDimensions,
@@ -30,11 +30,21 @@ import { useSettings } from '../../state/settings';
 import { Glass } from '../../ui/Glass';
 import { timeLabel } from '../../ui/time';
 import { ScreenBackground } from '../../ui/ScreenBackground';
-import { ScreenHeader } from '../../ui/ScreenHeader';
+import { ArrowButton } from '../../ui/ArrowButton';
+import { Chevron } from '../../ui/Chevron';
+import { Expand } from '../../ui/motion/Expand';
+import { Press } from '../../ui/motion/Press';
+import { SlideIn } from '../../ui/motion/SlideIn';
+import { EXPAND_MS } from '../../ui/motion/speed';
+import { useLast } from '../../ui/motion/useLinger';
+import { Switcher } from '../../ui/Switcher';
+import { TopBar } from '../../ui/TopBar';
+import { MonthLink } from '../month/MonthLink';
+import { DateSwitcher } from '../today/components/DateSwitcher';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { useTabBarClearance } from '../../ui/tabs';
 import { DayTimes } from '../day/DayTimes';
-import { formatDateHeading, formatTime } from '../today/viewModel';
+import { formatTime } from '../today/viewModel';
 import { fontFamily, maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import {
   buildGregorianMonth,
@@ -71,13 +81,46 @@ function shortRangeLabel(start: string, end: string): string {
   return `${sd} ${mon(sm)} \u2013 ${ed} ${mon(em)}`;
 }
 
-// Purdue's marker colour: an old-gold tone with enough contrast on each background.
-const purdueColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#D9BE7C' : '#8A6A14');
-// MSA's marker colour: a green, distinct from the accent and Purdue's gold, readable on glass.
-const msaColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#86D3AE' : '#1D6B4A');
+const CELL_HEIGHT = 66;
 
-// ISGL's own events: a blue, apart from the accent, Purdue's gold and MSA's green.
-const isglColor = (scheme: 'light' | 'dark') => (scheme === 'dark' ? '#9CC4F5' : '#1F5FA8');
+/** Dates that fewer people come for, closed until asked for. */
+function DropSection({
+  title,
+  count,
+  testID,
+  children,
+}: {
+  title: string;
+  count: number;
+  testID: string;
+  children: ReactNode;
+}) {
+  const { palette, type, tokens } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View
+      testID={testID}
+      style={{ borderTopWidth: tokens.hairline, borderTopColor: palette.hairline }}
+    >
+      <Press
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ expanded: open }}
+        aria-expanded={open}
+        onPress={() => setOpen(!open)}
+        sink={0.98}
+        style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 8 }}
+      >
+        <Text style={[type.headline, { flex: 1, color: palette.ink }]}>{title}</Text>
+        {count > 0 ? <Text style={[type.body, { color: palette.inkMuted }]}>{count}</Text> : null}
+        <Chevron open={open} />
+      </Press>
+      <Expand open={open}>
+        <View style={{ paddingBottom: 16 }}>{children}</View>
+      </Expand>
+    </View>
+  );
+}
 
 /** How much of a day's times to bring into view when one is chosen. */
 const PEEK = 380;
@@ -86,6 +129,7 @@ const PEEK = 380;
 export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: string }) {
   const { palette, type, tokens } = useTheme();
   const clearance = useTabBarClearance();
+  const insets = useSafeAreaInsets();
   const clock = useNow(60_000);
   const now = nowProp ?? clock;
   const todayDate = localDateOf(now, MASJID.timeZone);
@@ -96,6 +140,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   const [selected, setSelected] = useState<string | null>(asked ?? null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(0);
+  const [turned, setTurned] = useState<-1 | 0 | 1>(0);
 
   const gMonth = monthOf(anchor);
   const hMonth = hijriMonthOf(anchor, offset);
@@ -150,7 +195,6 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   }, [cells]);
   const purdueOn = (date: string): AcademicEvent[] =>
     purdueEvents.filter((e) => e.start <= date && e.end >= date);
-  const pColor = purdueColor(palette.scheme);
 
   // MSA events, live from BoilerLink. A Hijri month spans two Gregorian months, so ask for both
   // (React Query shares one request when they are the same month), the same two as above.
@@ -174,7 +218,6 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   }, [cells, msaFirst.events, msaLast.events]);
   const msaOn = (date: string): MsaEvent[] =>
     msaEvents.filter((e) => e.startDate <= date && e.endDate >= date);
-  const mColor = msaColor(palette.scheme);
 
   const isgl = useIsglEvents();
   const isglEvents = useMemo(() => {
@@ -183,7 +226,6 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
     return isgl.events.filter((e) => e.date >= first && e.date <= last);
   }, [cells, isgl.events]);
   const isglOn = (date: string) => isglEvents.filter((e) => e.date === date);
-  const iColor = isglColor(palette.scheme);
 
   const { school } = usePublicContent().content;
   const schoolDates = useMemo(
@@ -207,8 +249,9 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
           return t.year === hMonth.year && t.month === hMonth.month;
         })();
 
-  const step = (delta: number) => {
+  const step = (delta: -1 | 1) => {
     setSelected(null);
+    setTurned(delta);
     if (mode === 'gregorian') {
       setAnchor(`${stepGregorian(gMonth, delta)}-15`);
     } else {
@@ -230,6 +273,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
 
   const pick = (monthIndex: number) => {
     setSelected(null);
+    setTurned(0);
     if (mode === 'gregorian') {
       setAnchor(
         `${String(pickerYear).padStart(4, '0')}-${String(monthIndex + 1).padStart(2, '0')}-15`,
@@ -246,7 +290,8 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   const scroller = useRef<ScrollViewInstance>(null);
   const scrolled = useRef(0);
   const panelTop = useRef(0);
-  const justOpened = useRef(asked !== undefined);
+  const cameWithDay = useRef(asked !== undefined);
+  // The panel is always in the page, closed or not, so its place is known before it opens.
   const reveal = () => {
     const wanted = panelTop.current + PEEK - height;
     if (wanted > scrolled.current) scroller.current?.scrollTo({ y: wanted, animated: true });
@@ -258,33 +303,26 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       return;
     }
     setSelected(cell.date);
-    if (selected) reveal();
-    else justOpened.current = true;
+    // Once it has room to scroll into.
+    setTimeout(reveal, EXPAND_MS / 2);
   };
 
   /** From the open day to the one beside it, which can be in another month. */
   const goToDay = (date: string) => {
     setSelected(date);
-    if (!cells.some((c) => c.date === date)) setAnchor(date);
+    if (cells.some((c) => c.date === date)) return;
+    setTurned(date > anchor ? 1 : -1);
+    setAnchor(date);
   };
 
-  const roundButton = (label: string, glyph: string, onPress: () => void) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={4}>
-      <Glass
-        radius={tokens.radii.pill}
-        style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <Text style={{ fontSize: 26, color: palette.ink, lineHeight: 30 }}>{glyph}</Text>
-      </Glass>
-    </Pressable>
-  );
-
   const selectedCell = selected ? cells.find((c) => c.date === selected) : undefined;
-  const selectedOccasions = selected ? (byDate.get(selected) ?? []) : [];
-  const selectedPurdue = selected ? purdueOn(selected) : [];
-  const selectedMsa = selected ? msaOn(selected) : [];
-  const selectedSchool = selected !== null && schoolDates.includes(selected);
-  const selectedIsgl = selected ? isglOn(selected) : [];
+  // While the panel closes it still shows the day it was opened for.
+  const panel = useLast(selectedCell);
+  const selectedOccasions = panel ? (byDate.get(panel.date) ?? []) : [];
+  const selectedPurdue = panel ? purdueOn(panel.date) : [];
+  const selectedMsa = panel ? msaOn(panel.date) : [];
+  const selectedSchool = panel !== undefined && schoolDates.includes(panel.date);
+  const selectedIsgl = panel ? isglOn(panel.date) : [];
 
   // Reading surfaces are solid: on glass, clouds and stars show through the numbers.
   const sheet = {
@@ -294,36 +332,17 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
     backgroundColor: palette.surface,
   } as const;
 
-  const dot = (testID: string, color: string) => (
-    <View
-      testID={testID}
-      style={{
-        width: 5,
-        height: 5,
-        borderRadius: 2.5,
-        marginHorizontal: 1.5,
-        backgroundColor: color,
-      }}
-    />
-  );
-
-  const sectionHeader = (label: string, color: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-      {dot(`legend-${label}`, color)}
-      <Text
-        accessibilityRole="header"
-        style={[
-          type.callout,
-          { fontFamily: fontFamily.semibold, color: palette.ink, marginLeft: 8 },
-        ]}
-      >
-        {label}
-      </Text>
-    </View>
+  const sectionHeader = (label: string) => (
+    <Text
+      accessibilityRole="header"
+      style={[type.headline, { color: palette.ink, marginBottom: 4 }]}
+    >
+      {label}
+    </Text>
   );
 
   const note = (text: string) => (
-    <Text style={[type.caption, { color: palette.inkMuted }]}>{text}</Text>
+    <Text style={[type.callout, { color: palette.inkMuted }]}>{text}</Text>
   );
 
   const divided = {
@@ -332,19 +351,12 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
     borderTopColor: palette.hairline,
   } as const;
 
-  const dateColumn = (label: string, muted: boolean) => (
-    // Wide enough for "28–30 Dec" on one line; numberOfLines keeps larger text sizes from wrapping.
+  /** The date of a row in a list, over its name. */
+  const dateLine = (label: string, past: boolean) => (
     <Text
-      numberOfLines={1}
       style={[
         type.callout,
-        // The event name's line height, so both sit on one line.
-        {
-          width: 96,
-          lineHeight: type.body.lineHeight,
-          color: muted ? palette.inkMuted : palette.ink,
-          paddingRight: 8,
-        },
+        { fontFamily: fontFamily.semibold, color: past ? palette.inkMuted : palette.accent },
       ]}
     >
       {label}
@@ -357,10 +369,10 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       <View
         key={`${e.name}-${e.start}`}
         testID={showDate ? `purdue-row-${e.start}${past ? '-past' : ''}` : undefined}
-        style={{ flexDirection: 'row', paddingVertical: 4 }}
+        style={{ paddingVertical: 8 }}
       >
-        {showDate ? dateColumn(shortRangeLabel(e.start, e.end), past) : null}
-        <View style={{ flex: 1 }}>
+        {showDate ? dateLine(shortRangeLabel(e.start, e.end), past) : null}
+        <View>
           <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
             {e.name}
           </Text>
@@ -379,22 +391,22 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
     const when = `${formatTime(new Date(e.start))} \u2013 ${formatTime(new Date(e.end))}`;
     const details = [showDate ? null : MSA.name, when, e.location].filter(Boolean).join(' \u00B7 ');
     return (
-      <Pressable
+      <Press
         key={e.id}
         testID={showDate ? `msa-row-${e.id}${past ? '-past' : ''}` : `msa-day-row-${e.id}`}
         accessibilityRole="link"
         accessibilityLabel={`${e.name}, ${showDate ? shortRangeLabel(e.startDate, e.endDate) + ', ' : ''}${details}. Opens on BoilerLink.`}
         onPress={() => Linking.openURL(e.url).catch(() => undefined)}
-        style={{ flexDirection: 'row', paddingVertical: 4, minHeight: 44 }}
+        style={{ paddingVertical: 8, minHeight: 44 }}
       >
-        {showDate ? dateColumn(shortRangeLabel(e.startDate, e.endDate), past) : null}
-        <View style={{ flex: 1 }}>
+        {showDate ? dateLine(shortRangeLabel(e.startDate, e.endDate), past) : null}
+        <View>
           <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
             {e.name}
           </Text>
-          <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
+          <Text style={[type.callout, { color: palette.inkMuted }]}>{details}</Text>
         </View>
-      </Pressable>
+      </Press>
     );
   };
 
@@ -412,14 +424,14 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       <View
         key={e.id}
         testID={showDate ? `isgl-row-${e.id}${past ? '-past' : ''}` : `isgl-day-row-${e.id}`}
-        style={{ flexDirection: 'row', paddingVertical: 4 }}
+        style={{ paddingVertical: 8 }}
       >
-        {showDate ? dateColumn(shortRangeLabel(e.date, e.date), past) : null}
-        <View style={{ flex: 1 }}>
+        {showDate ? dateLine(shortRangeLabel(e.date, e.date), past) : null}
+        <View>
           <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
             {e.title}
           </Text>
-          <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
+          <Text style={[type.callout, { color: palette.inkMuted }]}>{details}</Text>
         </View>
       </View>
     );
@@ -434,15 +446,15 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       <View
         key={`school-${date}`}
         testID={showDate ? `school-row-${date}${past ? '-past' : ''}` : `school-day-row-${date}`}
-        style={{ flexDirection: 'row', paddingVertical: 4 }}
+        style={{ paddingVertical: 8 }}
       >
-        {showDate ? dateColumn(shortRangeLabel(date, date), past) : null}
-        <View style={{ flex: 1 }}>
+        {showDate ? dateLine(shortRangeLabel(date, date), past) : null}
+        <View>
           <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
             Sunday School
           </Text>
           {details ? (
-            <Text style={[type.caption, { color: palette.inkMuted }]}>{details}</Text>
+            <Text style={[type.callout, { color: palette.inkMuted }]}>{details}</Text>
           ) : null}
         </View>
       </View>
@@ -455,16 +467,16 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
       <View
         key={`${o.id}-${o.date}`}
         testID={showDate ? `occasion-row-${o.date}${past ? '-past' : ''}` : undefined}
-        style={{ flexDirection: 'row', paddingVertical: 4 }}
+        style={{ paddingVertical: 8 }}
       >
-        {showDate ? dateColumn(shortRangeLabel(o.date, o.date), past) : null}
-        <View style={{ flex: 1 }}>
+        {showDate ? dateLine(shortRangeLabel(o.date, o.date), past) : null}
+        <View>
           <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
             {o.name}
           </Text>
-          <Text style={[type.caption, { color: palette.inkMuted }]}>{o.status}</Text>
+          <Text style={[type.callout, { color: palette.inkMuted }]}>{o.status}</Text>
           {showDate ? null : (
-            <Text style={[type.caption, { color: palette.inkMuted }]}>{o.description}</Text>
+            <Text style={[type.callout, { color: palette.inkMuted }]}>{o.description}</Text>
           )}
         </View>
       </View>
@@ -483,80 +495,91 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
           paddingBottom: clearance,
         }}
       >
-        <ScreenHeader
-          overline="Calendar"
-          title={title}
-          subtitle={subtitle || undefined}
-          onTitlePress={openPicker}
-          titleAction={{ label: 'Choose month and year', expanded: pickerOpen }}
-          accessory={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              {!isCurrent ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Go to current month"
-                  onPress={() => {
-                    setAnchor(todayDate);
-                    setSelected(null);
-                  }}
-                  hitSlop={4}
-                >
-                  <Glass
-                    radius={tokens.radii.pill}
-                    style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}
-                  >
-                    <Text style={[type.callout, { color: palette.accent }]}>Today</Text>
-                  </Glass>
-                </Pressable>
-              ) : null}
-              {roundButton('Previous month', '\u2039', () => step(-1))}
-              {roundButton('Next month', '\u203A', () => step(1))}
-            </View>
-          }
-        />
-        <View style={{ paddingHorizontal: 20, gap: 4 }}>
-          {mode === 'hijri' ? (
-            <Text style={[type.caption, { color: palette.inkMuted }]}>
-              Month start calculated (Umm al-Qura); ISGL may announce it differently
-            </Text>
-          ) : null}
-          <SegmentedControl options={MODES} value={mode} onChange={changeMode} />
+        <View
+          style={{
+            paddingTop: insets.top + tokens.spacing[3],
+            paddingHorizontal: tokens.spacing[4],
+            gap: tokens.spacing[4],
+          }}
+        >
+          <TopBar />
+          <Switcher
+            title={title}
+            details={[subtitle]}
+            previous={{ label: 'Previous month', onPress: () => step(-1) }}
+            next={{ label: 'Next month', onPress: () => step(1) }}
+            choose={{ label: 'Choose month and year', open: pickerOpen, onPress: openPicker }}
+            back={
+              isCurrent
+                ? null
+                : {
+                    label: 'Back to this month',
+                    onPress: () => {
+                      setTurned(anchor > todayDate ? -1 : 1);
+                      setAnchor(todayDate);
+                      setSelected(null);
+                    },
+                  }
+            }
+          />
         </View>
 
-        {pickerOpen ? (
+        <Expand open={pickerOpen}>
           <Glass testID="month-picker" style={{ marginHorizontal: 16, marginTop: 12, padding: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-              {roundButton('Previous year', '\u2039', () => setPickerYear((y) => y - 1))}
+              <ArrowButton
+                to="left"
+                label="Previous year"
+                onPress={() => setPickerYear((y) => y - 1)}
+              />
               <Text
                 accessibilityLiveRegion="polite"
-                style={[type.title, { color: palette.ink, minWidth: 96, textAlign: 'center' }]}
+                style={[type.title, { color: palette.ink, minWidth: 112, textAlign: 'center' }]}
               >
                 {pickerYear}
               </Text>
-              {roundButton('Next year', '\u203A', () => setPickerYear((y) => y + 1))}
+              <ArrowButton
+                to="right"
+                label="Next year"
+                onPress={() => setPickerYear((y) => y + 1)}
+              />
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
               {(mode === 'gregorian' ? GREGORIAN_MONTHS : HIJRI_MONTHS).map((name, i) => (
-                <Pressable
+                <Press
                   key={name}
                   accessibilityRole="button"
                   accessibilityLabel={`${name} ${pickerYear}`}
                   onPress={() => pick(i)}
                   style={{
-                    width: '33.33%',
-                    minHeight: 44,
+                    // Hijri names are long.
+                    width: mode === 'gregorian' ? '33.33%' : '50%',
+                    minHeight: 52,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={[type.callout, { color: palette.ink }]} numberOfLines={1}>
+                  <Text
+                    style={[type.body, { color: palette.ink }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                  >
                     {name}
                   </Text>
-                </Pressable>
+                </Press>
               ))}
             </View>
           </Glass>
-        ) : null}
+        </Expand>
+
+        <View style={{ paddingHorizontal: 16, paddingTop: 16, gap: 6 }}>
+          <SegmentedControl options={MODES} value={mode} onChange={changeMode} />
+          {mode === 'hijri' ? (
+            <Text style={[type.caption, { color: palette.ink }]}>
+              Month start calculated (Umm al-Qura); ISGL may announce it differently
+            </Text>
+          ) : null}
+        </View>
 
         <View testID="calendar-sheet" style={[sheet, { padding: 12 }]}>
           <View style={{ flexDirection: 'row' }}>
@@ -576,182 +599,164 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
               </View>
             ))}
           </View>
-          <View
-            testID="calendar-grid"
-            style={{
-              borderTopWidth: tokens.hairline,
-              borderTopColor: palette.hairline,
-              paddingTop: 4,
-            }}
-          >
-            {weeks.map((week, wi) => (
-              <View key={wi} style={{ flexDirection: 'row' }}>
-                {week.map((cell) => {
-                  if (!cell.inMonth)
-                    return <View key={cell.date} style={{ flex: 1, height: 60 }} />;
-                  const occ = byDate.get(cell.date) ?? [];
-                  const purdue = purdueOn(cell.date);
-                  const msa = msaOn(cell.date);
-                  const ours = isglOn(cell.date);
-                  const hasSchool = schoolDates.includes(cell.date);
-                  const extras = [
-                    ...(hasSchool ? ['ISGL: Sunday School'] : []),
-                    ...ours.map((e) => `ISGL: ${e.title}`),
-                    ...purdue.map((e) => `Purdue: ${e.name}`),
-                    ...msa.map((e) => `MSA: ${e.name}`),
-                  ];
-                  const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
-                  const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
-                  const isSel = selected === cell.date;
-                  const gone = cell.date < todayDate;
-                  return (
-                    <Pressable
-                      key={cell.date}
-                      testID={`cell-${cell.date}`}
-                      accessibilityRole="button"
-                      accessibilityLabel={cellA11yLabel(cell, occ.length, extras)}
-                      accessibilityState={{ selected: isSel }}
-                      onPress={() => onCellPress(cell)}
-                      style={{
-                        flex: 1,
-                        height: 60,
-                        paddingBottom: 8,
-                        minWidth: 44,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: tokens.radii.sm,
-                        backgroundColor: isSel ? palette.surfaceMuted : 'transparent',
-                      }}
-                    >
-                      <View
-                        testID={cell.isToday ? `today-${cell.date}` : undefined}
+          <SlideIn id={title} direction={turned}>
+            <View
+              testID="calendar-grid"
+              style={{
+                borderTopWidth: tokens.hairline,
+                borderTopColor: palette.hairline,
+                paddingTop: 4,
+              }}
+            >
+              {weeks.map((week, wi) => (
+                <View key={wi} style={{ flexDirection: 'row' }}>
+                  {week.map((cell) => {
+                    if (!cell.inMonth)
+                      return <View key={cell.date} style={{ flex: 1, height: CELL_HEIGHT }} />;
+                    const occ = byDate.get(cell.date) ?? [];
+                    const purdue = purdueOn(cell.date);
+                    const msa = msaOn(cell.date);
+                    const ours = isglOn(cell.date);
+                    const extras = [
+                      ...(schoolDates.includes(cell.date) ? ['ISGL: Sunday School'] : []),
+                      ...ours.map((e) => `ISGL: ${e.title}`),
+                      ...purdue.map((e) => `Purdue: ${e.name}`),
+                      ...msa.map((e) => `MSA: ${e.name}`),
+                    ];
+                    const big = mode === 'gregorian' ? cell.gDay : cell.hijri.day;
+                    const small = mode === 'gregorian' ? cell.hijri.day : cell.gDay;
+                    const isSel = selected === cell.date;
+                    const gone = cell.date < todayDate;
+                    return (
+                      <Press
+                        key={cell.date}
+                        testID={`cell-${cell.date}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={cellA11yLabel(cell, occ.length, extras)}
+                        accessibilityState={{ selected: isSel }}
+                        onPress={() => onCellPress(cell)}
                         style={{
-                          width: 30,
-                          height: 30,
-                          borderRadius: 15,
+                          flex: 1,
+                          height: CELL_HEIGHT,
+                          paddingBottom: 9,
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: cell.isToday ? palette.accent : 'transparent',
+                          borderRadius: tokens.radii.sm,
+                          backgroundColor: isSel ? palette.surfaceMuted : 'transparent',
                         }}
                       >
+                        <View
+                          testID={cell.isToday ? `today-${cell.date}` : undefined}
+                          style={{
+                            width: 36,
+                            height: 34,
+                            borderRadius: 17,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: cell.isToday ? palette.accent : 'transparent',
+                          }}
+                        >
+                          <Text
+                            maxFontSizeMultiplier={maxFontSizeMultiplier}
+                            style={[
+                              type.body,
+                              {
+                                fontSize: 20,
+                                fontFamily: fontFamily.semibold,
+                                color: cell.isToday
+                                  ? palette.accentInk
+                                  : gone
+                                    ? palette.inkMuted
+                                    : palette.ink,
+                              },
+                            ]}
+                          >
+                            {big}
+                          </Text>
+                        </View>
                         <Text
                           maxFontSizeMultiplier={maxFontSizeMultiplier}
                           style={[
-                            type.body,
-                            {
-                              color: cell.isToday
-                                ? palette.accentInk
-                                : gone
-                                  ? palette.inkMuted
-                                  : palette.ink,
-                            },
+                            type.caption,
+                            { color: palette.inkMuted, fontSize: 13, lineHeight: 16 },
                           ]}
                         >
-                          {big}
+                          {small}
                         </Text>
-                      </View>
-                      <Text
-                        maxFontSizeMultiplier={maxFontSizeMultiplier}
-                        style={[type.caption, { color: palette.inkMuted, fontSize: 11 }]}
-                      >
-                        {small}
-                      </Text>
-                      {occ.length > 0 ||
-                      purdue.length > 0 ||
-                      msa.length > 0 ||
-                      ours.length > 0 ||
-                      hasSchool ? (
-                        <View
-                          style={{
-                            position: 'absolute',
-                            bottom: 3,
-                            left: 0,
-                            right: 0,
-                            flexDirection: 'row',
-                            justifyContent: 'center',
-                            opacity: gone ? 0.5 : 1,
-                          }}
-                        >
-                          {occ.length > 0 ? dot(`dot-occasion-${cell.date}`, palette.accent) : null}
-                          {ours.length > 0 || hasSchool
-                            ? dot(`dot-isgl-${cell.date}`, iColor)
-                            : null}
-                          {purdue.length > 0 ? dot(`dot-purdue-${cell.date}`, pColor) : null}
-                          {msa.length > 0 ? dot(`dot-msa-${cell.date}`, mColor) : null}
-                        </View>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
-          </View>
+                        {occ.length + extras.length > 0 ? (
+                          <View
+                            testID={`dot-${cell.date}`}
+                            style={{
+                              position: 'absolute',
+                              bottom: 3,
+                              width: 7,
+                              height: 7,
+                              borderRadius: 3.5,
+                              backgroundColor: palette.accent,
+                              opacity: gone ? 0.5 : 1,
+                            }}
+                          />
+                        ) : null}
+                      </Press>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          </SlideIn>
         </View>
 
-        {selectedCell ? (
-          <View
-            testID="day-panel"
-            onLayout={(e) => {
-              panelTop.current = e.nativeEvent.layout.y;
-              if (justOpened.current) reveal();
-              justOpened.current = false;
-            }}
-            style={{ marginTop: 16, gap: 8 }}
-          >
-            <Glass strong style={{ marginHorizontal: 16, padding: 16 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                {roundButton('Previous day', '\u2039', () =>
-                  goToDay(addLocalDays(selectedCell.date, -1)),
-                )}
-                <View accessibilityLiveRegion="polite" style={{ flex: 1, alignItems: 'center' }}>
-                  <Text
-                    accessibilityRole="header"
-                    style={[type.headline, { color: palette.ink, textAlign: 'center' }]}
-                  >
-                    {formatDateHeading(selectedCell.date)}
-                  </Text>
-                  <Text style={[type.callout, { color: palette.accent }]}>
-                    {`${selectedCell.hijri.day} ${selectedCell.hijri.monthName} ${selectedCell.hijri.year}`}
-                    {selectedCell.hijri.source === 'calculated' ? (
-                      <Text style={[type.caption, { color: palette.inkMuted }]}>
-                        {' \u00b7 calculated'}
-                      </Text>
-                    ) : null}
-                  </Text>
-                </View>
-                {roundButton('Next day', '\u203A', () =>
-                  goToDay(addLocalDays(selectedCell.date, 1)),
-                )}
+        <View
+          onLayout={(e) => {
+            panelTop.current = e.nativeEvent.layout.y;
+            if (cameWithDay.current) setTimeout(reveal, EXPAND_MS);
+            cameWithDay.current = false;
+          }}
+        >
+          <Expand open={selectedCell !== undefined} testID="day-panel">
+            {panel ? (
+              <View style={{ paddingTop: 16, gap: 8 }}>
+                <Glass strong style={{ marginHorizontal: 16, padding: 12 }}>
+                  <DateSwitcher
+                    date={panel.date}
+                    hijri={panel.hijri}
+                    isToday={panel.isToday}
+                    onPrev={() => goToDay(addLocalDays(panel.date, -1))}
+                    onNext={() => goToDay(addLocalDays(panel.date, 1))}
+                  />
+                  {selectedSchool ||
+                  selectedOccasions.length +
+                    selectedPurdue.length +
+                    selectedIsgl.length +
+                    selectedMsa.length >
+                    0 ? (
+                    <View style={{ marginTop: 8, paddingHorizontal: 4 }}>
+                      {selectedOccasions.map((o) => occasionRow(o, false))}
+                      {selectedSchool ? schoolRow(panel.date, false) : null}
+                      {selectedIsgl.map((e) => isglRow(e, false))}
+                      {selectedPurdue.map((e) => purdueRow(e, false))}
+                      {selectedMsa.map((e) => msaRow(e, false))}
+                    </View>
+                  ) : null}
+                </Glass>
+                <DayTimes date={panel.date} now={now} />
               </View>
-              {selectedSchool ||
-              selectedOccasions.length +
-                selectedPurdue.length +
-                selectedIsgl.length +
-                selectedMsa.length >
-                0 ? (
-                <View style={{ marginTop: 8 }}>
-                  {selectedOccasions.map((o) => occasionRow(o, false))}
-                  {selectedSchool ? schoolRow(selectedCell.date, false) : null}
-                  {selectedIsgl.map((e) => isglRow(e, false))}
-                  {selectedPurdue.map((e) => purdueRow(e, false))}
-                  {selectedMsa.map((e) => msaRow(e, false))}
-                </View>
-              ) : null}
-            </Glass>
-            <DayTimes date={selectedCell.date} now={now} />
-          </View>
-        ) : null}
+            ) : null}
+          </Expand>
+        </View>
+
+        <MonthLink />
 
         <View testID="month-agenda" style={[sheet, { paddingHorizontal: 16 }]}>
           <View testID="occasion-list" style={{ paddingVertical: 16 }}>
-            {sectionHeader('Islamic occasions', palette.accent)}
+            {sectionHeader('Islamic occasions')}
             {occasions.length === 0
               ? note('No occasions this month')
               : occasions.map((o) => occasionRow(o, true))}
           </View>
 
           <View testID="isgl-list" style={divided}>
-            {sectionHeader('ISGL events', iColor)}
+            {sectionHeader('ISGL events')}
             {isglAgenda.map(({ date, event }) =>
               event ? isglRow(event, true) : schoolRow(date, true),
             )}
@@ -767,8 +772,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                   : null}
           </View>
 
-          <View testID="msa-list" style={divided}>
-            {sectionHeader('MSA events', mColor)}
+          <DropSection testID="msa-list" title="MSA events" count={msaEvents.length}>
             {msaStatus === 'loading'
               ? note('Loading MSA events…')
               : msaStatus === 'unavailable'
@@ -779,7 +783,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
             <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
               From the Purdue Muslim Student Association on BoilerLink.
             </Text>
-            <Pressable
+            <Press
               accessibilityRole="link"
               accessibilityLabel="All MSA events on BoilerLink"
               onPress={() => Linking.openURL(MSA.pageUrl).catch(() => undefined)}
@@ -788,18 +792,17 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
               <Text style={[type.callout, { color: palette.accent }]}>
                 See all MSA events on BoilerLink
               </Text>
-            </Pressable>
-          </View>
+            </Press>
+          </DropSection>
 
-          <View testID="purdue-list" style={divided}>
-            {sectionHeader('Purdue calendar', pColor)}
+          <DropSection testID="purdue-list" title="Purdue calendar" count={purdueEvents.length}>
             {purdueEvents.length === 0
               ? note('No Purdue dates this month')
               : purdueEvents.map((e) => purdueRow(e, true))}
             <Text style={[type.caption, { color: palette.inkMuted, marginTop: 6 }]}>
               {PURDUE_CALENDAR.note}
             </Text>
-            <Pressable
+            <Press
               accessibilityRole="link"
               accessibilityLabel="Purdue Registrar academic calendar"
               onPress={() => Linking.openURL(PURDUE_CALENDAR.sourceUrl).catch(() => undefined)}
@@ -808,8 +811,8 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
               <Text style={[type.callout, { color: palette.accent }]}>
                 Check the Purdue Registrar calendar
               </Text>
-            </Pressable>
-          </View>
+            </Press>
+          </DropSection>
         </View>
       </ScrollView>
     </ScreenBackground>

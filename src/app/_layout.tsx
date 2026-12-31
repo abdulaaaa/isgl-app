@@ -11,6 +11,7 @@ import { QueryProvider } from '../data/QueryProvider';
 import { useSkyState } from '../hooks/useSkyState';
 import { useNotificationSync } from '../notifications/useNotificationSync';
 import { useSettings } from '../state/settings';
+import { PageIn } from '../ui/motion/PageIn';
 import { hideSplash } from '../ui/splash';
 import { fontMap, ThemeProvider, useTheme } from '../ui/theme';
 
@@ -23,7 +24,11 @@ function ThemedStack() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: palette.background },
+          animation: 'slide_from_right',
         }}
+        screenLayout={({ children, route }) => (
+          <PageIn first={route.name === '(tabs)'}>{children}</PageIn>
+        )}
       >
         <Stack.Screen name="(tabs)" />
       </Stack>
@@ -34,6 +39,7 @@ function ThemedStack() {
 function Shell() {
   const [fontsLoaded, fontError] = useFonts(fontMap);
   const appearance = useSettings((s) => s.appearance);
+  const textSize = useSettings((s) => s.textSize);
   const sky = useSkyState();
   useNotificationSync();
   const ready = fontsLoaded || fontError !== null;
@@ -43,7 +49,7 @@ function Shell() {
   // The splash screen covers this until the fonts are ready.
   if (!ready) return null;
   return (
-    <ThemeProvider appearance={appearance} skyPhase={sky.phase}>
+    <ThemeProvider appearance={appearance} skyPhase={sky.phase} textSize={textSize}>
       <ThemedStack />
     </ThemeProvider>
   );

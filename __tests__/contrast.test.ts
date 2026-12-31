@@ -76,6 +76,23 @@ describe('ink on glass over the sky', () => {
         }
       },
     );
+    it.each(['skyTop', 'skyBottom', 'background'] as const)(
+      'tab labels >= 4.5 on the bar and its highlight over %s',
+      (under) => {
+        const bar = compositeOver(p.glassStrong, p[under]);
+        expect(contrastRatio(p.inkMuted, bar)).toBeGreaterThanOrEqual(4.5);
+        const highlight = compositeOver(`${p.accent}2B`, bar);
+        expect(contrastRatio(p.ink, highlight)).toBeGreaterThanOrEqual(4.5);
+        // Its icon, which the label repeats in words.
+        expect(contrastRatio(p.accent, highlight)).toBeGreaterThanOrEqual(3);
+      },
+    );
+    it('the highlighted prayer >= 4.5', () => {
+      for (const under of ['skyTop', 'skyBottom'] as const) {
+        const row = compositeOver(p.glassStrong, compositeOver(p.glass, p[under]));
+        expect(contrastRatio(p.ink, row)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
     it('accent >= 3 on strong glass (large countdown and markers)', () => {
       expect(
         contrastRatio(p.accent, compositeOver(p.glassStrong, p.skyBottom)),
@@ -85,14 +102,15 @@ describe('ink on glass over the sky', () => {
 });
 
 describe('type scale', () => {
-  it('has thin numerals backed by loaded font weights', () => {
+  it('uses only fonts that are loaded, and nothing smaller than 14', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { type, fontMap, fontFamily } = require('../src/ui/theme/typography');
-    expect(type.numeral.fontFamily).toBe(fontFamily.extralight);
-    expect(type.numeralSmall.fontFamily).toBe(fontFamily.light);
-    expect(Object.keys(fontMap)).toEqual(
-      expect.arrayContaining([fontFamily.extralight, fontFamily.light]),
-    );
+    const { typeFor, fontMap } = require('../src/ui/theme/typography');
+    for (const size of ['normal', 'large']) {
+      for (const style of Object.values(typeFor(size)) as Record<string, never>[]) {
+        if (style.fontFamily) expect(Object.keys(fontMap)).toContain(style.fontFamily);
+        expect(style.fontSize).toBeGreaterThanOrEqual(14);
+      }
+    }
   });
 });
 

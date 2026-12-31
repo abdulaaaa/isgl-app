@@ -1,10 +1,11 @@
 // Small pieces shared by the Access screens.
 import { onlineManager } from '@tanstack/react-query';
 import { useRef, useState, useSyncExternalStore } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { Button } from '../../ui/form';
 import { tokens, useTheme } from '../../ui/theme';
+import { Press } from '../../ui/motion/Press';
 
 /** Runs one call at a time, so a double tap sends once. */
 export function useOnce() {
@@ -32,7 +33,7 @@ export const useOnline = () => useSyncExternalStore(subscribeOnline, isOnline, i
 export function TextLink({ label, url }: { label: string; url: string }) {
   const { palette, type } = useTheme();
   return (
-    <Pressable
+    <Press
       accessibilityRole="link"
       accessibilityLabel={label}
       onPress={() => void Linking.openURL(url).catch(() => undefined)}
@@ -41,7 +42,7 @@ export function TextLink({ label, url }: { label: string; url: string }) {
       <Text style={[type.callout, { color: palette.accent, textDecorationLine: 'underline' }]}>
         {label}
       </Text>
-    </Pressable>
+    </Press>
   );
 }
 

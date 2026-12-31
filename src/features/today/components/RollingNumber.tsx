@@ -37,6 +37,7 @@ export function RollingNumber({ text, style, unitStyle, testID }: Props) {
         const isDigit = /\d/.test(ch);
         return (
           <Text
+            allowFontScaling={false}
             key={key}
             testID="rn-char"
             style={[isDigit ? style : (unitStyle ?? style), timeText]}

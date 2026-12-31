@@ -1,6 +1,6 @@
 // Who the managers are and what each looks after. Leads add, change and remove people.
 import { useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import type { ManagerRow } from '../../../shared/fobReplies';
 import { MANAGER_AREAS, type ManagerArea, type ManagerRole } from '../../../shared/fobs';
@@ -8,7 +8,6 @@ import { useAuth } from '../../auth';
 import { fobErrorMessage, useManagerChange, useManagers } from '../../data/fobs';
 import { Button, Notice, StatusPill, TextField } from '../../ui/form';
 import { Glass } from '../../ui/Glass';
-import { Icon } from '../../ui/Icon';
 import { SegmentedControl } from '../../ui/SegmentedControl';
 import { fontFamily, tokens, useTheme } from '../../ui/theme';
 import { ConfirmButton } from '../access/parts';
@@ -17,6 +16,9 @@ import { checkManager, type FieldErrors } from './check';
 import { Panel } from './DetailActions';
 import { gate, Loading, Page } from './parts';
 import { AREA_LABEL, areasText, dateOf } from './words';
+import { Press } from '../../ui/motion/Press';
+import { Chevron } from '../../ui/Chevron';
+import { Expand } from '../../ui/motion/Expand';
 
 const ROLES = [
   { key: 'manager', label: 'Manager' },
@@ -162,11 +164,7 @@ function Person({
       <View>
         <StatusPill label={ROLE_LABEL[m.role]} tone={m.role === 'lead' ? 'waiting' : 'neutral'} />
       </View>
-      {onToggle ? (
-        <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
-          <Icon name="chevron" size={16} color={palette.inkMuted} />
-        </View>
-      ) : null}
+      {onToggle ? <Chevron open={open} /> : null}
     </View>
   );
   return (
@@ -178,20 +176,19 @@ function Person({
       }}
     >
       {onToggle ? (
-        <Pressable
+        <Press
           accessibilityRole="button"
           accessibilityLabel={`${m.name}, ${ROLE_LABEL[m.role]}, ${m.email}, ${areas}`}
           accessibilityState={{ expanded: open }}
           aria-expanded={open}
           onPress={onToggle}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
         >
           {summary}
-        </Pressable>
+        </Press>
       ) : (
         summary
       )}
-      {open ? (
+      <Expand open={open}>
         <View style={{ paddingBottom: 16, gap: 8 }}>
           {added ? <Text style={[type.caption, { color: palette.inkMuted }]}>{added}</Text> : null}
           {/* Starts again from the saved record whenever that changes. */}
@@ -208,7 +205,7 @@ function Person({
             onConfirm={onRemove}
           />
         </View>
-      ) : null}
+      </Expand>
     </View>
   );
 }

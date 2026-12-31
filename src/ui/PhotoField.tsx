@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Text, View } from 'react-native';
 
 import { Button } from './form';
 import { forgetPhoto, pickPhoto, preloadPhotoTools, preparePhoto } from './photo';
 import { tokens, useTheme } from './theme';
+import { Press } from './motion/Press';
 
 const PREVIEW = 160;
 const UNUSABLE = 'We couldn\u2019t use that photo. Try another one.';
@@ -93,7 +94,7 @@ export function PhotoField({
           <Button kind="quiet" label="Remove photo" onPress={() => onChange(null)} />
         </View>
       ) : (
-        <Pressable
+        <Press
           accessibilityRole="button"
           accessibilityLabel={`${text}, ${label}`}
           accessibilityHint={shownError ?? undefined}
@@ -118,7 +119,7 @@ export function PhotoField({
         >
           {busy ? <ActivityIndicator color={palette.accent} /> : null}
           <Text style={[type.body, { flexShrink: 1, color: palette.ink }]}>{text}</Text>
-        </Pressable>
+        </Press>
       )}
       {shownError ? (
         <Text accessibilityLiveRegion="polite" style={[type.caption, { color: palette.danger }]}>
