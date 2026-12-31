@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 
+import { DUE_TO_SCHOOL } from '../../../shared/school';
 import { Expand } from '../../ui/motion/Expand';
 import { Press } from '../../ui/motion/Press';
 import { fontFamily, maxFontSizeMultiplier, timeText, useTheme } from '../../ui/theme';
@@ -188,6 +189,18 @@ export function MonthRowView({
             ]}
           >
             {['Jumu\u2019ah', ...row.jumuah.map((j) => formatCellTime(j.time))].join(' \u00b7 ')}
+          </Text>
+        ) : null}
+        {row.dhuhrForSchool ? (
+          <Text
+            testID={`school-${row.date}`}
+            style={[
+              type.caption,
+              timeText,
+              { color: row.isPast ? muted : palette.accent, paddingLeft: 56 },
+            ]}
+          >
+            {`Dhuhr iqamah ${formatCellTime(row.iqamah.dhuhr)} ${DUE_TO_SCHOOL}`}
           </Text>
         ) : null}
       </Press>

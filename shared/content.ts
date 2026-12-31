@@ -228,11 +228,12 @@ export const DEFAULT_CONTENT: Content = {
   announcements: [],
   school: {
     hidden: false,
-    year: '',
-    // No dates or times here: they change every term, and ISGL's own page has them.
-    timing: 'Every Sunday at the masjid',
-    fall: NO_TERM,
-    spring: NO_TERM,
+    // From ISGL's own page, linked below. They decide which Sundays have school on the calendar
+    // and a later Dhuhr iqamah, so a lead should set each new year's dates in the app.
+    year: '2026\u20132027',
+    timing: 'Sundays 10:45 AM \u2013 2:00 PM',
+    fall: { ...NO_TERM, starts: '2026-09-13', ends: '2026-12-15' },
+    spring: { ...NO_TERM, starts: '2027-01-11', ends: '2027-05-05', opens: '2027-01-01' },
     registerUrl: 'https://www.masjidisgl.org/ieb',
     email: 'ieb@masjidisgl.org',
   },

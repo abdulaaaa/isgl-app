@@ -132,6 +132,7 @@ export function resolveDay(doc: DayScheduleDoc, timeZone: string): ResolvedDay {
       maghrib: at(doc.iqamah.maghrib),
       isha: at(doc.iqamah.isha),
     },
+    ...(doc.dhuhrForSchool ? { dhuhrForSchool: true as const } : {}),
     jumuah: isFriday
       ? doc.jumuah.map((j) => ({
           label: j.label,

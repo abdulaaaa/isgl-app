@@ -9,6 +9,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { isSchoolDay } from '../../../shared/school';
 import type { PublicEvent } from '../../../shared/services';
 import { MASJID } from '../../config/masjid';
 import {
@@ -16,6 +17,7 @@ import {
   purdueEventsBetween,
   type AcademicEvent,
 } from '../../config/purdueCalendar';
+import { usePublicContent } from '../../data/content';
 import { useIsglEvents } from '../../data/isglEvents';
 import { MSA, type MsaEvent } from '../../data/msaEventsSource';
 import { useMonthSchedule } from '../../data/useMonthSchedule';
@@ -225,6 +227,17 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   }, [cells, isgl.events]);
   const isglOn = (date: string) => isglEvents.filter((e) => e.date === date);
 
+  const { school } = usePublicContent().content;
+  const schoolDates = useMemo(
+    () => cells.map((c) => c.date).filter((date) => isSchoolDay(date, school)),
+    [cells, school],
+  );
+  // One list in date order; a day's classes come before its evening events.
+  const isglAgenda = [
+    ...schoolDates.map((date) => ({ date, event: null })),
+    ...isglEvents.map((event) => ({ date: event.date, event })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
+
   const title =
     mode === 'gregorian' ? gregorianMonthTitle(gMonth) : hijriMonthTitle(hMonth.year, hMonth.month);
   const subtitle = mode === 'gregorian' ? hijriSpanOf(weeks) : gregorianSpanOf(weeks);
@@ -308,6 +321,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
   const selectedOccasions = panel ? (byDate.get(panel.date) ?? []) : [];
   const selectedPurdue = panel ? purdueOn(panel.date) : [];
   const selectedMsa = panel ? msaOn(panel.date) : [];
+  const selectedSchool = panel !== undefined && schoolDates.includes(panel.date);
   const selectedIsgl = panel ? isglOn(panel.date) : [];
 
   // Reading surfaces are solid: on glass, clouds and stars show through the numbers.
@@ -418,6 +432,30 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
             {e.title}
           </Text>
           <Text style={[type.callout, { color: palette.inkMuted }]}>{details}</Text>
+        </View>
+      </View>
+    );
+  };
+
+  const schoolRow = (date: string, showDate: boolean) => {
+    const past = showDate && date < todayDate;
+    const details = [showDate ? null : MASJID.shortName, school?.timing]
+      .filter(Boolean)
+      .join(' \u00B7 ');
+    return (
+      <View
+        key={`school-${date}`}
+        testID={showDate ? `school-row-${date}${past ? '-past' : ''}` : `school-day-row-${date}`}
+        style={{ paddingVertical: 8 }}
+      >
+        {showDate ? dateLine(shortRangeLabel(date, date), past) : null}
+        <View>
+          <Text style={[type.body, { color: past ? palette.inkMuted : palette.ink }]}>
+            Sunday School
+          </Text>
+          {details ? (
+            <Text style={[type.callout, { color: palette.inkMuted }]}>{details}</Text>
+          ) : null}
         </View>
       </View>
     );
@@ -580,6 +618,7 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                     const msa = msaOn(cell.date);
                     const ours = isglOn(cell.date);
                     const extras = [
+                      ...(schoolDates.includes(cell.date) ? ['ISGL: Sunday School'] : []),
                       ...ours.map((e) => `ISGL: ${e.title}`),
                       ...purdue.map((e) => `Purdue: ${e.name}`),
                       ...msa.map((e) => `MSA: ${e.name}`),
@@ -685,13 +724,15 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
                     onPrev={() => goToDay(addLocalDays(panel.date, -1))}
                     onNext={() => goToDay(addLocalDays(panel.date, 1))}
                   />
-                  {selectedOccasions.length +
+                  {selectedSchool ||
+                  selectedOccasions.length +
                     selectedPurdue.length +
                     selectedIsgl.length +
                     selectedMsa.length >
-                  0 ? (
+                    0 ? (
                     <View style={{ marginTop: 8, paddingHorizontal: 4 }}>
                       {selectedOccasions.map((o) => occasionRow(o, false))}
+                      {selectedSchool ? schoolRow(panel.date, false) : null}
                       {selectedIsgl.map((e) => isglRow(e, false))}
                       {selectedPurdue.map((e) => purdueRow(e, false))}
                       {selectedMsa.map((e) => msaRow(e, false))}
@@ -716,15 +757,19 @@ export function CalendarScreen({ now: nowProp, asked }: { now?: Date; asked?: st
 
           <View testID="isgl-list" style={divided}>
             {sectionHeader('ISGL events')}
-            {isglEvents.length > 0
-              ? isglEvents.map((e) => isglRow(e, true))
-              : note(
-                  isgl.status === 'ready'
-                    ? 'No ISGL events this month'
-                    : isgl.status === 'loading'
-                      ? 'Loading ISGL events\u2026'
-                      : 'ISGL events could not be loaded.',
-                )}
+            {isglAgenda.map(({ date, event }) =>
+              event ? isglRow(event, true) : schoolRow(date, true),
+            )}
+            {schoolDates.length > 0
+              ? note('Sunday School times can change in Ramadan and when the clocks change.')
+              : null}
+            {isgl.status === 'loading'
+              ? note('Loading ISGL events\u2026')
+              : isgl.status === 'unavailable'
+                ? note('ISGL events could not be loaded.')
+                : isglAgenda.length === 0
+                  ? note('No ISGL events this month')
+                  : null}
           </View>
 
           <DropSection testID="msa-list" title="MSA events" count={msaEvents.length}>

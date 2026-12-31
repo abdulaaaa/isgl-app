@@ -304,3 +304,14 @@ describe('upcomingJumuah states', () => {
     ]);
   });
 });
+
+describe('Sunday School', () => {
+  it('is given as the reason beside that day\u2019s Dhuhr only', () => {
+    const sunday = { ...day('2026-12-13'), dhuhrForSchool: true as const };
+    const rows = buildTodayRows(sunday, { duha: null }, at('2026-12-13', '09:00'), false);
+    const dhuhr = rows.find((r) => r.id === 'dhuhr')!;
+    expect(dhuhr.note).toBe('Iqamah due to Sunday School');
+    expect(dhuhr.a11yLabel).toMatch(/, due to Sunday School\.$/);
+    expect(rows.filter((r) => r.note)).toHaveLength(1);
+  });
+});

@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions';
 import { defineSecret } from 'firebase-functions/params';
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { DEFAULT_CONTENT, PublishedContentSchema } from '../../shared/content';
 import { createKhateebRefresh, refreshReply } from './khateebRefresh';
 import { keepMonths } from './cached';
 import { fetchKhateebs } from './khateebs';
@@ -52,6 +53,13 @@ export const syncMasjidal = onSchedule(
         fetchKhateebs: url
           ? () => fetchKhateebs(url, fetch, (date) => otherDays.push(date))
           : undefined,
+        // Nothing is stored until a lead first saves something.
+        readSchool: async () => {
+          const saved = await getFirestore().doc('meta/content').get();
+          return saved.exists
+            ? PublishedContentSchema.parse(saved.data()).school
+            : DEFAULT_CONTENT.school;
+        },
         store,
         log: { info: (m) => logger.info(m), warn: (m) => logger.warn(m) },
       });

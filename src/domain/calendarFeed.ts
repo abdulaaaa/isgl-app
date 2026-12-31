@@ -5,6 +5,7 @@
 import { z } from 'zod';
 
 import type { MonthScheduleDoc } from '../../shared/schema';
+import { DUE_TO_SCHOOL } from '../../shared/school';
 import { MASJID } from '../config/masjid';
 import { wallTimeToInstant } from './time';
 import { isNotableShift } from './timeShift';
@@ -182,7 +183,9 @@ export function buildPrayerCalendar(input: BuildFeedInput): string {
       const athan = d.athan[prayer];
       const iqamah = d.iqamah[prayer];
       const prev = lastIqamah[prayer];
-      lastIqamah[prayer] = iqamah;
+      const forSchool = prayer === 'dhuhr' && d.dhuhrForSchool === true;
+      // Monday goes back to the usual time, which is no change.
+      if (!forSchool) lastIqamah[prayer] = iqamah;
       if (!options.items.includes(prayer)) continue;
       // Jumu'ah replaces Dhuhr at the masjid on Fridays when the user also wants Jumu'ah.
       const isFriday = d.jumuah.length > 0;
@@ -195,7 +198,8 @@ export function buildPrayerCalendar(input: BuildFeedInput): string {
 
       const lines: string[] = [];
       if (athan) lines.push(`Athan ${wallTo12h(athan)}`);
-      lines.push(iqamah ? `Iqamah ${wallTo12h(iqamah)}` : 'Iqamah: not published');
+      const why = forSchool ? ` ${DUE_TO_SCHOOL}` : '';
+      lines.push(iqamah ? `Iqamah ${wallTo12h(iqamah)}${why}` : 'Iqamah: not published');
       if (options.anchor === 'iqamah' && !iqamah) {
         lines.push('No Iqamah time is published for this day, so this event is at the Athan.');
       }

@@ -159,6 +159,9 @@ function PrayerRow({
         {time('Athan', row.athan ?? formatTime(null))}
         {time('Iqamah', row.iqamah ?? '')}
       </View>
+      {row.note ? (
+        <Text style={[type.caption, { color: quiet, textAlign: 'right' }]}>{row.note}</Text>
+      ) : null}
       {!hideCongregations && row.congregations
         ? row.congregations.map((c) => (
             <View key={c.label} style={{ paddingTop: tokens.spacing[2] }}>

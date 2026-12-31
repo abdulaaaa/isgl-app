@@ -30,6 +30,8 @@ export interface ResolvedDay {
   hijri: ResolvedHijri | null;
   athan: Record<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', Date | null>;
   iqamah: Record<PrayerName, Date | null>;
+  /** The Dhuhr iqamah is later than usual because of Sunday School. */
+  dhuhrForSchool?: true;
   /** Empty unless the date is a Friday. */
   jumuah: { label: string; at: Date; khateeb: string | null; topic?: string }[];
 }

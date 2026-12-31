@@ -2,6 +2,8 @@ import { FlatList, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { DEFAULT_CONTENT } from '../../../shared/content';
+import { withSchoolDhuhr } from '../../../shared/school';
 import { appStorage } from '../../state/storage';
 import { fakeSource, makeDay, makeMonth, SYNC_META, wrapper } from '../../data/testUtils';
 import { createQueryClient } from '../../data/queryClient';
@@ -275,4 +277,14 @@ describe('MonthScreen', () => {
       expect(screen.getByText(/^Showing saved times/)).toBeTruthy();
     });
   });
+});
+
+it('says under a Sunday that its Dhuhr iqamah is due to Sunday School', async () => {
+  const m = DEC();
+  m.days = m.days.map((d) => withSchoolDhuhr(d, DEFAULT_CONTENT.school));
+  await setup({ '2026-12': m });
+  await waitFor(() => expect(rowCount()).toBe(31));
+  const note = within(screen.getByTestId('row-2026-12-13'));
+  expect(note.getByText('Dhuhr iqamah 2:10 due to Sunday School')).toBeTruthy();
+  expect(within(screen.getByTestId('row-2026-12-20')).queryByText(/School/)).toBeNull();
 });
