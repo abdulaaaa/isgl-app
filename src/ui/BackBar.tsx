@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,9 +14,10 @@ function goBack() {
 }
 
 /**
- * Top bar for pushed screens: a back button that says so, and an optional screen title.
+ * Top bar for pushed screens: a back button that says so, an optional screen title, and an optional
+ * button at the far end (after the title, which pushes it there).
  */
-export function BackBar({ title }: { title?: string }) {
+export function BackBar({ title, action }: { title?: string; action?: ReactNode }) {
   const { palette, type, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -52,6 +54,7 @@ export function BackBar({ title }: { title?: string }) {
           {title}
         </Text>
       ) : null}
+      {action}
     </View>
   );
 }

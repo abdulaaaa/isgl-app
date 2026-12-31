@@ -24,6 +24,7 @@ import { DateSwitcher } from './components/DateSwitcher';
 import { Hero } from './components/Hero';
 import { JumuahSection } from './components/JumuahSection';
 import { PrayerList } from './components/PrayerList';
+import { ShareDay } from './components/ShareDay';
 import { useLiveTimeline, useToday } from './hooks';
 import {
   buildNightRows,
@@ -167,6 +168,7 @@ export default function TodayScreen() {
           {!fridayCard ? <JumuahSection info={jumuah} prominent={false} /> : null}
           {isToday ? <TodayAnnouncements date={today} place="below" /> : null}
           <MonthLink />
+          {shownDay ? <ShareDay date={shownDate} hijri={hijri} rows={rows} /> : null}
         </View>
         <Skyline sky={sky} weather={weather} crowd={crowdAt(now, timeline)} />
       </SkylineScroll>
