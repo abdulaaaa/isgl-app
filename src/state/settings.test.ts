@@ -26,6 +26,12 @@ describe('migrateSettings', () => {
     expect(s.calendarFeed).toEqual(getDefaults().calendarFeed);
   });
 
+  it('keeps the Purdue colours, off for anyone who never turned them on', () => {
+    const { purdue: _p, ...before } = getDefaults();
+    expect(migrateSettings(before, 2).purdue).toBe(false);
+    expect(migrateSettings({ ...before, purdue: true }, 2).purdue).toBe(true);
+  });
+
   it('accepts the longer reminder leads', () => {
     const d = getDefaults();
     d.notifications.prayers.isha.iqamahLeadMinutes = 60;

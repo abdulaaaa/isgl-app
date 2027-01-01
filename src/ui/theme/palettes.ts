@@ -36,6 +36,8 @@ export type Palette = {
   glassStrong: string;
   /** Hairline edge that catches the light on glass. */
   glassBorder: string;
+  /** Keeps the sky black and its clouds gold, whatever the weather. */
+  blackAndGold?: true;
 };
 
 export const light: Palette = {
@@ -84,6 +86,31 @@ export const dark: Palette = {
   glass: '#FFFFFF12',
   glassStrong: '#FFFFFF24',
   glassBorder: '#FFFFFF1F',
+};
+
+/** Purdue's black and gold: the hidden theme behind five quick taps on Dark in Settings. */
+export const purdue: Palette = {
+  ...dark,
+  name: 'purdue',
+  background: '#000000',
+  surface: '#161512',
+  surfaceMuted: '#25221B',
+  ink: '#FFFFFF',
+  inkMuted: '#C4BFC0',
+  inkFaint: '#9D9795',
+  accent: '#CFB991',
+  accentInk: '#000000',
+  hairline: '#3A3529',
+  focusRing: '#DAAA00',
+  skyTop: '#000000',
+  skyBottom: '#000000',
+  sun: '#DAAA00',
+  moon: '#EBD99F',
+  star: '#EBD99F',
+  glass: '#CFB9911F',
+  glassStrong: '#CFB99138',
+  glassBorder: '#CFB99140',
+  blackAndGold: true,
 };
 
 type DayOverrides = Pick<Palette, 'skyTop' | 'skyBottom' | 'sun'> & Partial<Palette>;

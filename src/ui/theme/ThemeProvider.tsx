@@ -1,15 +1,16 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { dark, light, skyPalettes, type Palette, type SkyPhase } from './palettes';
+import { dark, light, purdue, skyPalettes, type Palette, type SkyPhase } from './palettes';
 import { tokens, type Tokens } from './tokens';
 import { typeFor, type TextSize, type TypeScale } from './typography';
 
-export type Appearance = 'auto' | 'light' | 'dark';
+export type Appearance = 'auto' | 'light' | 'dark' | 'purdue';
 
 export type Theme = { palette: Palette; tokens: Tokens; type: TypeScale };
 
 function resolvePalette(appearance: Appearance, skyPhase: SkyPhase): Palette {
   if (appearance === 'light') return light;
   if (appearance === 'dark') return dark;
+  if (appearance === 'purdue') return purdue;
   return skyPalettes[skyPhase];
 }
 

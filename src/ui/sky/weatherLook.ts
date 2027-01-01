@@ -177,7 +177,7 @@ function clampForInk(p: Palette, color: string, withGlass: boolean): string {
 
 export function applyWeatherToPalette(p: Palette, w: Weather | null): Palette {
   const recipe = w ? RECIPES[w.condition] : undefined;
-  if (!w || !recipe) return p;
+  if (!w || !recipe || p.blackAndGold) return p;
   const night = p.scheme === 'dark';
   const s = INTENSITY_SCALE[w.intensity];
   const skyTop = clampForInk(p, tint(p.skyTop, recipe, s, night), true);

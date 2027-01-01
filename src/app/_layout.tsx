@@ -39,6 +39,7 @@ function ThemedStack() {
 function Shell() {
   const [fontsLoaded, fontError] = useFonts(fontMap);
   const appearance = useSettings((s) => s.appearance);
+  const purdue = useSettings((s) => s.purdue);
   const textSize = useSettings((s) => s.textSize);
   const sky = useSkyState();
   useNotificationSync();
@@ -49,7 +50,11 @@ function Shell() {
   // The splash screen covers this until the fonts are ready.
   if (!ready) return null;
   return (
-    <ThemeProvider appearance={appearance} skyPhase={sky.phase} textSize={textSize}>
+    <ThemeProvider
+      appearance={purdue ? 'purdue' : appearance}
+      skyPhase={sky.phase}
+      textSize={textSize}
+    >
       <ThemedStack />
     </ThemeProvider>
   );

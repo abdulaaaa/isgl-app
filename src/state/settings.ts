@@ -40,6 +40,11 @@ const prayerNotification = z.object({
 
 const settingsSchema = z.object({
   appearance: z.enum(['auto', 'light', 'dark']),
+  /**
+   * Black and gold instead of `appearance`. Kept apart from it because an older version of the app
+   * would not know a new appearance, and would reset every setting.
+   */
+  purdue: z.boolean().default(false),
   textSize: z.enum(['normal', 'large']).default('normal'),
   hijriOffsetDays: z.number().int().min(-2).max(2),
   duhaOffsetMinutes: z.number().int().min(10).max(30),
@@ -79,6 +84,7 @@ const defaultPrayer = (): PrayerNotification => ({
 
 export const getDefaults = (): SettingsData => ({
   appearance: 'auto',
+  purdue: false,
   textSize: 'normal',
   hijriOffsetDays: 0,
   duhaOffsetMinutes: 20,
@@ -103,7 +109,9 @@ export const getDefaults = (): SettingsData => ({
 export const defaults: SettingsData = getDefaults();
 
 export interface SettingsActions {
+  /** Also leaves the Purdue colours. */
   setAppearance: (v: SettingsData['appearance']) => void;
+  setPurdue: (v: boolean) => void;
   setTextSize: (v: SettingsData['textSize']) => void;
   setHijriOffset: (v: number) => void;
   setDuhaOffset: (v: number) => void;
@@ -155,7 +163,8 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       ...getDefaults(),
-      setAppearance: (appearance) => set({ appearance }),
+      setAppearance: (appearance) => set({ appearance, purdue: false }),
+      setPurdue: (purdue) => set({ purdue }),
       setTextSize: (textSize) => set({ textSize }),
       setHijriOffset: (v) => set({ hijriOffsetDays: clamp(v, -2, 2) }),
       setDuhaOffset: (v) => set({ duhaOffsetMinutes: clamp(v, 10, 30) }),
@@ -199,6 +208,7 @@ export const useSettings = create<SettingsState>()(
       storage: createJSONStorage(() => zustandStorage),
       partialize: (s): SettingsData => ({
         appearance: s.appearance,
+        purdue: s.purdue,
         textSize: s.textSize,
         hijriOffsetDays: s.hijriOffsetDays,
         duhaOffsetMinutes: s.duhaOffsetMinutes,

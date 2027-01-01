@@ -38,7 +38,7 @@ const mockEnsure = ensurePermission as jest.Mock;
 const mockReplan = replan as jest.Mock;
 
 function ThemeFromStore({ children }: { children: ReactNode }) {
-  const appearance = useSettings((s) => s.appearance);
+  const appearance = useSettings((s) => (s.purdue ? 'purdue' : s.appearance));
   return (
     <ThemeProvider appearance={appearance} skyPhase="midday">
       {children}
@@ -140,6 +140,46 @@ describe('SettingsScreen', () => {
     await fireEvent.press(screen.getByTestId('appearance-dark'));
     expect(useSettings.getState().appearance).toBe('dark');
     expect(screen.getByTestId('scheme')).toHaveTextContent(dark.name);
+  });
+
+  describe('five quick taps on Dark', () => {
+    let now = 0;
+    beforeEach(() => {
+      now = Date.now();
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => jest.restoreAllMocks());
+    const tap = async (key: string, gapMs = 200) => {
+      now += gapMs;
+      await fireEvent.press(screen.getByTestId(`appearance-${key}`));
+    };
+
+    it('turn on the Purdue colours, and one later tap leaves them', async () => {
+      await setup();
+      for (let i = 0; i < 4; i++) await tap('dark');
+      expect(screen.getByTestId('scheme')).toHaveTextContent('dark');
+      await tap('dark');
+      expect(screen.getByTestId('scheme')).toHaveTextContent('purdue');
+      // A sixth tap of the same burst does not undo it.
+      await tap('dark');
+      expect(screen.getByTestId('scheme')).toHaveTextContent('purdue');
+      await tap('dark', 3000);
+      expect(screen.getByTestId('scheme')).toHaveTextContent('dark');
+    });
+
+    it('leave for Light or Auto straight away', async () => {
+      await setup();
+      for (let i = 0; i < 5; i++) await tap('dark');
+      await tap('light');
+      expect(useSettings.getState()).toMatchObject({ appearance: 'light', purdue: false });
+    });
+
+    it('do nothing when slow, or with another choice in between', async () => {
+      await setup();
+      for (let i = 0; i < 7; i++) await tap('dark', 600);
+      for (const key of ['dark', 'dark', 'dark', 'light', 'dark', 'dark']) await tap(key, 100);
+      expect(useSettings.getState().purdue).toBe(false);
+    });
   });
 
   it('duha stepper stays within 10-30 in 5 minute steps', async () => {

@@ -53,12 +53,17 @@ export const sameLook = (a: Look, b: Look) =>
   a.fog === b.fog &&
   a.lightning === b.lightning;
 
+/** Which of the sets of colours below goes with a palette. */
+export const toneOf = (p: Palette) =>
+  p.blackAndGold ? 'gold' : p.scheme === 'dark' ? 'night' : 'day';
+
 export const CLOUD_TONES = {
   day: { light: '#FFFFFF', grey: '#9AA3B2', dark: '#4A5163' },
   night: { light: '#8E9AB8', grey: '#4B5470', dark: '#262C40' },
+  gold: { light: '#5A4622', grey: '#40331C', dark: '#2A2216' },
 } as const;
-export const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6' } as const;
-export const SNOW_COLOR = { day: '#FFFFFF', night: '#E8EEFA' } as const;
+export const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6', gold: '#CFB991' } as const;
+export const SNOW_COLOR = { day: '#FFFFFF', night: '#E8EEFA', gold: '#F3E9CF' } as const;
 
 export type Scene = {
   look: Look;
