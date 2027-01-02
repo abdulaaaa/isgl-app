@@ -249,30 +249,32 @@ describe('getCountdownState', () => {
 });
 
 describe('formatRemaining', () => {
-  it('gives hours and minutes, without seconds', () => {
-    expect(formatRemaining(3600_000 + 5 * 60_000)).toEqual({
-      h: 1,
-      m: 5,
-      text: '1h 05m',
-      a11y: '1 hour, 5 minutes',
-    });
+  it.each([
+    [3600_000 + 5 * 60_000, '1h 05m 00s'],
+    [3600_000 + 5 * 60_000 - 1000, '1h 04m 59s'],
+    [5 * 60_000 + 3000, '5m 03s'],
+    [60_000, '1m 00s'],
+    [59_000, '59s'],
+    [9000, '9s'],
+    [0, '0s'],
+    [-5, '0s'],
+  ])('%d ms shows %s', (ms, text) => {
+    expect(formatRemaining(ms).text).toBe(text);
   });
-  it('omits hours when zero', () => {
-    expect(formatRemaining(5 * 60_000)).toMatchObject({ text: '5m', a11y: '5 minutes' });
+  it('counts a started second, so it reads zero only when the time has come', () => {
+    expect(formatRemaining(1).text).toBe('1s');
+    expect(formatRemaining(59_500).text).toBe('1m 00s');
   });
-  it('counts a started minute, so the clock time plus the countdown is the prayer time', () => {
-    expect(formatRemaining(5 * 60_000 + 1000).text).toBe('6m');
-    expect(formatRemaining(59 * 60_000 + 1000)).toMatchObject({ text: '1h 00m', a11y: '1 hour' });
-  });
-  it('counts seconds only in the last minute', () => {
-    expect(formatRemaining(60_001).text).toBe('2m');
-    expect(formatRemaining(60_000)).toMatchObject({ text: '1m', a11y: '1 minute' });
-    expect(formatRemaining(59_000)).toMatchObject({ text: '59s', a11y: '59 seconds' });
-    expect(formatRemaining(9000).text).toBe('9s');
-    expect(formatRemaining(1000)).toMatchObject({ text: '1s', a11y: '1 second' });
-  });
-  it('handles zero and negatives', () => {
-    expect(formatRemaining(0)).toMatchObject({ text: '0s', a11y: '0 seconds' });
-    expect(formatRemaining(-5).text).toBe('0s');
+  it.each([
+    [3600_000 + 5 * 60_000, '1 hour, 5 minutes'],
+    [59 * 60_000 + 1000, '1 hour'],
+    [5 * 60_000, '5 minutes'],
+    [60_001, '2 minutes'],
+    [60_000, '1 minute'],
+    [59_000, '59 seconds'],
+    [1000, '1 second'],
+    [0, '0 seconds'],
+  ])('%d ms is spoken as %s, without seconds until the last minute', (ms, a11y) => {
+    expect(formatRemaining(ms).a11y).toBe(a11y);
   });
 });

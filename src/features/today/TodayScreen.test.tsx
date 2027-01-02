@@ -227,7 +227,7 @@ describe('TodayScreen', () => {
     expect(await screen.findByRole('header', { name: 'Duha' })).toBeTruthy();
     expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes')).toBeTruthy();
     expect(rolledText(screen.getByTestId('countdown-time', { includeHiddenElements: true }))).toBe(
-      '1h 17m',
+      '1h 17m 00s',
     );
 
     expect(
@@ -246,7 +246,7 @@ describe('TodayScreen', () => {
     const label = await screen.findByTestId('countdown-label', { includeHiddenElements: true });
     const root = screen.getByTestId('countdown-time', { includeHiddenElements: true });
     expect(label.props.children).toBe('Dhuhr Athan in');
-    expect(rolledText(root)).toBe('1h 17m');
+    expect(rolledText(root)).toBe('1h 17m 00s');
     // The first rolled character is a digit, drawn larger than the label.
     const time = within(root).getAllByTestId('rn-char', { includeHiddenElements: true })[0]!;
     const size = (n: { props: Record<string, any> }) =>
@@ -287,6 +287,15 @@ describe('TodayScreen', () => {
     const found = order.map((text) => page.indexOf(text));
     expect(found).not.toContain(-1);
     expect(found).toEqual([...found].sort((a, b) => a - b));
+  });
+
+  it('counts the seconds', async () => {
+    await renderToday();
+    const time = () =>
+      rolledText(screen.getByTestId('countdown-time', { includeHiddenElements: true }));
+    await screen.findByTestId('countdown-time', { includeHiddenElements: true });
+    jest.setSystemTime(new Date(NOW.getTime() + 5000));
+    await waitFor(() => expect(time()).toBe('1h 16m 55s'), { timeout: 3000 });
   });
 
   it('keeps the countdown smaller than a page title', async () => {

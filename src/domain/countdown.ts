@@ -138,27 +138,24 @@ export function getCountdownState(now: Date, timeline: PrayerEvent[]): Countdown
 }
 
 /**
- * Time left in whole minutes, and in seconds for the last one. A started minute counts, so the
- * clock plus this is the prayer time.
+ * Time left to the second, and in words for screen readers. A started second counts, so it only
+ * reads zero when the time has come. The words keep to whole minutes until the last one, so that
+ * they don't change every second.
  */
-export function formatRemaining(ms: number): {
-  h: number;
-  m: number;
-  text: string;
-  a11y: string;
-} {
+export function formatRemaining(ms: number): { text: string; a11y: string } {
   const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
-  if (ms < 60_000) {
-    const s = Math.ceil(Math.max(0, ms) / 1000);
-    // 59.5 s left still reads as the last whole minute.
-    if (s < 60) return { h: 0, m: 0, text: `${s}s`, a11y: unit(s, 'second') };
-  }
-  const total = Math.ceil(ms / 60_000);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  const text = h > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${m}m`;
+  const two = (n: number) => String(n).padStart(2, '0');
+  const total = Math.ceil(Math.max(0, ms) / 1000);
+  if (total < 60) return { text: `${total}s`, a11y: unit(total, 'second') };
+
+  const h = Math.floor(total / 3600);
+  const m = Math.floor(total / 60) % 60;
+  const s = two(total % 60);
+  const text = h > 0 ? `${h}h ${two(m)}m ${s}s` : `${m}m ${s}s`;
+
+  const minutes = Math.ceil(total / 60);
   const parts: string[] = [];
-  if (h > 0) parts.push(unit(h, 'hour'));
-  if (m > 0 || h === 0) parts.push(unit(m, 'minute'));
-  return { h, m, text, a11y: parts.join(', ') };
+  if (minutes >= 60) parts.push(unit(Math.floor(minutes / 60), 'hour'));
+  if (minutes % 60 > 0) parts.push(unit(minutes % 60, 'minute'));
+  return { text, a11y: parts.join(', ') };
 }
