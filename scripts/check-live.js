@@ -1,5 +1,6 @@
 // Looks at the live site after a deploy, reading only what any visitor can:
 //   node scripts/check-live.js [address]
+const { createHash } = require('node:crypto');
 const { existsSync, readFileSync } = require('node:fs');
 
 const site = (process.argv[2] ?? 'https://isgl-prayer.web.app').replace(/\/$/, '');
@@ -37,6 +38,12 @@ const firestore = `https://firestore.googleapis.com/v1/projects/${project}/datab
     const [built, live] = [version(readFileSync('dist/index.html', 'utf8')), version(html)];
     if (!live || built !== live) throw new Error(`live is ${live ?? 'older'}, built is ${built}`);
     return `: ${live}`;
+  });
+  await check('the copy kept on phones is of this version', async () => {
+    const worker = await (await get(`${site}/sw.js`)).text();
+    if (!worker.includes('PAGE_HASH')) return ' (skipped: it is turned off)';
+    const hash = createHash('sha256').update(html).digest('hex');
+    if (!worker.includes(hash)) throw new Error('it is of another version');
   });
   await check('its scripts load', async () => {
     const scripts = [...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map((m) => m[1]);

@@ -69,7 +69,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "web:demo": "EXPO_PUBLIC_DEMO_SCHEDULE=1 expo start --web",
-    "build:web": "expo export -p web --output-dir dist && node scripts/preload-web.js dist && node scripts/check-web-bundle.js dist",
+    "build:web": "expo export -p web --output-dir dist && node scripts/preload-web.js dist && node scripts/offline-web.js dist && node scripts/check-web-bundle.js dist",
     "check:live": "node scripts/check-live.js",
     "deploy:site": "node scripts/check-deploy.js && npm run build:web && npx --prefix functions firebase deploy --only hosting --project isgl-community-portal && node scripts/check-live.js",
     "deploy:web": "node scripts/check-deploy.js && npm run build:web && npx --prefix functions firebase deploy --only functions:msaEvents,functions:refreshKhateebs,functions:prayerCalendar,functions:fobMember,functions:fobAdmin,functions:serviceMember,functions:serviceAdmin,functions:contentAdmin,functions:registerAdmin,hosting --project isgl-community-portal && node scripts/check-live.js"
