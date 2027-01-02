@@ -44,7 +44,9 @@ export type IconName =
   | 'edit'
   | 'heart'
   | 'home'
-  | 'money';
+  | 'money'
+  | 'share'
+  | 'print';
 
 type SymbolNames = { ios: SFSymbol; android: AndroidSymbol; web: AndroidSymbol };
 
@@ -100,5 +102,7 @@ export const ICONS: Record<IconName, SymbolNames> = {
   magazine: { ios: 'book', android: 'menu_book', web: 'menu_book' },
   announce: { ios: 'megaphone', android: 'campaign', web: 'campaign' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
+  share: { ios: 'square.and.arrow.up', android: 'share', web: 'share' },
+  print: { ios: 'printer', android: 'print', web: 'print' },
   warning: { ios: 'exclamationmark.triangle', android: 'warning', web: 'warning' },
 };

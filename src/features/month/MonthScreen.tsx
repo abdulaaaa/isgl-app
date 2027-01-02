@@ -19,6 +19,7 @@ import { Bone, Skeleton } from '../../ui/Skeleton';
 import { maxFontSizeMultiplier, useTheme } from '../../ui/theme';
 import { needsFreshnessNotice } from '../today/viewModel';
 import { COLUMN_FLEX, MonthRowView, type Columns, type RowSpace } from './MonthRowView';
+import { PrintButton } from './PrintButton';
 import {
   buildMonthRows,
   hijriSpan,
@@ -144,7 +145,12 @@ export function MonthScreen({ now: nowProp }: { now?: Date }) {
   };
   const header = (
     <View>
-      <BackBar title="Prayer times" />
+      <BackBar
+        title="Prayer times"
+        action={
+          rows.length > 0 ? <PrintButton month={month} rows={rows} today={todayDate} /> : null
+        }
+      />
       <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 12 }}>
         <Switcher
           title={monthTitle(month)}

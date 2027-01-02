@@ -7,7 +7,7 @@ import type { ResolvedDay } from '../../domain/types';
 export type RowState = 'passed' | 'current' | 'next' | 'future' | 'none';
 
 /** Shown when the masjid has not published a khateeb for a Jumu'ah. */
-const UNKNOWN_KHATEEB = 'Unknown';
+export const UNKNOWN_KHATEEB = 'Unknown';
 
 export interface Congregation {
   label: string;

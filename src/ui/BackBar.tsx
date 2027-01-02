@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,10 +14,11 @@ function goBack() {
 }
 
 /**
- * Top bar for pushed screens: a back button that says so, and an optional screen title. The tinted
- * disc tells it apart from the plain round arrows that turn to another month or page.
+ * Top bar for pushed screens: a back button that says so, an optional screen title, and an
+ * optional button at the far end. The tinted disc tells the back button apart from the plain round
+ * arrows that turn to another month or page.
  */
-export function BackBar({ title }: { title?: string }) {
+export function BackBar({ title, action }: { title?: string; action?: ReactNode }) {
   const { palette, type, tokens } = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -72,6 +74,7 @@ export function BackBar({ title }: { title?: string }) {
           {title}
         </Text>
       ) : null}
+      {action}
     </View>
   );
 }
