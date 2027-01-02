@@ -74,11 +74,11 @@ function monthEnd(now: Date) {
  * One request per run, always inside one month: Masjidal answered HTTP 400 to 2026-12-25 →
  * 2027-01-31. Normally today → month end. `backfillMonth` starts at the 1st instead, used once,
  * when the current month has never been stored. `nextMonth` asks for the whole next month,
- * and `month` for any other whole month.
+ * and `month` for any other whole month. `daytime` asks for today and tomorrow only.
  */
 export function computeRange(
   now: Date,
-  opts: { backfillMonth?: boolean; nextMonth?: boolean; month?: string } = {},
+  opts: { backfillMonth?: boolean; nextMonth?: boolean; month?: string; daytime?: boolean } = {},
 ): { start: string; end: string } {
   const { y, m, d } = localDate(now);
   const range = (ry: number, rm: number, from: number) => ({
@@ -93,18 +93,22 @@ export function computeRange(
     const { next } = monthEnd(now);
     return range(next.y, next.m, 1);
   }
-  return range(y, m, opts.backfillMonth ? 1 : d);
+  const rest = range(y, m, opts.backfillMonth ? 1 : d);
+  if (!opts.daytime || d >= daysInMonth(y, m)) return rest;
+  return { ...rest, end: `${y}-${pad(m)}-${pad(d + 1)}` };
 }
 
 /**
- * What tonight's one request should cover. In the last 7 days the next month goes first, until it
+ * What this run's one request should cover. A daytime run only checks today and tomorrow, unless
+ * this month was never stored. The rest is for the night run.
+ * In the last 7 days the next month goes first, until it
  * is stored. It only gets every other night, so when it can't be fetched the current month is
  * still kept up to date.
  *
  * Before that, one night a week asks for the first later month that isn't stored, for its Athan
  * times only. Its Iqamah times may still change, so they wait for the last 7 days as before.
  */
-async function chooseRange(now: Date, store: ScheduleStore) {
+async function chooseRange(now: Date, store: ScheduleStore, daytime: boolean) {
   const { y, m, d } = localDate(now);
   const complete = async (month: string) => {
     const stored = await store.getMonth(month);
@@ -114,6 +118,7 @@ async function chooseRange(now: Date, store: ScheduleStore) {
   if (!(await complete(thisMonth))) {
     return { range: computeRange(now, { backfillMonth: true }), athanOnly: false };
   }
+  if (daytime) return { range: computeRange(now, { daytime }), athanOnly: false };
   const { daysLeft, next } = monthEnd(now);
   const itsNight = daysLeft < 7 && daysLeft % 2 === 0;
   const nextMonth = itsNight && !(await complete(`${next.y}-${pad(next.m)}`));
@@ -270,10 +275,11 @@ export async function syncSchedules(deps: {
   /** This year's Sunday School terms; null when its page is hidden. */
   readSchool?: () => Promise<SchoolTerms | null>;
   clock?: () => Date;
+  daytime?: boolean;
 }): Promise<{ changedMonths: string[]; problems: string[] }> {
   const { now, store, log, clock = () => new Date() } = deps;
   const nowIso = now.toISOString();
-  const { range, athanOnly } = await chooseRange(now, store);
+  const { range, athanOnly } = await chooseRange(now, store, deps.daytime ?? false);
   const answer = await deps.fetchTimings(range);
   const raw = athanOnly ? withoutIqamah(answer) : answer;
   if (raw.data.timezone !== MASJID_TIME_ZONE) {

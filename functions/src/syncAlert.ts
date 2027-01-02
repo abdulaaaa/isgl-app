@@ -6,7 +6,7 @@ import { localDate, pad } from './sync';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-/** The same trouble is mentioned again after this long, not every night. */
+/** The same trouble is mentioned again after this long, not every time. */
 const QUIET = 3 * DAY;
 
 type Trouble = 'failed' | 'days' | 'fridays';
@@ -78,11 +78,11 @@ export async function alertLeads(deps: NotifyDeps, trouble: Trouble, details: st
 }
 
 /**
- * One bad night is normal: every other night in the last week of a month, and one night in each
+ * Asked after a failed night run. One bad night is normal: every other night in the last week of a month, and one night in each
  * week before it, asks for a month that Masjidal may not have yet. Two in a row are not, and nor is a month about to start without times.
  */
 export function worthAlerting(now: Date, lastSyncedAt: string | null): boolean {
-  if (lastSyncedAt === null || now.getTime() - Date.parse(lastSyncedAt) > 36 * HOUR) return true;
+  if (lastSyncedAt === null || now.getTime() - Date.parse(lastSyncedAt) > 28 * HOUR) return true;
   const soon = localDate(new Date(now.getTime() + 3 * DAY));
   return soon.m !== localDate(now).m;
 }

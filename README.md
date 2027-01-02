@@ -30,7 +30,9 @@ The app of the **Islamic Society of Greater Lafayette** (1022 1st Street, West L
 
 Official times come from ISGL's Masjidal account. The app never substitutes a calculated time for an official Athan or Iqamah. Values the app calculates itself (Duha, Islamic midnight, last third, Hijri dates when the masjid gives none or you adjust them) are labelled "calculated".
 
-Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. Each Jumu'ah uses the sheet's column of the same name ("1st Jumu'ah", "2nd Jumu'ah"), and an empty cell shows "Unknown". A "Khutbah Topic" shows under both; without one the app doesn't mention a topic. Opening the app re-reads the sheet (at most once a minute for everyone together), so a sheet edit shows up within a minute or two. The nightly sync reads it too.
+Khateeb names for each Jumu'ah come from ISGL's Khutbah schedule Google Sheet. Each Jumu'ah uses the sheet's column of the same name ("1st Jumu'ah", "2nd Jumu'ah"), and an empty cell shows "Unknown". A "Khutbah Topic" shows under both; without one the app doesn't mention a topic. Opening the app re-reads the sheet (at most once a minute for everyone together), so a sheet edit shows up within a minute or two. The prayer-time sync reads it too.
+
+A time changed in Masjidal for today or tomorrow reaches the app at the next sync: 3 AM, 7 AM, 11 AM, 2 PM, 5 PM or 8 PM. Changes to later days arrive with the 3 AM one.
 
 ## Try it in five minutes
 
@@ -50,8 +52,8 @@ To run it on a phone or with live data, see [docs/development.md](docs/developme
 ## How it fits together
 
 ```
-Masjidal API ──(daily, secret key)──▶ Cloud Function ──▶ Firestore  schedules/{YYYY-MM}, meta/sync
-Khutbah sheet ─(daily + on open)───▶       │ (khateeb names added to Friday congregations)
+Masjidal API ─(6×/day, secret key)──▶ Cloud Function ──▶ Firestore  schedules/{YYYY-MM}, meta/sync
+Khutbah sheet ─(6×/day + on open)──▶       │ (khateeb names added to Friday congregations)
                                                               │ public read, no client writes
                                                               ▼
                                                   App (persisted cache, works offline)
@@ -61,16 +63,16 @@ The Masjidal key never ships in the app. See [docs/architecture.md](docs/archite
 
 ## Find your way around
 
-| Folder       | What is in it                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| `src/app/`   | One small file per page (Expo Router). The screens themselves are in `src/features/`.            |
-| `src/`       | The rest of the app: screens, prayer-time logic, data, reminders and design.                     |
-| `shared/`    | Rules used by both the app and the server: record shapes, form questions, who may do what.       |
-| `functions/` | The server (Firebase Cloud Functions): the nightly sync, the calendar feed and all the services. |
-| `scripts/`   | Helpers for the web build.                                                                       |
-| `public/`    | The web page the app starts in.                                                                  |
-| `assets/`    | Logos, icons and fonts.                                                                          |
-| `docs/`      | Documentation.                                                                                   |
+| Folder       | What is in it                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------- |
+| `src/app/`   | One small file per page (Expo Router). The screens themselves are in `src/features/`.                |
+| `src/`       | The rest of the app: screens, prayer-time logic, data, reminders and design.                         |
+| `shared/`    | Rules used by both the app and the server: record shapes, form questions, who may do what.           |
+| `functions/` | The server (Firebase Cloud Functions): the prayer-time sync, the calendar feed and all the services. |
+| `scripts/`   | Helpers for the web build.                                                                           |
+| `public/`    | The web page the app starts in.                                                                      |
+| `assets/`    | Logos, icons and fonts.                                                                              |
+| `docs/`      | Documentation.                                                                                       |
 
 Good first files to read: `src/features/today/TodayScreen.tsx` for a screen, `src/domain/countdown.ts` for the logic behind it, and `src/ui/skyline/drawing.ts` for the masjid drawing.
 

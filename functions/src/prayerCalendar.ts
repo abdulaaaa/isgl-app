@@ -31,7 +31,7 @@ export async function prayerCalendarReply(
     if (months.length === 0) throw new Error('no stored months');
     return {
       status: 200,
-      // Times change at most once a day (the 02:00 sync); calendar apps poll every few hours.
+      // Times are synced a few times a day; calendar apps poll every few hours.
       cacheControl: 'public, max-age=1800, s-maxage=3600',
       contentType: 'text/calendar; charset=utf-8',
       body: buildPrayerCalendar({ months, options: parseFeedQuery(query), now }),
