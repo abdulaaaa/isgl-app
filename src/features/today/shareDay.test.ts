@@ -32,9 +32,22 @@ describe('dayMessage', () => {
     expect(text).not.toMatch(/Dhuhr|Unknown/);
   });
 
-  it('leaves out an Iqamah that is not published', () => {
-    const day = on('2026-12-23');
-    const none = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null };
-    expect(message({ ...day, iqamah: none })).not.toContain('Iqamah');
+  const none = { fajr: null, dhuhr: null, asr: null, maghrib: null, isha: null };
+
+  it('says when the Iqamah times are not published', () => {
+    const text = message({ ...on('2026-12-23'), iqamah: none });
+    expect(text).not.toContain(', Iqamah');
+    expect(text).toContain('\n\nIqamah times aren\u2019t out yet\n\nhttps://');
+    expect(message(on('2026-12-23'))).not.toContain('out yet');
+  });
+
+  it('says on a Friday that Jumu\u2019ah is not published either', () => {
+    const text = message({ ...on('2026-12-25'), iqamah: none, jumuah: [] });
+    expect(text).toContain('\nIqamah and Jumu\u2019ah times aren\u2019t out yet\n');
+  });
+
+  it('says why Dhuhr is later on a Sunday School day', () => {
+    const text = message({ ...on('2026-12-20'), dhuhrForSchool: true });
+    expect(text).toMatch(/\nDhuhr: Athan .*, Iqamah \d+:\d\d PM \(due to Sunday School\)\n/);
   });
 });
