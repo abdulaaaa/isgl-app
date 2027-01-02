@@ -71,6 +71,22 @@ describe('tab bar', () => {
     expect(onPress).toHaveBeenCalledWith(3);
   });
 
+  it('turns to a tab as soon as it is touched on the web, and only when tapped in the app', async () => {
+    const onPress = jest.fn();
+    await show(0, onPress);
+    await fireEvent(screen.getByRole('tab', { name: 'Settings' }), 'pressIn', {});
+    expect(onPress).not.toHaveBeenCalled();
+
+    const os = jest.replaceProperty(mockReactNative.Platform, 'OS', 'web');
+    try {
+      await show(0, onPress);
+      await fireEvent(screen.getAllByRole('tab', { name: 'Settings' }).at(-1)!, 'pressIn', {});
+      expect(onPress).toHaveBeenCalledWith(3);
+    } finally {
+      os.restore();
+    }
+  });
+
   it('moves its highlight along with the pages, half way through a swipe too', async () => {
     const step = tabWidth(mockReactNative.Dimensions.get('window').width, tokens.hairline);
     await show(1, jest.fn(), 1.5);

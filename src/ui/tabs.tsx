@@ -117,6 +117,10 @@ export function TabBar({
             role="tab"
             aria-selected={selected}
             accessibilityLabel={tab.title}
+            // A browser reports a tap only after the finger is up. Nothing scrolls under the bar,
+            // so the page can turn on touch. The tap itself still counts, for keyboards and
+            // screen readers; by then it is the tab in view and does nothing more.
+            onPressIn={Platform.OS === 'web' ? () => onPress(i) : undefined}
             onPress={() => onPress(i)}
             sink={0.9}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}
