@@ -32,6 +32,8 @@ export function Pager({ index, onIndexChange, position, width, children }: Pager
   // The page at rest or being headed for, so that a swipe isn't answered with another scroll.
   const at = useRef(index);
   const stop = useRef<(() => void) | null>(null);
+  /** Ends a glide where it was going, at once. */
+  const arrive = useRef<(() => void) | null>(null);
   const changed = useRef(onIndexChange);
   useEffect(() => {
     changed.current = onIndexChange;
@@ -46,6 +48,7 @@ export function Pager({ index, onIndexChange, position, width, children }: Pager
     const left = to * el.clientWidth;
     const rest = () => {
       stop.current = null;
+      arrive.current = null;
       el.scrollLeft = left;
       el.style.scrollSnapType = SNAP;
     };
@@ -56,6 +59,11 @@ export function Pager({ index, onIndexChange, position, width, children }: Pager
     stop.current = () => {
       cancel();
       stop.current = null;
+      arrive.current = null;
+    };
+    arrive.current = () => {
+      cancel();
+      rest();
     };
   });
 
@@ -114,12 +122,16 @@ export function Pager({ index, onIndexChange, position, width, children }: Pager
       const turn = pulled > 0 ? 1 : -1;
       if (Math.abs(pulled) > PULLED && heading === turn) letGo = { turn, left: el.scrollLeft };
     };
-    /** A finger or a wheel takes over from a glide. */
+    const touch = () => {
+      letGo = null;
+    };
+    /**
+     * A finger or a wheel takes over from a glide. The page was asked for, so it is finished, not
+     * left half way: snapping could then go back to the page before. A mere tap changes nothing.
+     */
     const takeOver = () => {
       letGo = null;
-      if (!stop.current) return;
-      stop.current();
-      el.style.scrollSnapType = SNAP;
+      arrive.current?.();
     };
     const drop = dragWithMouse(el, {
       grab: () => {
@@ -136,7 +148,8 @@ export function Pager({ index, onIndexChange, position, width, children }: Pager
     });
     el.addEventListener('scroll', scroll, { passive: true });
     el.addEventListener('scrollend', settle);
-    el.addEventListener('touchstart', takeOver, { passive: true });
+    el.addEventListener('touchstart', touch, { passive: true });
+    el.addEventListener('touchmove', takeOver, { passive: true });
     el.addEventListener('touchend', release, { passive: true });
     el.addEventListener('wheel', takeOver, { passive: true });
     return () => {
@@ -145,7 +158,8 @@ export function Pager({ index, onIndexChange, position, width, children }: Pager
       drop();
       el.removeEventListener('scroll', scroll);
       el.removeEventListener('scrollend', settle);
-      el.removeEventListener('touchstart', takeOver);
+      el.removeEventListener('touchstart', touch);
+      el.removeEventListener('touchmove', takeOver);
       el.removeEventListener('touchend', release);
       el.removeEventListener('wheel', takeOver);
     };

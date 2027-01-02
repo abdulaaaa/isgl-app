@@ -115,3 +115,17 @@ describe('Press on phones', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Press on the web', () => {
+  it('answers a finger at once, and a slow tap never selects text instead', async () => {
+    await render(<WebPress testID="p" onPress={jest.fn()} style={{ width: 5 }} />);
+    const pressable = screen.getByTestId('p');
+    expect(StyleSheet.flatten(pressable.props.style)).toMatchObject({
+      userSelect: 'none',
+      width: 5,
+    });
+    await fireEvent(pressable, 'pressIn', {});
+    const down = StyleSheet.flatten(screen.getByTestId('p').props.style) as Record<string, unknown>;
+    expect(down.transitionDuration).toBe('60ms');
+  });
+});
