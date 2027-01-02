@@ -37,18 +37,26 @@ async function removeOld() {
   await Promise.all(others.slice(0, -1).map((n) => caches.delete(n)));
 }
 
+/** From this version's copy, or else, for a page that is still open, the one before. */
+async function saved(request) {
+  try {
+    const current = await caches.open(CURRENT);
+    const options = { ignoreVary: true };
+    return (await current.match(request, options)) ?? (await caches.match(request, options));
+  } catch {
+    return undefined; // Storage is blocked or damaged, so the server is asked.
+  }
+}
+
 async function savedPage(request) {
-  const saved = await caches
+  const page = await caches
     .open(CURRENT)
     .then((c) => c.match('/'))
     .catch(() => undefined);
-  return saved ?? fetch(request);
+  return page ?? fetch(request);
 }
 
-async function savedFile(request) {
-  const saved = await caches.match(request, { ignoreVary: true }).catch(() => undefined);
-  return saved ?? fetch(request);
-}
+const savedFile = async (request) => (await saved(request)) ?? fetch(request);
 
 self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('activate', (e) => e.waitUntil(removeOld()));

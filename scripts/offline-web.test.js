@@ -152,6 +152,16 @@ it('keeps the version before, for pages that are still open, and removes older o
   expect([...stores.keys()]).toEqual(['someone-elses', versions[1], versions[2]]);
 });
 
+it('prefers its own files to those of the version before', async () => {
+  build(dist, false);
+  const gone = '/_expo/static/js/web/gone-1.js';
+  const before = [SCRIPT, gone].map((file) => [file, new Response('before')]);
+  const sw = worker(new Map([['isgl-site-before', new Map(before)]]), server);
+  await sw.run('install');
+  expect(await sw.ask(SCRIPT, 'no-cors')).toBe(SCRIPT);
+  expect(await sw.ask(gone, 'no-cors')).toBe('before');
+});
+
 it('can be turned off, which removes the copies', async () => {
   build(dist, false);
   const stores = new Map([['someone-elses', new Map()]]);
