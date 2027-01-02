@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { ArrowButton } from './ArrowButton';
 import { Chevron } from './Chevron';
 import { Press } from './motion/Press';
-import { fontFamily, tokens, useTheme } from './theme';
+import { fontFamily, maxFontSizeMultiplier, tokens, useTheme } from './theme';
 
 type Step = { label: string; onPress: () => void };
 
@@ -30,6 +30,7 @@ export function Switcher({
   const name = (
     <Text
       accessibilityRole={choose ? undefined : 'header'}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[type.headline, { color: palette.ink, textAlign: 'center', flexShrink: 1 }]}
     >
       {title}
@@ -62,7 +63,11 @@ export function Switcher({
             name
           )}
           {details.filter(Boolean).map((line) => (
-            <Text key={line} style={[type.callout, { color: palette.ink, textAlign: 'center' }]}>
+            <Text
+              key={line}
+              maxFontSizeMultiplier={maxFontSizeMultiplier}
+              style={[type.callout, { color: palette.ink, textAlign: 'center' }]}
+            >
               {line}
             </Text>
           ))}
@@ -84,6 +89,7 @@ export function Switcher({
           }}
         >
           <Text
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={[type.callout, { fontFamily: fontFamily.semibold, color: palette.accentInk }]}
           >
             {back.label}

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from './Glass';
 import { Icon } from './Icon';
-import { useTheme } from './theme';
+import { maxFontSizeMultiplier, useTheme } from './theme';
 import { Press } from './motion/Press';
 
 function goBack() {
@@ -13,7 +13,8 @@ function goBack() {
 }
 
 /**
- * Top bar for pushed screens: a back button that says so, and an optional screen title.
+ * Top bar for pushed screens: a back button that says so, and an optional screen title. The tinted
+ * disc tells it apart from the plain round arrows that turn to another month or page.
  */
 export function BackBar({ title }: { title?: string }) {
   const { palette, type, tokens } = useTheme();
@@ -25,7 +26,7 @@ export function BackBar({ title }: { title?: string }) {
         alignItems: 'center',
         paddingTop: insets.top + tokens.spacing[1],
         paddingHorizontal: tokens.spacing[4],
-        gap: tokens.spacing[2],
+        gap: tokens.spacing[3],
       }}
     >
       <Press accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} hitSlop={4}>
@@ -36,19 +37,38 @@ export function BackBar({ title }: { title?: string }) {
             minHeight: 48,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 2,
-            paddingLeft: tokens.spacing[2],
+            gap: tokens.spacing[2],
+            paddingLeft: 6,
             paddingRight: tokens.spacing[4],
           }}
         >
-          <View style={{ transform: [{ rotate: '180deg' }] }}>
-            <Icon name="chevron" size={26} color={palette.ink} />
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: `${palette.accent}1F`,
+              transform: [{ rotate: '180deg' }],
+            }}
+          >
+            <Icon name="chevron" size={24} color={palette.accent} />
           </View>
-          <Text style={[type.body, { color: palette.ink }]}>Back</Text>
+          <Text
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
+            style={[type.callout, { color: palette.ink }]}
+          >
+            Back
+          </Text>
         </Glass>
       </Press>
       {title ? (
-        <Text accessibilityRole="header" style={[type.headline, { flex: 1, color: palette.ink }]}>
+        <Text
+          accessibilityRole="header"
+          maxFontSizeMultiplier={maxFontSizeMultiplier}
+          style={[type.headline, { flex: 1, color: palette.ink }]}
+        >
           {title}
         </Text>
       ) : null}
