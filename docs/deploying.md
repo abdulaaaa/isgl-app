@@ -34,6 +34,14 @@ Afterwards, open the site too, and check that Today shows times and that each ta
 
 **To undo it:** Firebase console, Hosting, `isgl-prayer`, Release history, then "Roll back" on the release before. This restores the site only, not the functions.
 
+**The copy on people's phones.** After a first visit the site is kept on the device (`scripts/sw.js`), so it opens at once, and without a connection too. People therefore see a new version the second time they open the site after a deploy. Prayer times are not part of the copy and stay as fresh as before. To take the copies away again, for everyone, as they next open the site:
+
+```bash
+OFFLINE_COPY=0 npm run deploy:site
+```
+
+Do that, rather than roll back, to get to a version from before January 2, 2027: those have no `sw.js`, and phones would keep the copy they have.
+
 ## The server
 
 ```bash
