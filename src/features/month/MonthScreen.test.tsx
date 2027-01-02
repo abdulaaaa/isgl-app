@@ -1,4 +1,4 @@
-import { FlatList, StyleSheet } from 'react-native';
+import { FlatList, PixelRatio, StyleSheet } from 'react-native';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
@@ -50,7 +50,10 @@ async function setup(months: Record<string, unknown>, now = NOON('2026-12-23')) 
   await render(<MonthScreen now={now} />, { wrapper: Wrap });
 }
 
+let fontScale: jest.SpyInstance;
 beforeEach(() => {
+  // Jest's phone has its text set to double size.
+  fontScale = jest.spyOn(PixelRatio, 'getFontScale').mockReturnValue(1);
   appStorage.clearAll();
 });
 
@@ -191,14 +194,14 @@ describe('MonthScreen', () => {
   it('highlights and labels today, and the Today pill returns to the current month', async () => {
     await setup({ '2026-12': DEC(), '2027-01': makeMonth('2027-01', days(31)) });
     await screen.findByTestId('row-2026-12-23');
-    expect(screen.getAllByTestId('today-row')).toHaveLength(1);
+    expect(screen.getAllByTestId('today-date')).toHaveLength(1);
     expect(screen.getByLabelText(/^Today\. Wednesday, December 23\./)).toBeTruthy();
     expect(screen.queryByLabelText('Back to this month')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Next month'));
     expect(await screen.findByText('January 2027')).toBeTruthy();
     await waitFor(() => expect(rowCount()).toBe(31));
-    expect(screen.queryByTestId('today-row')).toBeNull();
+    expect(screen.queryByTestId('today-date')).toBeNull();
 
     await fireEvent.press(screen.getByLabelText('Back to this month'));
     expect(await screen.findByText('December 2026')).toBeTruthy();
@@ -212,12 +215,35 @@ describe('MonthScreen', () => {
     expect(style('month-sheet').backgroundColor).toBe(light.surface);
     expect(style('row-2026-12-25').backgroundColor).toBe(light.surfaceMuted);
     expect(style('row-2026-12-24').backgroundColor).toBe('transparent');
+    // Soft, like the calendar: highlights are rounded and stand clear of the sheet's edge, and the
+    // faint lines between plain days stop short of them.
+    for (const row of ['row-2026-12-23', 'row-2026-12-25']) {
+      expect(style(row).borderRadius).toBeGreaterThanOrEqual(12);
+      expect(style(row).marginHorizontal).toBeGreaterThan(0);
+    }
+    expect(screen.getByTestId('divider-2026-12-22')).toBeTruthy();
+    for (const day of ['01', '23', '24', '25', '26'])
+      expect(screen.queryByTestId(`divider-2026-12-${day}`)).toBeNull();
     expect(style('cell-2026-12-23-fajr-athan').fontFamily).toMatch(/SemiBold/);
     expect(style('cell-2026-12-24-fajr-athan').fontFamily).not.toMatch(/SemiBold/);
     expect(style('cell-2026-12-24-fajr-athan').color).toBe(light.ink);
     expect(style('cell-2026-12-24-sunrise-athan').color).toBe(light.inkMuted);
     // A scrollbar would push the times out from under their headings on the web.
     expect(screen.getByTestId('month-list').props.showsVerticalScrollIndicator).toBe(false);
+  });
+
+  it('stacks each day when the text is large, with every time named and nothing off to the side', async () => {
+    fontScale.mockReturnValue(1.6);
+    await setup({ '2026-12': DEC() });
+    const row = within(await screen.findByTestId('row-2026-12-24'));
+    expect(row.getByText(/^Thursday/)).toBeTruthy();
+    for (const name of ['Fajr', 'Sunrise', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'])
+      expect(row.getByText(name)).toBeTruthy();
+    // The column headings have nothing to head.
+    expect(screen.queryByText('Date')).toBeNull();
+    // The title and tabs stop growing where the times do, or they would leave no room for them.
+    for (const text of ['December 2026', 'Iqamah', 'Back', 'Prayer times'])
+      expect(screen.getByText(text).props.maxFontSizeMultiplier).toBe(1.6);
   });
 
   it('gives each row a full date-and-times label', async () => {

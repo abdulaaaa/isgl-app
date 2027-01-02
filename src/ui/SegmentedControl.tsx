@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Slide } from './motion/Slide';
-import { fontFamily, useTheme } from './theme';
+import { fontFamily, maxFontSizeMultiplier, useTheme } from './theme';
 import { Press } from './motion/Press';
 
 const TRACK_PADDING = 2;
@@ -94,6 +94,7 @@ export function SegmentedControl<T extends string>({
             }}
           >
             <Text
+              maxFontSizeMultiplier={maxFontSizeMultiplier}
               style={[
                 type.callout,
                 { color: selected ? palette.ink : palette.inkMuted, textAlign: 'center' },

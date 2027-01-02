@@ -33,6 +33,12 @@ describe('palette WCAG AA contrast', () => {
     it('inkFaint >= 3 on background', () => {
       expect(contrastRatio(p.inkFaint, p.background)).toBeGreaterThanOrEqual(3);
     });
+    it('accent and ink >= 4.5 on the tint behind today in the month table', () => {
+      const tint = compositeOver(`${p.accent}22`, p.surface);
+      for (const k of ['accent', 'ink', 'inkMuted'] as const)
+        expect(contrastRatio(p[k], tint)).toBeGreaterThanOrEqual(4.5);
+    });
+
     it('accentInk >= 4.5 on accent', () => {
       expect(contrastRatio(p.accentInk, p.accent)).toBeGreaterThanOrEqual(4.5);
     });

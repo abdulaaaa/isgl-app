@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { useDaySchedule } from '../../data/useDaySchedule';
-import { getCountdownState } from '../../domain/countdown';
 import { crowdAt } from '../../domain/crowd';
 import { hijriFor } from '../../domain/hijri';
 import { moonSummary } from '../../domain/moonPhase';
@@ -23,7 +22,7 @@ import { TodayAnnouncements } from '../info/InfoRows';
 import { DateSwitcher } from './components/DateSwitcher';
 import { Hero } from './components/Hero';
 import { JumuahSection } from './components/JumuahSection';
-import { PrayerList } from './components/PrayerList';
+import { OtherTimes, PrayerList } from './components/PrayerList';
 import { ShareDay } from './components/ShareDay';
 import { useLiveTimeline, useToday } from './hooks';
 import {
@@ -53,10 +52,6 @@ export default function TodayScreen() {
   const sky = useSkyState();
   const weather = useWeather();
   const timeline = useLiveTimeline(today);
-
-  // The row that the countdown is for, unless that is tomorrow's Fajr.
-  const next = getCountdownState(now, timeline);
-  const awaited = next.next?.localDate === today ? next.upcomingPrayer : null;
 
   const shown = useDaySchedule(shownDate);
   const todaySched = useDaySchedule(today);
@@ -156,13 +151,10 @@ export default function TodayScreen() {
             ) : null}
             {fridayCard ? <JumuahSection info={jumuah} prominent /> : null}
             {shownDay ? (
-              <PrayerList
-                rows={rows}
-                night={night}
-                highlight={isToday ? awaited : null}
-                moon={moon}
-                hideCongregations={fridayCard}
-              />
+              <>
+                <PrayerList rows={rows} hideCongregations={fridayCard} />
+                <OtherTimes rows={rows} night={night} moon={moon} />
+              </>
             ) : null}
           </SlideIn>
           {!fridayCard ? <JumuahSection info={jumuah} prominent={false} /> : null}
