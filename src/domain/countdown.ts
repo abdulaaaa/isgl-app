@@ -162,12 +162,3 @@ export function formatRemaining(ms: number): {
   if (m > 0 || h === 0) parts.push(unit(m, 'minute'));
   return { h, m, text, a11y: parts.join(', ') };
 }
-
-/**
- * Time left split for a clock face. A started second counts, so it only reads 0:00 when the time
- * has come.
- */
-export function splitRemaining(ms: number): { h: number; m: number; s: number } {
-  const total = Math.ceil(Math.max(0, ms) / 1000);
-  return { h: Math.floor(total / 3600), m: Math.floor(total / 60) % 60, s: total % 60 };
-}

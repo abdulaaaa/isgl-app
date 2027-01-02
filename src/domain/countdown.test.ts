@@ -1,6 +1,6 @@
 import fixtureJson from '../../functions/test/fixtures/masjidal-2026-12.json';
 import type { DayScheduleDoc } from '../../shared/schema';
-import { buildTimeline, formatRemaining, getCountdownState, splitRemaining } from './countdown';
+import { buildTimeline, formatRemaining, getCountdownState } from './countdown';
 import { resolveDay } from './time';
 import type { ResolvedDay } from './types';
 
@@ -274,23 +274,5 @@ describe('formatRemaining', () => {
   it('handles zero and negatives', () => {
     expect(formatRemaining(0)).toMatchObject({ text: '0s', a11y: '0 seconds' });
     expect(formatRemaining(-5).text).toBe('0s');
-  });
-});
-
-describe('splitRemaining', () => {
-  it.each([
-    [0, 0, 0, 0],
-    [1000, 0, 0, 1],
-    [59_000, 0, 0, 59],
-    [60_000, 0, 1, 0],
-    [3_600_000, 1, 0, 0],
-    [4_620_000, 1, 17, 0],
-    [4_621_000, 1, 17, 1],
-  ])('%d ms is %d h %d min %d s', (ms, h, m, s) => {
-    expect(splitRemaining(ms)).toEqual({ h, m, s });
-  });
-
-  it('never runs below zero', () => {
-    expect(splitRemaining(-5000)).toEqual({ h: 0, m: 0, s: 0 });
   });
 });
