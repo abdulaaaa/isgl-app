@@ -2,7 +2,7 @@
 // download. Blurred layers (clouds, fog) are drawn once into small pictures and then only moved.
 import { CANVAS_OPTIONS, interpolate, solid } from './mix';
 import { moonTerminator } from './geometry';
-import { CLOUD_TONES, RAIN_COLOR, SNOW_COLOR, type Look, type Scene } from './look';
+import { CLOUD_TONES, RAIN_COLOR, SNOW_COLOR, toneOf, type Look, type Scene } from './look';
 import {
   cloudX,
   CRATER_INK,
@@ -139,7 +139,7 @@ export function createPainter(newCanvas: () => HTMLCanvasElement) {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, TAU);
     };
-    const time = to.palette.scheme === 'dark' ? 'night' : 'day';
+    const time = toneOf(to.palette);
 
     ctx.globalAlpha = 1;
     const sky = ctx.createLinearGradient(0, 0, 0, h);

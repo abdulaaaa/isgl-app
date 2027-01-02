@@ -1,5 +1,7 @@
 import type { Weather, WeatherCondition } from '../../domain/weather';
-import { relativeLuminance, skyPalettes } from '../theme';
+import { compositeOver, contrastRatio, purdue, relativeLuminance, skyPalettes } from '../theme';
+import { CLOUD_TONES } from './look';
+import { makeClouds } from './shapes';
 import { applyWeatherToPalette, lookForWeather } from './weatherLook';
 
 const w = (
@@ -71,5 +73,23 @@ describe('applyWeatherToPalette', () => {
       return Math.max(...c) - Math.min(...c);
     };
     expect(spread(r.skyTop)).toBeLessThan(spread(p.skyTop));
+  });
+});
+
+describe('the Purdue colours', () => {
+  it.each(['overcast', 'fog', 'rain', 'snow', 'thunder'] as const)('stay black in %s', (c) => {
+    expect(applyWeatherToPalette(purdue, w(c))).toBe(purdue);
+  });
+
+  it('have clouds that even the greyed text of a past prayer can be read over', () => {
+    const thickest = Math.max(...makeClouds(1).map((c) => c.o));
+    const alpha = Math.round(thickest * 255)
+      .toString(16)
+      .padStart(2, '0');
+    for (const tone of Object.values(CLOUD_TONES.gold)) {
+      const cloud = compositeOver(tone + alpha, purdue.skyTop);
+      const card = compositeOver(purdue.glass, cloud);
+      expect(contrastRatio(purdue.inkMuted, card)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

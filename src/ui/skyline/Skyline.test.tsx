@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SkyState } from '../../domain/sky';
 import type { Weather } from '../../domain/weather';
 import { moonTerminator } from '../sky/geometry';
-import { ThemeProvider } from '../theme';
+import { ThemeProvider, type Appearance } from '../theme';
 import { COLORS } from './colors';
 import { MOON_RADIUS } from './drawing';
 import { Skyline } from './Skyline';
@@ -55,11 +55,7 @@ const weather = (condition: Weather['condition'], cloudCover: number): Weather =
 });
 const moonPath = moonTerminator(0.3, true, MOON_RADIUS).path;
 
-async function drawn(
-  state: SkyState,
-  w: Weather | null = null,
-  appearance: 'auto' | 'light' | 'dark' = 'dark',
-) {
+async function drawn(state: SkyState, w: Weather | null = null, appearance: Appearance = 'dark') {
   mockDrawn.mockClear();
   await render(
     <SafeAreaProvider
@@ -101,6 +97,12 @@ it('draws the dark road in the dark appearance, even by day', async () => {
   expect(await drawn(night, null, 'dark')).toContain(COLORS.night.road);
   expect(await drawn(day, null, 'auto')).toContain(COLORS.day.road);
   expect(await drawn(night, null, 'auto')).toContain(COLORS.night.road);
+});
+
+it('has a black road in the Purdue colours, and is otherwise the night drawing', async () => {
+  const purdue = await drawn(sky(), null, 'purdue');
+  expect(purdue).not.toContain(COLORS.night.road);
+  expect(purdue).toContain(COLORS.night.brick);
 });
 
 it('is decoration only: hidden from screen readers', async () => {

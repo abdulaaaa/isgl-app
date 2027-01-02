@@ -3,7 +3,7 @@ import type { SkyPhase } from '../theme';
 import { makeBrush, n, n2 } from './brush';
 import { drawFarCampus, drawHonors, drawNeighbours, hallTop, VANISH } from './campus';
 import { drawCars, FRONT_WAY, park, SIDE_WAY, SLANTED_LINES, YELLOW } from './cars';
-import { GLOW, LOOKS } from './colors';
+import { BLACK_ROAD, GLOW, LOOKS } from './colors';
 import { drawMasjid } from './masjid';
 
 /**
@@ -59,6 +59,8 @@ export type SkylineOptions = {
   cars: number;
   /** Decides how many of them are there. */
   crowd: Crowd;
+  /** For the Purdue colours, where the night's navy street would clash. */
+  blackRoad?: boolean;
 };
 
 export type SkylineLayer = {
@@ -89,9 +91,11 @@ export function skylineLayers({
   below,
   cars,
   crowd,
+  blackRoad = false,
 }: SkylineOptions): SkylineLayer[] {
   const look = LOOKS[phase];
-  const brush = makeBrush(look, snow);
+  const made = makeBrush(look, snow);
+  const brush = blackRoad ? { ...made, c: { ...made.c, ...BLACK_ROAD } } : made;
   const {
     c,
     ink,

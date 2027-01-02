@@ -27,6 +27,7 @@ import { useTheme } from '../../ui/theme';
 import { FollowLinks } from '../info/InfoRows';
 import { CalendarFeedSection } from './CalendarFeedSection';
 import { FoldRow, LinkRow, Row, Section, Segmented, SwitchRow, StepperRow } from './controls';
+import { useAppearanceTaps } from './useAppearanceTaps';
 import { Press } from '../../ui/motion/Press';
 
 const centered = { textAlign: 'center' } as const;
@@ -107,6 +108,7 @@ export function SettingsScreen() {
   const { palette, type, tokens } = useTheme();
   const clearance = useTabBarClearance();
   const s = useSettings();
+  const chooseAppearance = useAppearanceTaps();
   const now = useNow(60_000);
   const [denied, setDenied] = useState(false);
   const today = localDateOf(now, MASJID.timeZone);
@@ -365,7 +367,7 @@ export function SettingsScreen() {
         label="Appearance"
         testIDPrefix="appearance"
         value={s.appearance}
-        onChange={s.setAppearance}
+        onChange={chooseAppearance}
         options={[
           { key: 'auto', label: 'Auto' },
           { key: 'light', label: 'Light' },
@@ -378,7 +380,9 @@ export function SettingsScreen() {
           { color: palette.inkMuted, paddingHorizontal: 16, paddingBottom: 12 },
         ]}
       >
-        Auto follows the sky at the masjid.
+        {s.purdue
+          ? 'Purdue colours are on. Tap Auto, Light or Dark to leave them.'
+          : 'Auto follows the sky at the masjid.'}
       </Text>
     </Section>
   );

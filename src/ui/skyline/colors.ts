@@ -205,4 +205,6 @@ export const LOOKS: Record<SkyPhase, Look> = {
   lastThird: 'night',
 };
 
+export const BLACK_ROAD = { road: '#0B0A06', sidewalk: '#3A3320', lane: '#DAAA00' };
+
 export const GLOW = '#FFCB6B';

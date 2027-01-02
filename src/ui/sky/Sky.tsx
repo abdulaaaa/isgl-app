@@ -33,6 +33,7 @@ import {
   SKY_CLOCK_MS,
   SKY_TICK_MS,
   SNOW_COLOR,
+  toneOf,
 } from './look';
 import { CloudDeck } from './weather/CloudDeck';
 import { Fog } from './weather/Fog';
@@ -125,7 +126,7 @@ export function Sky({ state, palette, width, height, reducedMotion, weather = nu
   const lightOp = useBlendedNumber(fade, presence('lightning').from, presence('lightning').to);
   // Layers keep their last strength while fading out.
   const latest = (k: 'cover' | 'rain' | 'snow' | 'fog' | 'lightning') => to[k] || from[k];
-  const time = palette.scheme === 'dark' ? 'night' : 'day';
+  const time = toneOf(palette);
   const toneLook = to.cover > 0 ? to : from;
 
   const pairOf = (pick: (p: Palette) => string) => ({
