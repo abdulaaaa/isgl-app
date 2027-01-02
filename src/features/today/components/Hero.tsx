@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { MASJID } from '../../../config/masjid';
 import { formatRemaining } from '../../../domain/countdown';
+import { localDateOf } from '../../../domain/time';
 import type { PrayerEvent } from '../../../domain/types';
 import { weatherLabel, type Weather } from '../../../domain/weather';
 import { useCountdown } from '../../../hooks/useCountdown';
@@ -45,6 +47,10 @@ export function Hero({ weather, timeline }: Props) {
   const cd = useCountdown(timeline);
   const next = cd.next;
   const remaining = next && cd.remainingMs !== null ? formatRemaining(cd.remainingMs) : null;
+
+  // Spoken only: the timetable below shows it.
+  const tomorrow = next !== null && next.localDate !== localDateOf(cd.now, MASJID.timeZone);
+  const when = next ? `${tomorrow ? 'tomorrow ' : ''}at ${formatTime(next.at)}` : '';
 
   // Announce only when the target changes, never every minute.
   const targetId = next?.id ?? null;
@@ -112,7 +118,7 @@ export function Hero({ weather, timeline }: Props) {
         {next && remaining ? (
           <View
             accessible
-            accessibilityLabel={`${next.label} in ${remaining.a11y}`}
+            accessibilityLabel={`${next.label} in ${remaining.a11y}, ${when}`}
             style={{ alignItems: 'flex-end' }}
           >
             <Text

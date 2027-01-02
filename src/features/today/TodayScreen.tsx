@@ -19,7 +19,7 @@ import { SkylineScroll } from '../../ui/skyline/SkylineScroll';
 import { MAX_CONTENT_WIDTH } from '../../ui/tabs';
 import { useTheme } from '../../ui/theme';
 import { TodayAnnouncements } from '../info/InfoRows';
-import { DayBar } from './components/DayBar';
+import { DateSwitcher } from './components/DateSwitcher';
 import { Hero } from './components/Hero';
 import { JumuahSection } from './components/JumuahSection';
 import { OtherTimes, PrayerList } from './components/PrayerList';
@@ -113,13 +113,21 @@ export default function TodayScreen() {
         <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
           <Hero weather={weather} timeline={timeline} />
           {isToday ? <TodayAnnouncements date={today} place="above" /> : null}
-          <DayBar
-            date={shownDate}
-            hijri={hijri}
-            onPrev={() => goTo(offset - 1)}
-            onNext={() => goTo(offset + 1)}
-            onToday={isToday ? undefined : () => goTo(0)}
-          />
+          <View
+            style={{
+              paddingHorizontal: tokens.spacing[4],
+              paddingBottom: tokens.spacing[3],
+            }}
+          >
+            <DateSwitcher
+              date={shownDate}
+              hijri={hijri}
+              isToday={isToday}
+              onPrev={() => goTo(offset - 1)}
+              onNext={() => goTo(offset + 1)}
+              onToday={isToday ? undefined : () => goTo(0)}
+            />
+          </View>
           {banner ? (
             <Text
               accessibilityRole="alert"

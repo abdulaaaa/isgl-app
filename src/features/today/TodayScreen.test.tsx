@@ -225,7 +225,7 @@ describe('TodayScreen', () => {
     await renderToday();
     // 11:30 -> Dhuhr athan 12:47 = 1h 17m
     expect(await screen.findByRole('header', { name: 'Duha' })).toBeTruthy();
-    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes')).toBeTruthy();
+    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, at 12:47 PM')).toBeTruthy();
     expect(rolledText(screen.getByTestId('countdown-time', { includeHiddenElements: true }))).toBe(
       '1h 17m 00s',
     );
@@ -254,7 +254,7 @@ describe('TodayScreen', () => {
         .fontSize;
     expect(size(time)).toBeGreaterThan(size(label));
     // Screen readers still hear one sentence, exactly as before the visual split.
-    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes')).toBeTruthy();
+    expect(screen.getByLabelText('Dhuhr Athan in 1 hour, 17 minutes, at 12:47 PM')).toBeTruthy();
   });
 
   it.each([
@@ -287,6 +287,12 @@ describe('TodayScreen', () => {
     const found = order.map((text) => page.indexOf(text));
     expect(found).not.toContain(-1);
     expect(found).toEqual([...found].sort((a, b) => a - b));
+  });
+
+  it('says that the Fajr after Isha is tomorrow', async () => {
+    jest.setSystemTime(new Date('2026-12-23T20:30:00-05:00'));
+    await renderToday();
+    expect(await screen.findByLabelText(/^Fajr Athan in .*, tomorrow at 6:47 AM$/)).toBeTruthy();
   });
 
   it('counts the seconds', async () => {
