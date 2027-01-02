@@ -26,7 +26,7 @@ If anything in `functions/` or `shared/` changed too, this builds and deploys th
 npm run deploy:web
 ```
 
-It leaves out `syncMasjidal`, the nightly sync. Deploy that as described below.
+It leaves out `syncMasjidal`, the prayer-time sync. Deploy that as described below.
 
 Afterwards, open the site too, and check that Today shows times and that each tab opens. Try signing in after a change to `firebase.json`.
 
@@ -37,7 +37,7 @@ Afterwards, open the site too, and check that Today shows times and that each ta
 ## The server
 
 ```bash
-cd functions && npm run deploy     # every function, including the nightly sync
+cd functions && npm run deploy     # every function, including the prayer-time sync
 ```
 
 The Firebase project is shared with other ISGL services. If this asks whether to delete functions that aren't in this repo, answer **No**.
@@ -57,9 +57,11 @@ cd functions && npx firebase functions:secrets:set MASJIDAL_SERVER_KEY
 
 Deploy the functions again after changing one.
 
-### When the nightly sync fails
+### When the prayer-time sync fails
 
 Leads get an email when prayer times haven't updated for two nights, when next month's are still missing as the month ends, or when Masjidal sends a day whose times are blank or out of order. Such a day is left out, and the times already stored for it stay. They are also told about rows in the khutbah sheet that aren't on a Friday. Each kind of email comes at most once every three days.
+
+If the log says a run "waits for tonight", Masjidal refused an earlier request. The daytime runs start again by themselves after a 3 AM run works. If it keeps happening, make `SYNC_SCHEDULE` in `functions/src/syncRun.ts` less frequent, or ask Masjidal to allow more calls.
 
 ### Firestore rules
 

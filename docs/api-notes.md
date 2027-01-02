@@ -10,6 +10,8 @@ Fixtures: `functions/test/fixtures/masjidal-2026-12.json` (month), `masjidal-202
 Headers: `Accept: application/vnd.masjidal.com.v1+json`, `x-api-key: msj_sk_…` (secret, server only).
 A 31-day range returned HTTP 200, 11 KB. No rate-limit headers were returned.
 
+The docs (read 2027-01-02) say to call once a day, and that requests that "repeat the same dates, ask for more days than needed, or arrive too often are blocked automatically". They give no number. ISGL wants changes the same day, so we call six times a day, ask for two days in the daytime, and stop until night if a request is refused. Masjidal hasn't confirmed that six is fine; ask masjidsupport@masjidal.com before going higher. Their website widget reads the same address from each visitor's browser with a separate website key (`msj_pk_…`).
+
 The nightly sync got HTTP 400 on 2026-12-25 for 2026-12-25 → 2027-01-31 (38 days, two months). Ranges inside December worked. The docs state no maximum, and the reason wasn't logged at the time, so we never ask across months.
 
 ## Response

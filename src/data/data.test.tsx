@@ -253,8 +253,8 @@ describe('fresh data on every open', () => {
       buster: PERSIST_BUSTER,
       dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
     });
-    await advance(5 * 60_000 + 1000);
     await unmount();
+    await advance(5 * 60_000 + 1000);
     const source = fakeSource({ [MONTH]: NEWER });
     source.getSyncMeta.mockResolvedValue(META_NEWER);
     let release!: () => void;
@@ -283,8 +283,8 @@ describe('fresh data on every open', () => {
       buster: PERSIST_BUSTER,
       dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
     });
-    await advance(5 * 60_000 + 1000);
     await unmount();
+    await advance(5 * 60_000 + 1000);
     const source = fakeSource({ [MONTH]: { ...DEC } });
     const { W } = wrapper(source);
     const { result } = await renderHook(() => useMonthSchedule(MONTH, { prefetchNext: false }), {
@@ -437,6 +437,18 @@ describe('fresh data on every open', () => {
     await foreground();
     await advance(10_000);
     expect(reads(source) - before).toBeLessThanOrEqual(2);
+  });
+
+  it('a screen left open picks up a change by itself, and reads only the list otherwise', async () => {
+    const { result, source } = await setup();
+    const before = reads(source);
+    await advance(5 * 60_000 + 1000);
+    expect(source.getSyncMeta.mock.calls.length).toBeGreaterThan(1);
+    expect(reads(source)).toBe(before);
+    source.getSyncMeta.mockResolvedValue(META_NEWER);
+    source.getMonth.mockResolvedValue(NEWER);
+    await advance(5 * 60_000 + 1000);
+    expect(ready(result.current).month.hash).toBe('h-newer');
   });
 
   it('a syncMeta mismatch refetches a month that is otherwise still fresh', async () => {

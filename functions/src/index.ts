@@ -12,8 +12,9 @@ import { fetchTimings } from './masjidal';
 import { msaEventsReply } from './msaEvents';
 import { prayerCalendarReply } from './prayerCalendar';
 import { callDeps } from './services/functions';
-import { firestoreStore, syncSchedules } from './sync';
+import { firestoreStore } from './sync';
 import { alertLeads, upcoming, worthAlerting } from './syncAlert';
+import { isNightRun, runSync, SYNC_SCHEDULE, SYNC_TIME_ZONE } from './syncRun';
 
 initializeApp();
 
@@ -30,11 +31,11 @@ const MASJIDAL_SERVER_KEY = defineSecret('MASJIDAL_SERVER_KEY');
 const KHUTBAH_SHEET_CSV_URL = defineSecret('KHUTBAH_SHEET_CSV_URL');
 
 // retryCount: 0 on purpose. Masjidal blocks repeated requests, so a failed run
-// waits for tomorrow's schedule instead of retrying.
+// waits for the next one instead of retrying.
 export const syncMasjidal = onSchedule(
   {
-    schedule: '0 2 * * *',
-    timeZone: 'America/Indiana/Indianapolis',
+    schedule: SYNC_SCHEDULE,
+    timeZone: SYNC_TIME_ZONE,
     secrets: [MASJIDAL_SERVER_KEY, KHUTBAH_SHEET_CSV_URL],
     retryCount: 0,
     memory: '256MiB',
@@ -45,9 +46,10 @@ export const syncMasjidal = onSchedule(
     const url = KHUTBAH_SHEET_CSV_URL.value().trim();
     const now = new Date();
     const store = firestoreStore(getFirestore() as never);
+    const pauseRef = getFirestore().doc('meta/masjidal');
     const otherDays: string[] = [];
     try {
-      const { problems } = await syncSchedules({
+      const result = await runSync({
         now,
         fetchTimings: (range) => fetchTimings(range, { apiKey, fetch }),
         fetchKhateebs: url
@@ -62,11 +64,19 @@ export const syncMasjidal = onSchedule(
         },
         store,
         log: { info: (m) => logger.info(m), warn: (m) => logger.warn(m) },
+        pause: {
+          get: async () => (await pauseRef.get()).get('paused') === true,
+          set: async (paused) => void (await pauseRef.set({ paused })),
+        },
       });
+      if (!result) return;
+      const { problems } = result;
       if (problems.length > 0) await alertLeads(callDeps(), 'days', problems);
       const rows = upcoming(otherDays, now);
       if (rows.length > 0) await alertLeads(callDeps(), 'fridays', rows);
     } catch (e) {
+      // The night run tries again whatever happened, so only its failures are worth an email.
+      if (!isNightRun(now)) throw e;
       const meta = await store.transaction((tx) => tx.getMeta()).catch(() => null);
       if (worthAlerting(now, meta?.lastSyncedAt ?? null)) await alertLeads(callDeps(), 'failed');
       throw e;
@@ -86,7 +96,7 @@ export const msaEvents = onRequest(
 );
 
 // Served at /api/refresh.json by a Hosting rewrite: the app calls it on open so a khateeb change
-// shows without waiting for the nightly sync. Reads the sheet only, never Masjidal.
+// shows without waiting for the next sync. Reads the sheet only, never Masjidal.
 const refresh = createKhateebRefresh({
   store: firestoreStore(getFirestore() as never),
   sheetUrl: () => KHUTBAH_SHEET_CSV_URL.value().trim(),

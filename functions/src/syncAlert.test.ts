@@ -58,6 +58,9 @@ it('stays quiet about one bad night, unless a month is about to start', () => {
   const at = (iso: string) => new Date(`${iso}T07:00:00Z`);
   expect(worthAlerting(at('2026-12-10'), at('2026-12-09').toISOString())).toBe(false);
   expect(worthAlerting(at('2026-12-10'), at('2026-12-08').toISOString())).toBe(true);
+  // Times were last updated at 8 PM: the first bad night is 7 hours later, the second 31.
+  expect(worthAlerting(at('2026-12-10'), '2026-12-10T01:00:00Z')).toBe(false);
+  expect(worthAlerting(at('2026-12-11'), '2026-12-10T01:00:00Z')).toBe(true);
   expect(worthAlerting(at('2026-12-10'), null)).toBe(true);
   expect(worthAlerting(at('2026-12-27'), at('2026-12-26').toISOString())).toBe(false);
   expect(worthAlerting(at('2026-12-29'), at('2026-12-28').toISOString())).toBe(true);

@@ -163,7 +163,8 @@ export function useMonthSchedule(month: string, opts: { prefetchNext?: boolean }
   const isOffline = useIsOffline();
 
   const q = useQuery(monthQueryOptions(source, month));
-  const meta = useQuery(syncMetaQueryOptions(source));
+  // A screen left open sees a change too: this small list says when a month must be read again.
+  const meta = useQuery({ ...syncMetaQueryOptions(source), refetchInterval: STALE_TIME_MS });
   const isLive = useIsLive(client, month);
 
   const loaded = q.data !== undefined;

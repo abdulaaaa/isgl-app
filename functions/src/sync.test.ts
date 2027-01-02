@@ -1,6 +1,7 @@
 import { DEFAULT_CONTENT } from '../../shared/content';
 import { MemoryStore } from './scheduleStore.testutil';
 import { computeRange, firestoreStore, syncSchedules } from './sync';
+import { isNightRun, runSync } from './syncRun';
 import { fetchTimings, MasjidalError, type RawTimingsResponse } from './masjidal';
 import { createKhateebRefresh } from './khateebRefresh';
 import { fixtureForRange, loadFixture } from '../test/fixtures';
@@ -136,6 +137,102 @@ describe('syncSchedules', () => {
     );
     expect(store.months.size).toBe(0);
     expect(store.meta).toBeNull();
+  });
+});
+
+describe('daytime runs', () => {
+  const at = (iso: string) => new Date(iso);
+  /** One scheduled run, with the pause kept in memory. */
+  function scheduled() {
+    const { store } = setup();
+    const pause = { on: false };
+    const fetchFn = jest.fn(async (range: { start: string; end: string }) =>
+      fixtureForRange(range),
+    );
+    const run = (iso: string) =>
+      runSync({
+        now: at(iso),
+        fetchTimings: fetchFn,
+        store,
+        log,
+        pause: {
+          get: async () => pause.on,
+          set: async (on) => void (pause.on = on),
+        },
+      });
+    return { store, pause, fetchFn, run };
+  }
+  const NIGHT = '2026-12-10T08:00:00Z';
+  const DAY = '2026-12-10T16:00:00Z';
+
+  it('tells the 3 AM run from the others, in summer too', () => {
+    expect(isNightRun(at(NIGHT))).toBe(true);
+    expect(isNightRun(at('2027-07-10T07:00:00Z'))).toBe(true);
+    expect(isNightRun(at('2026-12-10T12:00:00Z'))).toBe(false); // 7 AM
+    expect(isNightRun(at('2026-12-11T01:00:00Z'))).toBe(false); // 8 PM
+  });
+
+  it('asks for today and tomorrow only, and stores a change made that day', async () => {
+    const { store, fetchFn, run } = scheduled();
+    await run(NIGHT);
+    fetchFn.mockImplementationOnce(async (range) => {
+      const raw = fixtureForRange(range);
+      raw.data.timings[0]!.iqamah.isha = '9:30 PM';
+      return raw;
+    });
+    const result = await run(DAY);
+    expect(fetchFn).toHaveBeenLastCalledWith({ start: '2026-12-10', end: '2026-12-11' });
+    expect(result?.changedMonths).toEqual(['2026-12']);
+    const { days } = store.months.get('2026-12')!;
+    expect(days).toHaveLength(31);
+    expect(days[9]!.iqamah.isha).toBe('21:30');
+  });
+
+  it('stays inside the month on its last day, and never asks for a later month', async () => {
+    const { fetchFn, run } = scheduled();
+    await run(NIGHT);
+    await run('2026-12-31T16:00:00Z');
+    expect(fetchFn).toHaveBeenLastCalledWith({ start: '2026-12-31', end: '2026-12-31' });
+    await run('2026-12-14T16:00:00Z');
+    expect(fetchFn).toHaveBeenLastCalledWith({ start: '2026-12-14', end: '2026-12-15' });
+  });
+
+  it('stops asking after a refusal until a night run works', async () => {
+    const { pause, fetchFn, run } = scheduled();
+    await run(NIGHT);
+    fetchFn.mockRejectedValueOnce(new MasjidalError('no', 429));
+    await expect(run(DAY)).rejects.toBeInstanceOf(MasjidalError);
+    fetchFn.mockClear();
+    expect(await run('2026-12-10T19:00:00Z')).toBeNull();
+    expect(fetchFn).not.toHaveBeenCalled();
+    fetchFn.mockRejectedValueOnce(new MasjidalError('no', 429));
+    await expect(run('2026-12-11T08:00:00Z')).rejects.toBeInstanceOf(MasjidalError);
+    expect(await run('2026-12-11T16:00:00Z')).toBeNull();
+    await run('2026-12-12T08:00:00Z');
+    expect(pause.on).toBe(false);
+    expect(await run('2026-12-12T16:00:00Z')).not.toBeNull();
+  });
+
+  it('a later month that is not out yet does not stop the daytime runs', async () => {
+    const { pause, fetchFn, run } = scheduled();
+    await run(NIGHT);
+    fetchFn.mockRejectedValueOnce(new MasjidalError('no', 400));
+    await expect(run('2026-12-14T08:00:00Z')).rejects.toBeInstanceOf(MasjidalError);
+    expect(fetchFn).toHaveBeenLastCalledWith({ start: '2027-01-01', end: '2027-01-31' });
+    expect(pause.on).toBe(false);
+    fetchFn.mockRejectedValueOnce(new MasjidalError('no', 403));
+    await expect(run('2026-12-21T08:00:00Z')).rejects.toBeInstanceOf(MasjidalError);
+    expect(pause.on).toBe(true);
+  });
+
+  it('a lost connection or a failed save does not stop them', async () => {
+    const { store, pause, fetchFn, run } = scheduled();
+    await run(NIGHT);
+    fetchFn.mockRejectedValueOnce(new MasjidalError('network'));
+    await expect(run(DAY)).rejects.toThrow();
+    store.failNextCommit = true;
+    await expect(run(DAY)).rejects.toThrow('injected commit failure');
+    expect(pause.on).toBe(false);
   });
 });
 
