@@ -60,8 +60,9 @@ export function Skyline({
         below,
         cars: CARS,
         crowd,
+        blackRoad: palette.blackAndGold,
       }),
-    [drawnPhase, snow, lit, palette.moon, width, below, crowd],
+    [drawnPhase, snow, lit, palette.moon, palette.blackAndGold, width, below, crowd],
   );
   const height = skylineHeight(width, below);
   return (

@@ -60,9 +60,9 @@ export const toneOf = (p: Palette) =>
 export const CLOUD_TONES = {
   day: { light: '#FFFFFF', grey: '#9AA3B2', dark: '#4A5163' },
   night: { light: '#8E9AB8', grey: '#4B5470', dark: '#262C40' },
-  gold: { light: '#5A4622', grey: '#40331C', dark: '#2A2216' },
+  gold: { light: '#614200', grey: '#452F00', dark: '#2C1E00' },
 } as const;
-export const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6', gold: '#CFB991' } as const;
+export const RAIN_COLOR = { day: '#5B6B85', night: '#AFC3E6', gold: '#DDB945' } as const;
 export const SNOW_COLOR = { day: '#FFFFFF', night: '#E8EEFA', gold: '#F3E9CF' } as const;
 
 export type Scene = {
