@@ -7,6 +7,7 @@ import { fontFamily, maxFontSizeMultiplier, timeText, useTheme } from '../../ui/
 import { DayOccasions, DayTimes } from '../day/DayTimes';
 import {
   formatCellTime,
+  PRAYER_LABEL,
   rowA11yLabel,
   weekdayName,
   type AthanKey,
@@ -29,8 +30,11 @@ export const COLUMN_FLEX: Record<AthanKey, number> = {
   isha: 0.95,
 };
 
-/** Side padding shared by the headings and the rows, so the columns line up. */
-export const TABLE_PADDING = 12;
+/**
+ * Rows are inset from the sheet, so that a highlighted one is a soft rounded block, as in the
+ * calendar. The headings are padded by the sum of both, so the columns line up.
+ */
+export type RowSpace = { inset: number; padding: number };
 
 export function MonthRowView({
   row,
@@ -40,6 +44,9 @@ export function MonthRowView({
   onToggle,
   now,
   cellSize = 16,
+  space = { inset: 6, padding: 8 },
+  divided = false,
+  stacked: large = false,
 }: {
   row: MonthRow;
   view: MonthView;
@@ -49,6 +56,11 @@ export function MonthRowView({
   now: Date;
   /** Font size of the times, by how much room the window has. */
   cellSize?: number;
+  space?: RowSpace;
+  /** A faint line above, which a row next to a highlighted one does without. */
+  divided?: boolean;
+  /** For large text: the times under the date, three across and each with its name. */
+  stacked?: boolean;
 }) {
   const { palette, type, tokens } = useTheme();
   const muted = palette.inkMuted;
@@ -64,12 +76,23 @@ export function MonthRowView({
     const base = [
       type.callout,
       timeText,
-      { textAlign: 'right' as const },
+      { textAlign: large ? ('left' as const) : ('right' as const) },
       { fontSize: cellSize, lineHeight: cellSize + 5 },
       row.isToday ? { fontFamily: fontFamily.semibold } : null,
     ];
     return (
-      <View key={key} style={{ flex: COLUMN_FLEX[key], alignItems: 'flex-end' }}>
+      <View
+        key={key}
+        style={large ? { width: '33.33%' } : { flex: COLUMN_FLEX[key], alignItems: 'flex-end' }}
+      >
+        {large ? (
+          <Text
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
+            style={[type.caption, { fontSize: 13, lineHeight: 18, color: muted }]}
+          >
+            {PRAYER_LABEL[key]}
+          </Text>
+        ) : null}
         {showAthan ? (
           <Text
             testID={`cell-${row.date}-${key}-athan`}
@@ -125,22 +148,21 @@ export function MonthRowView({
           : row.isFriday
             ? palette.surfaceMuted
             : 'transparent',
-        borderBottomWidth: tokens.hairline,
-        borderBottomColor: palette.hairline,
+        marginHorizontal: space.inset,
+        marginVertical: 1,
+        borderRadius: tokens.radii.md,
       }}
     >
-      {row.isToday ? (
+      {divided ? (
         <View
-          testID="today-row"
-          accessibilityLabel="Today"
+          testID={`divider-${row.date}`}
           style={{
             position: 'absolute',
-            left: 4,
-            top: 10,
-            bottom: 10,
-            width: 3,
-            borderRadius: 2,
-            backgroundColor: palette.accent,
+            top: -1,
+            left: space.padding,
+            right: space.padding,
+            height: tokens.hairline,
+            backgroundColor: palette.hairline,
           }}
         />
       ) : null}
@@ -153,21 +175,25 @@ export function MonthRowView({
         onPress={onToggle}
         style={{
           justifyContent: 'center',
-          paddingHorizontal: TABLE_PADDING,
+          paddingHorizontal: space.padding,
           minHeight: view === 'both' ? 62 : 56,
-          paddingVertical: 6,
+          paddingVertical: 9,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ width: 56 }}>
+        <View style={large ? { gap: 8 } : { flexDirection: 'row', alignItems: 'center' }}>
+          <View
+            style={large ? { flexDirection: 'row', alignItems: 'baseline', gap: 8 } : { width: 56 }}
+          >
             <Text
+              testID={row.isToday ? 'today-date' : undefined}
               maxFontSizeMultiplier={maxFontSizeMultiplier}
               style={[
                 type.callout,
-                { fontSize: 16, lineHeight: 21, color: ink, fontFamily: fontFamily.semibold },
+                { fontSize: 16, lineHeight: 21, fontFamily: fontFamily.semibold },
+                { color: row.isToday ? palette.accent : ink },
               ]}
             >
-              {weekdayName(row.date).slice(0, 2)}
+              {large ? weekdayName(row.date) : weekdayName(row.date).slice(0, 2)}
               <Text style={timeText}>{` ${row.dayOfMonth}`}</Text>
             </Text>
             <Text
@@ -177,15 +203,26 @@ export function MonthRowView({
               {row.hijri.day}
             </Text>
           </View>
-          {columns.map(cell)}
+          {large ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 }}>
+              {columns.map(cell)}
+            </View>
+          ) : (
+            columns.map(cell)
+          )}
         </View>
         {row.isFriday && row.jumuah.length > 0 ? (
           <Text
             testID={`jumuah-${row.date}`}
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={[
               type.caption,
               timeText,
-              { color: row.isPast ? muted : palette.accent, paddingLeft: 56 },
+              {
+                color: row.isPast ? muted : palette.accent,
+                paddingLeft: large ? 0 : 56,
+                paddingTop: large ? 8 : 0,
+              },
             ]}
           >
             {['Jumu\u2019ah', ...row.jumuah.map((j) => formatCellTime(j.time))].join(' \u00b7 ')}
@@ -194,10 +231,15 @@ export function MonthRowView({
         {row.dhuhrForSchool ? (
           <Text
             testID={`school-${row.date}`}
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
             style={[
               type.caption,
               timeText,
-              { color: row.isPast ? muted : palette.accent, paddingLeft: 56 },
+              {
+                color: row.isPast ? muted : palette.accent,
+                paddingLeft: large ? 0 : 56,
+                paddingTop: large ? 8 : 0,
+              },
             ]}
           >
             {`Dhuhr iqamah ${formatCellTime(row.iqamah.dhuhr)} ${DUE_TO_SCHOOL}`}
